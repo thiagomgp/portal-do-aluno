@@ -1033,7 +1033,8 @@
           const rawFileName = file.name.replace('.html', '');
 
           let aliasId = rawNameNoExt;
-          if (rawNameNoExt.toLowerCase().includes('introduc') || rawNameNoExt.toLowerCase().includes('modulo1')) {
+          const nomeLower = rawNameNoExt.toLowerCase();
+          if (nomeLower.includes('introduc') || nomeLower === 'modulo1' || nomeLower.startsWith('modulo1-') || nomeLower.startsWith('modulo1_')) {
             aliasId = 'Modulo1-introdução';
           }
 
