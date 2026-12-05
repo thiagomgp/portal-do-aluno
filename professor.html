@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel do Professor - Portal do Aluno</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="shortcut icon" href="data:image/x-icon;," type="image/x-icon">
+  <script>
+    tailwind.config = {
+      suppressWarning: true,
+      theme: {
+        extend: {
+          colors: {
+            indigo: { 400: '#818cf8', 500: '#6366f1', 600: '#4f46e5' }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans pb-12 select-none">
+
+  <!-- TELA DE LOGIN DO PROFESSOR (SOMENTE SENHA) -->
+  <div id="tela-login-professor" class="fixed inset-0 bg-slate-950 z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-indigo-500/30 rounded-2xl max-w-sm w-full p-8 shadow-2xl space-y-6">
+      <div class="text-center space-y-2">
+        <div class="w-14 h-14 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-400 flex items-center justify-center mx-auto text-2xl shadow-[0_0_20px_rgba(99,102,241,0.2)]">
+          <i class="fa-solid fa-chalkboard-user"></i>
+        </div>
+        <h2 class="text-xl font-bold text-white tracking-wide">Acesso do Professor</h2>
+        <p class="text-xs text-slate-400">Digite sua senha exclusiva para abrir sua sessão</p>
+      </div>
+
+      <form onsubmit="entrarComSenhaProfessor(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1.5">Senha de Acesso</label>
+          <input type="password" id="prof-senha-input" class="w-full p-3.5 bg-slate-950 border border-slate-800 rounded-xl text-white text-sm text-center tracking-widest focus:outline-none focus:border-indigo-400" placeholder="••••••••" required autofocus>
+        </div>
+        <button type="submit" id="btn-entrar-prof" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 rounded-xl text-xs transition shadow-lg cursor-pointer">
+          Entrar no Painel
+        </button>
+      </form>
+
+      <div id="prof-login-erro" class="hidden text-xs text-center p-3 rounded-xl bg-rose-950/80 border border-rose-800 text-rose-300 font-medium"></div>
+    </div>
+  </div>
+
+  <!-- CONTEÚDO DO PAINEL (OCULTO ATÉ AUTENTICAR) -->
+  <div id="painel-professor-app" class="hidden">
+    <!-- Navegação Superior -->
+    <nav class="p-4 bg-slate-900 border-b border-indigo-500/30 flex justify-between items-center sticky top-0 z-40 shadow-lg flex-wrap gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-2.5 h-2.5 rounded-full bg-indigo-400 animate-pulse"></div>
+        <h1 class="text-lg font-bold text-indigo-400">Painel do Professor</h1>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2 bg-slate-950 border border-indigo-500/30 px-3 py-1.5 rounded-full text-xs">
+          <i class="fa-solid fa-user-tie text-indigo-400"></i>
+          <span id="header-prof-nome" class="font-bold text-white">--</span>
+          <span id="header-prof-badge" class="hidden text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full font-bold">Admin</span>
+        </div>
+        <button onclick="sairSessaoProfessor()" class="text-xs bg-slate-800 hover:bg-rose-950 text-rose-400 border border-slate-700 hover:border-rose-800 px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+          <i class="fa-solid fa-right-from-bracket"></i> Sair
+        </button>
+      </div>
+    </nav>
+
+    <main class="container mx-auto p-4 sm:p-6 space-y-6">
+
+      <!-- Menu de Navegação por Abas -->
+      <div class="flex flex-wrap gap-2 bg-slate-900 p-2 rounded-xl border border-slate-800">
+        <button id="btn-tab-feed" onclick="mudarAbaProfessor('feed')" class="px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg text-xs transition flex items-center gap-1.5 cursor-pointer">
+          ⚡ Feed de Atualizações
+        </button>
+        <button id="btn-tab-alunos" onclick="mudarAbaProfessor('alunos')" class="px-4 py-2 text-slate-400 hover:text-white rounded-lg text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
+          🎯 Acompanhamento de Alunos
+        </button>
+        <button id="btn-tab-disciplinas" onclick="mudarAbaProfessor('disciplinas')" class="px-4 py-2 text-slate-400 hover:text-white rounded-lg text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
+          📘 Disciplinas & GitHub
+        </button>
+        <button id="btn-tab-turma-disciplinas" onclick="mudarAbaProfessor('turma-disciplinas')" class="px-4 py-2 text-slate-400 hover:text-white rounded-lg text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
+          🔗 Liberação por Turma
+        </button>
+        <button id="btn-tab-gestao" onclick="mudarAbaProfessor('gestao')" class="px-4 py-2 text-slate-400 hover:text-white rounded-lg text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
+          ⚙️ Gestão Geral & Alunos
+        </button>
+        <button id="btn-tab-visao-aluno" onclick="mudarAbaProfessor('visao-aluno')" class="px-4 py-2 text-slate-400 hover:text-white rounded-lg text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
+          🎮 Visão do Aluno
+        </button>
+        <!-- ABA EXCLUSIVA DO ADMINISTRADOR PRINCIPAL -->
+        <button id="btn-tab-vincular-prof" onclick="mudarAbaProfessor('vincular-prof')" class="hidden px-4 py-2 text-amber-300 hover:text-white rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border border-amber-500/30 bg-amber-500/10">
+          👨‍🏫 Vincular Professor
+        </button>
+      </div>
+
+      <!-- ABA 1: FEED DE ATUALIZAÇÕES -->
+      <section id="sec-feed" class="space-y-6">
+        <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+            <div>
+              <h2 class="text-lg font-bold text-indigo-400">Feed de Atualizações em Tempo Real</h2>
+              <p class="text-xs text-slate-400">Acompanhe as conclusões recentes dos estudantes.</p>
+            </div>
+            <div class="flex items-center gap-3">
+              <select id="filtro-turma-feed" onchange="carregarFeedProfessor()" class="p-2 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-400">
+                <option value="todas">Todas as Turmas</option>
+              </select>
+              <button onclick="carregarFeedProfessor()" class="bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-lg text-xs text-indigo-300 border border-slate-700 transition">🔄 Atualizar</button>
+            </div>
+          </div>
+          <div id="feed-container" class="space-y-3">
+            <div class="text-center p-8 text-slate-500 text-xs">Carregando feed de atividades...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 2: ACOMPANHAMENTO DE ALUNOS -->
+      <section id="sec-alunos" class="hidden space-y-6">
+        <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+            <div>
+              <h2 class="text-lg font-bold text-indigo-400">Acompanhamento Individual & Notas</h2>
+              <p class="text-xs text-slate-400">Filtre os estudantes por turma e clique para inspecionar o progresso detalhado.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="filtro-turma-alunos" onchange="carregarListaAlunos()" class="p-2 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-400">
+                <option value="todas">Todas as Turmas</option>
+              </select>
+              <input type="text" id="busca-nome-aluno" onkeyup="carregarListaAlunos()" placeholder="Buscar aluno..." class="p-2 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-400">
+            </div>
+          </div>
+          <div id="lista-alunos-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div class="col-span-full text-center p-8 text-slate-500 text-xs">Carregando alunos...</div>
+          </div>
+        </div>
+
+        <div id="painel-detalhe-aluno" class="hidden bg-slate-900 border border-indigo-500/40 p-6 rounded-2xl shadow-xl space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+            <div>
+              <h3 class="text-lg font-bold text-white" id="detalhe-aluno-nome">--</h3>
+              <p class="text-xs text-indigo-400" id="detalhe-aluno-turma">--</p>
+            </div>
+            <button onclick="document.getElementById('painel-detalhe-aluno').classList.add('hidden')" class="text-slate-400 hover:text-white text-xs bg-slate-800 px-3 py-1.5 rounded-lg">✕ Fechar</button>
+          </div>
+          <div id="detalhe-aluno-conteudo" class="space-y-4"></div>
+        </div>
+      </section>
+
+      <!-- ABA 3: DISCIPLINAS & GITHUB -->
+      <section id="sec-disciplinas" class="hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4">
+            <h2 class="text-lg font-bold text-indigo-400">Cadastrar Nova Disciplina</h2>
+            <form onsubmit="criarDisciplina(event)" class="space-y-3">
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">Nome da Disciplina:</label>
+                <input type="text" id="disc-nome" placeholder="Ex: Cultura Digital" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-400" required>
+              </div>
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">Descrição Breve:</label>
+                <input type="text" id="disc-descricao" placeholder="Ex: Fundamentos de informática e cidadania digital" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-400">
+              </div>
+              <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2.5 rounded-lg text-xs transition">+ Cadastrar Disciplina</button>
+            </form>
+            <div class="pt-4 border-t border-slate-800">
+              <h3 class="text-xs font-bold text-slate-300 mb-2">Disciplinas Cadastradas:</h3>
+              <div id="lista-disciplinas-admin" class="space-y-2 text-xs"></div>
+            </div>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4">
+            <h2 class="text-lg font-bold text-emerald-400">Adicionar Material / Prova na Disciplina</h2>
+            <form onsubmit="adicionarMaterialDisciplina(event)" class="space-y-3">
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">Selecione a Disciplina:</label>
+                <select id="mat-disc-id" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white focus:outline-none focus:border-emerald-400" required></select>
+              </div>
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">Tipo de Conteúdo:</label>
+                <select id="mat-tipo" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
+                  <option value="material">Material de Apoio (Link / PDF / Vídeo)</option>
+                  <option value="prova">Avaliação / Prova Online</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">Título:</label>
+                <input type="text" id="mat-titulo" placeholder="Ex: Apostila Módulo 1" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white" required>
+              </div>
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">URL / Link de Acesso:</label>
+                <input type="url" id="mat-url" placeholder="https://..." class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white" required>
+              </div>
+              <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg text-xs transition">+ Publicar na Disciplina</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 4: LIBERAÇÃO POR TURMA -->
+      <section id="sec-turma-disciplinas" class="hidden space-y-6">
+        <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4 max-w-2xl mx-auto">
+          <h2 class="text-lg font-bold text-indigo-400">Vincular Disciplinas às Turmas</h2>
+          <p class="text-xs text-slate-400">Defina quais disciplinas cada turma pode visualizar no Portal do Aluno.</p>
+
+          <form onsubmit="vincularDisciplinaTurma(event)" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">Turma:</label>
+                <select id="vinc-turma-id" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white" required></select>
+              </div>
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">Disciplina:</label>
+                <select id="vinc-disc-id" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white" required></select>
+              </div>
+            </div>
+            <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2.5 rounded-lg text-xs transition">🔗 Liberar Disciplina para esta Turma</button>
+          </form>
+
+          <div class="pt-4 border-t border-slate-800 space-y-2">
+            <h3 class="text-xs font-bold text-slate-300">Vínculos Ativos:</h3>
+            <div id="lista-vinculos-ativos" class="space-y-2 text-xs"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 5: GESTÃO GERAL & APROVAÇÃO DE ALUNOS -->
+      <section id="sec-gestao" class="hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4">
+            <h2 class="text-lg font-bold text-indigo-400">Criar Nova Turma</h2>
+            <form onsubmit="criarTurma(event)" class="flex gap-2">
+              <input type="text" id="nova-turma-nome" placeholder="Ex: 1º Ano A - 2026" class="flex-1 p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white" required>
+              <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-4 py-2 rounded-lg text-xs transition">+ Criar</button>
+            </form>
+            <div id="lista-turmas-gestao" class="space-y-2 text-xs pt-2"></div>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4">
+            <h2 class="text-lg font-bold text-amber-400">Publicar Aviso no Mural</h2>
+            <form onsubmit="publicarAvisoMural(event)" class="space-y-3">
+              <input type="text" id="aviso-titulo" placeholder="Título do Recado" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white" required>
+              <textarea id="aviso-mensagem" rows="2" placeholder="Mensagem para os alunos..." class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white" required></textarea>
+              <div class="flex gap-2">
+                <select id="aviso-turma-id" class="flex-1 p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
+                  <option value="">Todas as Turmas (Geral)</option>
+                </select>
+                <button type="submit" class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-4 py-2 rounded-lg text-xs transition">Publicar</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-lg font-bold text-emerald-400">Cadastros de Alunos & Atribuição de Turma</h2>
+              <p class="text-xs text-slate-400">Aprove alunos pendentes e vincule-os às suas respectivas turmas.</p>
+            </div>
+            <button onclick="carregarGestaoUsuarios()" class="bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg text-xs text-slate-300">🔄 Atualizar</button>
+          </div>
+          <div id="tabela-usuarios-gestao" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- ABA 6: VISÃO DO ALUNO (EMBUTIDA) -->
+      <section id="sec-visao-aluno" class="hidden space-y-4">
+        <div class="bg-slate-900 border border-emerald-500/30 p-3 rounded-xl flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2 text-xs text-emerald-400 font-semibold">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+            <span id="banner-visao-aluno-texto">Modo Professor Ativo — Logado automaticamente</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="recarregarVisaoAluno()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer">
+              🔄 Recarregar Portal
+            </button>
+          </div>
+        </div>
+
+        <div class="w-full rounded-2xl overflow-hidden border border-slate-800 shadow-2xl bg-slate-950" style="height: 82vh;">
+          <iframe id="iframe-visao-aluno" src="about:blank" class="w-full h-full border-0" title="Visão do Aluno"></iframe>
+        </div>
+      </section>
+
+      <!-- ABA 7: VINCULAR PROFESSOR (EXCLUSIVA DA SESSÃO PRINCIPAL / ADMIN) -->
+      <section id="sec-vincular-prof" class="hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 max-w-5xl mx-auto">
+          
+          <!-- Formulário para cadastrar novo professor -->
+          <div class="bg-slate-900 border border-amber-500/30 p-6 rounded-2xl shadow-xl space-y-4">
+            <div class="flex items-center gap-3 border-b border-slate-800 pb-4">
+              <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center text-lg">
+                <i class="fa-solid fa-user-plus"></i>
+              </div>
+              <div>
+                <h2 class="text-lg font-bold text-amber-400">Vincular Novo Professor</h2>
+                <p class="text-xs text-slate-400">Crie uma senha exclusiva para outro professor acessar o painel.</p>
+              </div>
+            </div>
+
+            <form onsubmit="cadastrarNovoProfessor(event)" class="space-y-4">
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">Nome do Professor (será exibido na sessão e nos jogos):</label>
+                <input type="text" id="novo-prof-nome" placeholder="Ex: Prof. Maria Silva" class="w-full p-3 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white focus:outline-none focus:border-amber-400" required>
+              </div>
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">Senha Exclusiva de Acesso:</label>
+                <input type="text" id="novo-prof-senha" placeholder="Digite uma senha única para este professor" class="w-full p-3 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white focus:outline-none focus:border-amber-400" required>
+                <p class="text-[11px] text-slate-500 mt-1">O professor precisará digitar apenas esta senha para entrar na própria sessão.</p>
+              </div>
+              <button type="submit" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-3 rounded-xl text-xs transition shadow-lg cursor-pointer">
+                + Vincular Professor
+              </button>
+            </form>
+
+            <!-- Alterar sua própria senha Admin -->
+            <div class="pt-4 border-t border-slate-800 space-y-3">
+              <h3 class="text-xs font-bold text-indigo-400 uppercase tracking-wider">Alterar Minha Senha Principal (Admin)</h3>
+              <form onsubmit="alterarMinhaSenhaAdmin(event)" class="flex gap-2">
+                <input type="text" id="nova-senha-admin-input" placeholder="Nova senha principal..." class="flex-1 p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-400" required>
+                <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-4 py-2 rounded-lg text-xs transition cursor-pointer">Atualizar</button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Lista de professores vinculados -->
+          <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+              <div>
+                <h2 class="text-lg font-bold text-white">Professores Vinculados</h2>
+                <p class="text-xs text-slate-400">Cada senha abaixo abre automaticamente a sessão do respectivo professor.</p>
+              </div>
+              <button onclick="carregarListaProfessores()" class="bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg text-xs text-slate-300">🔄 Atualizar</button>
+            </div>
+
+            <div id="lista-professores-vinculados" class="space-y-3">
+              <div class="text-center p-6 text-slate-500 text-xs">Carregando professores...</div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://iivgusjzerzqrdgctcvo.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imlpdmd1c2p6ZXJ6cXJkZ2N0Y3ZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0Nzg5NzksImV4cCI6MjEwOTA1NDk3OX0.ewJXSEfaCRGOT9SKiggf6pbrieDNOPgdG39pEoRa5Qc';
+    const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let professorLogado = null;
+    let visaoAlunoCarregada = false;
+
+    // Fallback local caso a tabela 'professores' ainda não tenha sido criada no Supabase
+    function obterProfessoresLocais() {
+      const salvo = localStorage.getItem('portal_professores_fallback');
+      if (salvo) return JSON.parse(salvo);
+      const inicial = [
+        { id: '00000000-0000-0000-0000-000000000001', nome: 'Prof. Thiago', senha: 'admin123', is_admin: true }
+      ];
+      localStorage.setItem('portal_professores_fallback', JSON.stringify(inicial));
+      return inicial;
+    }
+
+    function salvarProfessoresLocais(lista) {
+      localStorage.setItem('portal_professores_fallback', JSON.stringify(lista));
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      // Verifica se já existe sessão ativa no navegador para não pedir senha a cada F5
+      const sessaoSalva = sessionStorage.getItem('sessao_professor_ativa');
+      if (sessaoSalva) {
+        try {
+          professorLogado = JSON.parse(sessaoSalva);
+          await iniciarPainelAutenticado();
+        } catch (e) {
+          sessionStorage.removeItem('sessao_professor_ativa');
+        }
+      }
+    });
+
+    async function entrarComSenhaProfessor(e) {
+      e.preventDefault();
+      const senhaDigitada = document.getElementById('prof-senha-input').value.trim();
+      const erroBox = document.getElementById('prof-login-erro');
+      const btn = document.getElementById('btn-entrar-prof');
+
+      erroBox.classList.add('hidden');
+      btn.innerText = 'Verificando...';
+      btn.disabled = true;
+
+      try {
+        // 1. Tenta autenticar via tabela 'professores' no Supabase
+        const { data: profBanco, error } = await _supabase
+          .from('professores')
+          .select('*')
+          .eq('senha', senhaDigitada)
+          .maybeSingle();
+
+        if (!error && profBanco) {
+          professorLogado = {
+            id: profBanco.id,
+            nome: profBanco.nome,
+            is_admin: Boolean(profBanco.is_admin)
+          };
+          sessionStorage.setItem('sessao_professor_ativa', JSON.stringify(professorLogado));
+          await iniciarPainelAutenticado();
+          return;
+        }
+
+        // 2. Fallback local (caso a tabela ainda não exista ou enquanto não foi criada)
+        if (error) {
+          const locais = obterProfessoresLocais();
+          const encontrado = locais.find(p => p.senha === senhaDigitada);
+          if (encontrado) {
+            professorLogado = {
+              id: encontrado.id,
+              nome: encontrado.nome,
+              is_admin: Boolean(encontrado.is_admin)
+            };
+            sessionStorage.setItem('sessao_professor_ativa', JSON.stringify(professorLogado));
+            await iniciarPainelAutenticado();
+            return;
+          }
+        }
+
+        erroBox.innerText = 'Senha incorreta. Tente novamente.';
+        erroBox.classList.remove('hidden');
+      } catch (err) {
+        erroBox.innerText = 'Erro ao validar senha.';
+        erroBox.classList.remove('hidden');
+      } finally {
+        btn.innerText = 'Entrar no Painel';
+        btn.disabled = false;
+      }
+    }
+
+    async function iniciarPainelAutenticado() {
+      if (!professorLogado) return;
+
+      document.getElementById('tela-login-professor').classList.add('hidden');
+      document.getElementById('painel-professor-app').classList.remove('hidden');
+
+      document.getElementById('header-prof-nome').innerText = professorLogado.nome;
+      document.getElementById('banner-visao-aluno-texto').innerText = `Sessão Ativa: ${professorLogado.nome} — Seu nome e histórico de jogos/aulas serão salvos na sua conta`;
+
+      // Exibe a aba "Vincular Professor" APENAS se for a sessão principal (Admin)
+      if (professorLogado.is_admin) {
+        document.getElementById('header-prof-badge').classList.remove('hidden');
+        document.getElementById('btn-tab-vincular-prof').classList.remove('hidden');
+      } else {
+        document.getElementById('header-prof-badge').classList.add('hidden');
+        document.getElementById('btn-tab-vincular-prof').classList.add('hidden');
+      }
+
+      await carregarTurmasSelects();
+      await carregarFeedProfessor();
+      await carregarDisciplinasAdmin();
+    }
+
+    function sairSessaoProfessor() {
+      professorLogado = null;
+      visaoAlunoCarregada = false;
+      sessionStorage.removeItem('sessao_professor_ativa');
+      document.getElementById('iframe-visao-aluno').src = 'about:blank';
+      document.getElementById('prof-senha-input').value = '';
+      document.getElementById('painel-professor-app').classList.add('hidden');
+      document.getElementById('tela-login-professor').classList.remove('hidden');
+    }
+
+    function getUrlVisaoAluno() {
+      if (!professorLogado) return 'index.html?modo=professor';
+      return `index.html?modo=professor&prof_id=${encodeURIComponent(professorLogado.id)}&prof_nome=${encodeURIComponent(professorLogado.nome)}`;
+    }
+
+    function mudarAbaProfessor(aba) {
+      const secoes = ['feed', 'alunos', 'disciplinas', 'turma-disciplinas', 'gestao', 'visao-aluno', 'vincular-prof'];
+      secoes.forEach(s => {
+        const el = document.getElementById(`sec-${s}`);
+        if (el) el.classList.toggle('hidden', s !== aba);
+
+        const btn = document.getElementById(`btn-tab-${s}`);
+        if (btn) {
+          if (s === 'vincular-prof') {
+            btn.className = s === aba
+              ? 'px-4 py-2 bg-amber-500 text-slate-950 font-bold rounded-lg text-xs transition flex items-center gap-1.5 cursor-pointer'
+              : 'px-4 py-2 text-amber-300 hover:text-white rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border border-amber-500/30 bg-amber-500/10';
+          } else {
+            btn.className = s === aba
+              ? 'px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg text-xs transition flex items-center gap-1.5 cursor-pointer'
+              : 'px-4 py-2 text-slate-400 hover:text-white rounded-lg text-xs font-medium transition flex items-center gap-1.5 cursor-pointer';
+          }
+        }
+      });
+
+      if (aba === 'feed') carregarFeedProfessor();
+      if (aba === 'alunos') carregarListaAlunos();
+      if (aba === 'disciplinas') carregarDisciplinasAdmin();
+      if (aba === 'turma-disciplinas') carregarVinculosTurmaDisciplina();
+      if (aba === 'gestao') carregarGestaoUsuarios();
+      if (aba === 'vincular-prof' && professorLogado?.is_admin) carregarListaProfessores();
+      if (aba === 'visao-aluno' && !visaoAlunoCarregada) {
+        document.getElementById('iframe-visao-aluno').src = getUrlVisaoAluno();
+        visaoAlunoCarregada = true;
+      }
+    }
+
+    function recarregarVisaoAluno() {
+      const iframe = document.getElementById('iframe-visao-aluno');
+      iframe.src = getUrlVisaoAluno();
+      visaoAlunoCarregada = true;
+    }
+
+    // ==========================================
+    // GESTÃO DE PROFESSORES (ABA ADMIN)
+    // ==========================================
+    async function cadastrarNovoProfessor(e) {
+      e.preventDefault();
+      if (!professorLogado?.is_admin) return;
+
+      const nome = document.getElementById('novo-prof-nome').value.trim();
+      const senha = document.getElementById('novo-prof-senha').value.trim();
+      if (!nome || !senha) return;
+
+      const { error } = await _supabase
+        .from('professores')
+        .insert([{ nome: nome, senha: senha, is_admin: false }]);
+
+      if (error) {
+        // Se for erro de senha duplicada
+        if (error.code === '23505') {
+          return alert('Esta senha já está em uso por outro professor. Escolha uma senha diferente.');
+        }
+        // Fallback local caso a tabela ainda não exista no Supabase
+        const locais = obterProfessoresLocais();
+        if (locais.some(p => p.senha === senha)) {
+          return alert('Esta senha já está em uso por outro professor.');
+        }
+        locais.push({
+          id: 'prof-' + Date.now(),
+          nome: nome,
+          senha: senha,
+          is_admin: false
+        });
+        salvarProfessoresLocais(locais);
+      }
+
+      document.getElementById('novo-prof-nome').value = '';
+      document.getElementById('novo-prof-senha').value = '';
+      alert(`Professor "${nome}" vinculado com sucesso!`);
+      carregarListaProfessores();
+    }
+
+    async function alterarMinhaSenhaAdmin(e) {
+      e.preventDefault();
+      if (!professorLogado?.is_admin) return;
+
+      const novaSenha = document.getElementById('nova-senha-admin-input').value.trim();
+      if (!novaSenha) return;
+
+      const { error } = await _supabase
+        .from('professores')
+        .update({ senha: novaSenha })
+        .eq('id', professorLogado.id);
+
+      if (error) {
+        const locais = obterProfessoresLocais();
+        const idx = locais.findIndex(p => p.id === professorLogado.id);
+        if (idx >= 0) {
+          locais[idx].senha = novaSenha;
+          salvarProfessoresLocais(locais);
+        }
+      }
+
+      document.getElementById('nova-senha-admin-input').value = '';
+      alert('Senha principal atualizada com sucesso!');
+      carregarListaProfessores();
+    }
+
+    async function carregarListaProfessores() {
+      const container = document.getElementById('lista-professores-vinculados');
+      if (!container) return;
+
+      let lista = [];
+      const { data, error } = await _supabase
+        .from('professores')
+        .select('*')
+        .order('created_at', { ascending: true });
+
+      if (!error && data) {
+        lista = data;
+      } else {
+        lista = obterProfessoresLocais();
+      }
+
+      if (lista.length === 0) {
+        container.innerHTML = '<p class="text-xs text-slate-500">Nenhum professor vinculado.</p>';
+        return;
+      }
+
+      container.innerHTML = lista.map(p => `
+        <div class="bg-slate-950 border ${p.is_admin ? 'border-amber-500/40' : 'border-slate-800'} p-3.5 rounded-xl flex items-center justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-white text-xs">${p.nome}</span>
+              ${p.is_admin ? '<span class="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded font-bold">Principal</span>' : ''}
+            </div>
+            <div class="text-[11px] text-slate-400 mt-1 font-mono">
+              Senha: <span class="text-indigo-300 font-bold">${p.senha}</span>
+            </div>
+          </div>
+          ${!p.is_admin ? `
+            <button onclick="removerProfessor('${p.id}')" class="bg-rose-950 hover:bg-rose-900 text-rose-300 border border-rose-800 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer">
+              Remover
+            </button>
+          ` : ''}
+        </div>
+      `).join('');
+    }
+
+    async function removerProfessor(id) {
+      if (!confirm('Remover o acesso deste professor?')) return;
+      const { error } = await _supabase.from('professores').delete().eq('id', id);
+      if (error) {
+        const locais = obterProfessoresLocais().filter(p => p.id !== id);
+        salvarProfessoresLocais(locais);
+      }
+      carregarListaProfessores();
+    }
+
+    // ==========================================
+    // RESTANTE DAS FUNÇÕES DO PAINEL
+    // ==========================================
+    async function carregarTurmasSelects() {
+      const { data: turmas } = await _supabase.from('turmas').select('*').order('nome');
+      if (!turmas) return;
+
+      const opcoes = turmas.map(t => `<option value="${t.id}">${t.nome}</option>`).join('');
+      const opcoesComTodas = `<option value="todas">Todas as Turmas</option>` + opcoes;
+
+      if (document.getElementById('filtro-turma-feed')) document.getElementById('filtro-turma-feed').innerHTML = opcoesComTodas;
+      if (document.getElementById('filtro-turma-alunos')) document.getElementById('filtro-turma-alunos').innerHTML = opcoesComTodas;
+      if (document.getElementById('vinc-turma-id')) document.getElementById('vinc-turma-id').innerHTML = opcoes;
+      if (document.getElementById('aviso-turma-id')) document.getElementById('aviso-turma-id').innerHTML = `<option value="">Todas as Turmas (Geral)</option>` + opcoes;
+    }
+
+    async function carregarFeedProfessor() {
+      const container = document.getElementById('feed-container');
+      const turmaFiltro = document.getElementById('filtro-turma-feed')?.value || 'todas';
+
+      const { data: progressos } = await _supabase
+        .from('se_progresso')
+        .select('*, profiles(nome_completo, turma_id, turmas(nome))')
+        .order('updated_at', { ascending: false })
+        .limit(30);
+
+      if (!progressos || progressos.length === 0) {
+        container.innerHTML = `<div class="text-center p-8 text-slate-500 text-xs">Nenhuma atividade registrada até o momento.</div>`;
+        return;
+      }
+
+      const filtrados = progressos.filter(p => {
+        if (turmaFiltro === 'todas') return true;
+        return p.profiles && String(p.profiles.turma_id) === String(turmaFiltro);
+      });
+
+      container.innerHTML = filtrados.map(p => {
+        const nome = p.profiles?.nome_completo || 'Aluno';
+        const turma = p.profiles?.turmas?.nome || 'Sem Turma';
+        const statusCor = p.status === 'concluido' ? 'text-emerald-400 border-emerald-500/30 bg-emerald-950/30' : 'text-amber-400 border-amber-500/30 bg-amber-950/30';
+        const statusTexto = p.status === 'concluido' ? '✓ Concluiu' : `Etapa ${p.etapa_atual || 1}/${p.total_etapas || 4}`;
+
+        return `
+          <div class="bg-slate-950 border border-slate-800 p-4 rounded-xl flex items-center justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-white text-sm">${nome}</span>
+                <span class="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded">${turma}</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-1">Módulo: <strong class="text-indigo-300">${p.modulo_id}</strong></p>
+            </div>
+            <span class="text-xs font-bold px-3 py-1 rounded-full border ${statusCor}">${statusTexto}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function carregarListaAlunos() {
+      const container = document.getElementById('lista-alunos-container');
+      const turmaFiltro = document.getElementById('filtro-turma-alunos')?.value || 'todas';
+      const busca = (document.getElementById('busca-nome-aluno')?.value || '').toLowerCase();
+
+      const { data: alunos } = await _supabase
+        .from('profiles')
+        .select('*, turmas(nome)')
+        .order('nome_completo');
+
+      if (!alunos) return;
+
+      const filtrados = alunos.filter(a => {
+        const matchTurma = turmaFiltro === 'todas' || String(a.turma_id) === String(turmaFiltro);
+        const matchNome = !busca || (a.nome_completo || '').toLowerCase().includes(busca);
+        return matchTurma && matchNome;
+      });
+
+      if (filtrados.length === 0) {
+        container.innerHTML = `<div class="col-span-full text-center p-8 text-slate-500 text-xs">Nenhum aluno encontrado com os filtros atuais.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtrados.map(a => `
+        <div onclick="inspecionarAluno('${a.id}', '${(a.nome_completo || '').replace(/'/g, "\'")}', '${(a.turmas?.nome || 'Sem Turma').replace(/'/g, "\'")}')" class="bg-slate-950 border border-slate-800 hover:border-indigo-500/50 p-4 rounded-xl cursor-pointer transition space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">${a.nome_completo || 'Sem Nome'}</span>
+            <span class="text-[10px] px-2 py-0.5 rounded ${a.status === 'ativo' ? 'bg-emerald-950 text-emerald-400' : 'bg-amber-950 text-amber-400'}">${a.status || 'ativo'}</span>
+          </div>
+          <p class="text-xs text-indigo-400">${a.turmas?.nome || 'Sem Turma'}</p>
+        </div>
+      `).join('');
+    }
+
+    async function inspecionarAluno(alunoId, nome, turma) {
+      const painel = document.getElementById('painel-detalhe-aluno');
+      painel.classList.remove('hidden');
+      document.getElementById('detalhe-aluno-nome').innerText = nome;
+      document.getElementById('detalhe-aluno-turma').innerText = turma;
+
+      const conteudo = document.getElementById('detalhe-aluno-conteudo');
+      conteudo.innerHTML = `<p class="text-xs text-slate-400">Buscando histórico...</p>`;
+
+      const { data: progs } = await _supabase.from('se_progresso').select('*').eq('aluno_id', alunoId);
+      const { data: resps } = await _supabase.from('se_respostas').select('*').eq('aluno_id', alunoId);
+
+      let html = `<div class="space-y-2"><h4 class="text-xs font-bold text-indigo-400 uppercase">Progresso nos Módulos:</h4>`;
+      if (progs && progs.length > 0) {
+        html += progs.map(p => `<div class="bg-slate-950 p-3 rounded-lg border border-slate-800 text-xs flex justify-between"><span>${p.modulo_id}</span><strong class="text-emerald-400">${p.status} (${p.etapa_atual}/${p.total_etapas})</strong></div>`).join('');
+      } else {
+        html += `<p class="text-xs text-slate-500">Nenhum módulo iniciado.</p>`;
+      }
+      html += `</div>`;
+
+      if (resps && resps.length > 0) {
+        html += `<div class="space-y-2 pt-3 border-t border-slate-800"><h4 class="text-xs font-bold text-amber-400 uppercase">Respostas Enviadas:</h4>`;
+        html += resps.map(r => `<div class="bg-slate-950 p-3 rounded-lg border border-slate-800 text-xs space-y-1"><div class="text-slate-400">${r.pergunta || r.modulo_id}</div><div class="text-white font-medium">${r.resposta}</div></div>`).join('');
+        html += `</div>`;
+      }
+
+      conteudo.innerHTML = html;
+      painel.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    async function criarDisciplina(e) {
+      e.preventDefault();
+      const nome = document.getElementById('disc-nome').value.trim();
+      const descricao = document.getElementById('disc-descricao').value.trim();
+      await _supabase.from('disciplinas').insert([{ nome, descricao }]);
+      document.getElementById('disc-nome').value = '';
+      document.getElementById('disc-descricao').value = '';
+      carregarDisciplinasAdmin();
+    }
+
+    async function carregarDisciplinasAdmin() {
+      const { data: discs } = await _supabase.from('disciplinas').select('*').order('nome');
+      if (!discs) return;
+
+      const lista = document.getElementById('lista-disciplinas-admin');
+      if (lista) {
+        lista.innerHTML = discs.map(d => `
+          <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800 flex justify-between items-center">
+            <span class="font-bold text-white">${d.nome}</span>
+            <button onclick="excluirDisciplina('${d.id}')" class="text-rose-400 hover:text-rose-300 text-xs">Excluir</button>
+          </div>
+        `).join('');
+      }
+
+      const opcoes = discs.map(d => `<option value="${d.id}">${d.nome}</option>`).join('');
+      if (document.getElementById('mat-disc-id')) document.getElementById('mat-disc-id').innerHTML = opcoes;
+      if (document.getElementById('vinc-disc-id')) document.getElementById('vinc-disc-id').innerHTML = opcoes;
+    }
+
+    async function excluirDisciplina(id) {
+      if (!confirm('Deseja excluir esta disciplina?')) return;
+      await _supabase.from('disciplinas').delete().eq('id', id);
+      carregarDisciplinasAdmin();
+    }
+
+    async function adicionarMaterialDisciplina(e) {
+      e.preventDefault();
+      const disciplina_id = document.getElementById('mat-disc-id').value;
+      const tipo = document.getElementById('mat-tipo').value;
+      const titulo = document.getElementById('mat-titulo').value.trim();
+      const url = document.getElementById('mat-url').value.trim();
+
+      if (tipo === 'material') {
+        await _supabase.from('disciplina_materiais').insert([{ disciplina_id, titulo, link_url: url }]);
+      } else {
+        await _supabase.from('disciplina_provas').insert([{ disciplina_id, titulo, link_prova: url }]);
+      }
+      alert('Conteúdo adicionado com sucesso!');
+      document.getElementById('mat-titulo').value = '';
+      document.getElementById('mat-url').value = '';
+    }
+
+    async function vincularDisciplinaTurma(e) {
+      e.preventDefault();
+      const turma_id = document.getElementById('vinc-turma-id').value;
+      const disciplina_id = document.getElementById('vinc-disc-id').value;
+      await _supabase.from('turma_disciplinas').insert([{ turma_id, disciplina_id }]);
+      carregarVinculosTurmaDisciplina();
+    }
+
+    async function carregarVinculosTurmaDisciplina() {
+      const { data: vinculos } = await _supabase
+        .from('turma_disciplinas')
+        .select('id, turmas(nome), disciplinas(nome)');
+      const box = document.getElementById('lista-vinculos-ativos');
+      if (!box || !vinculos) return;
+
+      box.innerHTML = vinculos.map(v => `
+        <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800 flex justify-between items-center">
+          <span><strong class="text-indigo-400">${v.turmas?.nome || '--'}</strong> → <strong class="text-emerald-400">${v.disciplinas?.nome || '--'}</strong></span>
+          <button onclick="removerVinculo('${v.id}')" class="text-rose-400 text-xs">Remover</button>
+        </div>
+      `).join('');
+    }
+
+    async function removerVinculo(id) {
+      await _supabase.from('turma_disciplinas').delete().eq('id', id);
+      carregarVinculosTurmaDisciplina();
+    }
+
+    async function criarTurma(e) {
+      e.preventDefault();
+      const nome = document.getElementById('nova-turma-nome').value.trim();
+      await _supabase.from('turmas').insert([{ nome }]);
+      document.getElementById('nova-turma-nome').value = '';
+      carregarTurmasSelects();
+      carregarGestaoUsuarios();
+    }
+
+    async function publicarAvisoMural(e) {
+      e.preventDefault();
+      const titulo = document.getElementById('aviso-titulo').value.trim();
+      const mensagem = document.getElementById('aviso-mensagem').value.trim();
+      const turma_id = document.getElementById('aviso-turma-id').value || null;
+      const tipo = turma_id ? 'turma' : 'geral';
+
+      await _supabase.from('avisos').insert([{ titulo, mensagem, turma_id, tipo }]);
+      alert('Aviso publicado no mural!');
+      document.getElementById('aviso-titulo').value = '';
+      document.getElementById('aviso-mensagem').value = '';
+    }
+
+    async function carregarGestaoUsuarios() {
+      const { data: turmas } = await _supabase.from('turmas').select('*').order('nome');
+      const { data: usuarios } = await _supabase.from('profiles').select('*').order('created_at', { ascending: false });
+
+      if (turmas && document.getElementById('lista-turmas-gestao')) {
+        document.getElementById('lista-turmas-gestao').innerHTML = turmas.map(t => `
+          <div class="bg-slate-950 p-2 rounded-lg border border-slate-800 flex justify-between">
+            <span>${t.nome}</span>
+          </div>
+        `).join('');
+      }
+
+      if (usuarios && document.getElementById('tabela-usuarios-gestao')) {
+        const opcoesTurma = (turmas || []).map(t => `<option value="${t.id}">${t.nome}</option>`).join('');
+        document.getElementById('tabela-usuarios-gestao').innerHTML = usuarios.map(u => `
+          <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div>
+              <span class="font-bold text-white">${u.nome_completo || 'Sem nome'}</span>
+              <span class="text-slate-400 ml-2">(${u.email || ''})</span>
+              <span class="ml-2 px-2 py-0.5 rounded text-[10px] ${u.status === 'ativo' ? 'bg-emerald-950 text-emerald-400' : 'bg-amber-950 text-amber-400'}">${u.status}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <select onchange="atualizarTurmaAluno('${u.id}', this.value)" class="p-1.5 bg-slate-900 border border-slate-700 rounded text-white text-xs">
+                <option value="">Sem Turma</option>
+                ${(turmas || []).map(t => `<option value="${t.id}" ${String(t.id) === String(u.turma_id) ? 'selected' : ''}>${t.nome}</option>`).join('')}
+              </select>
+              ${u.status !== 'ativo' ? `<button onclick="aprovarAluno('${u.id}')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1.5 rounded font-bold">Aprovar</button>` : ''}
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    async function aprovarAluno(id) {
+      await _supabase.from('profiles').update({ status: 'ativo' }).eq('id', id);
+      carregarGestaoUsuarios();
+    }
+
+    async function atualizarTurmaAluno(id, turmaId) {
+      await _supabase.from('profiles').update({ turma_id: turmaId || null }).eq('id', id);
+    }
+  </script>
+</body>
+</html>

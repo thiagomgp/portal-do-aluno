@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portal do Aluno - Cultura Digital</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="shortcut icon" href="data:image/x-icon;," type="image/x-icon">
+  <script>
+    tailwind.config = {
+      suppressWarning: true,
+      theme: {
+        extend: {
+          colors: {
+            emerald: { 400: '#34d399', 500: '#10b981' }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans flex flex-col justify-between select-none">
+
+  <!-- CABEÇALHO SUPERIOR -->
+  <header class="bg-slate-900 border-b border-slate-800 sticky top-0 z-40 shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+      
+      <!-- BRANDING -->
+      <div class="flex items-center gap-3">
+        <div class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse"></div>
+        <h1 class="text-lg font-bold text-emerald-400 tracking-wide">Portal do Aluno</h1>
+      </div>
+
+      <!-- AVATAR & INFOS DO ALUNO AUTENTICADO -->
+      <div class="flex items-center gap-4">
+        <div id="user-info-bar" class="flex items-center gap-3 bg-slate-950/80 px-3.5 py-1.5 rounded-full border border-emerald-500/30 shadow-inner">
+          <div class="relative shrink-0">
+            <img id="header-student-avatar" src="https://api.dicebear.com/7.x/bottts/svg?seed=Aluno" alt="Avatar do Aluno" class="w-9 h-9 rounded-full bg-slate-900 border-2 border-emerald-400 object-cover shadow-[0_0_10px_rgba(52,211,153,0.3)]">
+            <div id="status-indicator-dot" class="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 rounded-full border-2 border-slate-950" title="Online"></div>
+          </div>
+
+          <div class="text-xs">
+            <div class="font-bold text-white leading-tight" id="student-display-name">Carregando...</div>
+            <div class="text-[10px] text-emerald-400 font-medium leading-tight flex items-center gap-1 mt-0.5">
+              <i class="fa-solid fa-users text-[9px]"></i>
+              <span id="student-display-class">Carregando...</span>
+            </div>
+          </div>
+        </div>
+
+        <button id="btn-auth-action" onclick="tratarAcaoAuthHeader()" class="text-xs bg-slate-800 hover:bg-slate-700 text-rose-400 border border-slate-700 px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+          <i class="fa-solid fa-right-from-bracket text-xs" id="icon-auth-action"></i>
+          <span id="label-auth-action">Sair</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- NAVEGAÇÃO -->
+  <div class="bg-slate-900/60 border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 flex gap-2 py-2 overflow-x-auto">
+      <button id="btn-nav-inicio" onclick="mudarAbaPortal('inicio')" class="px-4 py-2 text-xs font-bold rounded-lg bg-emerald-500 text-slate-950 shadow transition flex items-center gap-2">
+        <i class="fa-solid fa-house"></i> Início (Mural)
+      </button>
+      <button id="btn-nav-disciplinas" onclick="mudarAbaPortal('disciplinas')" class="px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition flex items-center gap-2">
+        <i class="fa-solid fa-graduation-cap"></i> Disciplinas
+      </button>
+      <button id="btn-nav-jogos" onclick="mudarAbaPortal('jogos')" class="px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition flex items-center gap-2">
+        <i class="fa-solid fa-gamepad"></i> Jogos
+      </button>
+      <button id="btn-nav-perfil" onclick="mudarAbaPortal('perfil')" class="px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition flex items-center gap-2">
+        <i class="fa-solid fa-user-gear"></i> Perfil
+      </button>
+    </div>
+  </div>
+
+  <!-- CONTEÚDO PRINCIPAL -->
+  <main class="max-w-7xl mx-auto px-4 py-6 w-full flex-1">
+
+    <!-- SEÇÃO 1: INÍCIO (MURAL) -->
+    <section id="secao-inicio" class="space-y-6">
+      <div>
+        <h2 class="text-xl font-extrabold text-white flex items-center gap-2">
+          <i class="fa-solid fa-bullhorn text-emerald-400"></i>
+          <span>Mural de Recados & Notificações</span>
+        </h2>
+        <p class="text-xs text-slate-400 mt-1">Acompanhe comunicados importantes da disciplina.</p>
+      </div>
+
+      <div id="lista-avisos" class="space-y-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-500 text-xs">
+          Carregando avisos do mural...
+        </div>
+      </div>
+    </section>
+
+    <!-- SEÇÃO 2: DISCIPLINAS ATRIBUÍDAS À TURMA -->
+    <section id="secao-disciplinas" class="hidden space-y-6">
+      <div>
+        <h2 class="text-xl font-extrabold text-white flex items-center gap-2">
+          <i class="fa-solid fa-chalkboard-user text-emerald-400"></i>
+          <span>Minhas Disciplinas</span>
+        </h2>
+        <p class="text-xs text-slate-400 mt-1">Selecione uma disciplina liberada para a sua turma.</p>
+      </div>
+
+      <div id="lista-disciplinas" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-400 text-xs">
+          Buscando disciplinas atribuídas à sua turma...
+        </div>
+      </div>
+
+      <div id="painel-conteudo-disciplina" class="hidden pt-4 space-y-4 border-t border-slate-800">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <h3 class="text-sm font-bold text-emerald-400 flex items-center gap-2" id="titulo-disciplina-selecionada">
+            <i class="fa-solid fa-book-open"></i> Conteúdo da Disciplina
+          </h3>
+          <div class="flex gap-2">
+            <button id="btn-sub-aulas" onclick="selecionarSubAbaDisciplina('aulas')" class="px-3 py-1.5 bg-emerald-500 text-slate-950 font-bold rounded-lg text-xs transition">Aulas</button>
+            <button id="btn-sub-materiais" onclick="selecionarSubAbaDisciplina('materiais')" class="px-3 py-1.5 bg-slate-800 text-slate-400 hover:text-white rounded-lg text-xs transition">Materiais</button>
+            <button id="btn-sub-provas" onclick="selecionarSubAbaDisciplina('provas')" class="px-3 py-1.5 bg-slate-800 text-slate-400 hover:text-white rounded-lg text-xs transition">Provas</button>
+          </div>
+        </div>
+
+        <div id="sub-conteudo-aulas" class="space-y-4">
+          <div id="grid-aulas-automaticas" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
+
+        <div id="sub-conteudo-materiais" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">
+            Nenhum material cadastrado para esta disciplina.
+          </div>
+        </div>
+
+        <div id="sub-conteudo-provas" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">
+            Nenhuma avaliação pendente cadastrada.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEÇÃO 3: JOGOS -->
+    <section id="secao-jogos" class="hidden space-y-6">
+      <div>
+        <h2 class="text-xl font-extrabold text-white flex items-center gap-2">
+          <i class="fa-solid fa-gamepad text-amber-400"></i>
+          <span>Jogos Educativos</span>
+        </h2>
+        <p class="text-xs text-slate-400 mt-1">Jogos interativos de aprendizagem com registro de pontuação e histórico.</p>
+      </div>
+
+      <div id="lista-jogos-portal" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-400 text-xs">
+          Carregando jogos...
+        </div>
+      </div>
+    </section>
+
+    <!-- SEÇÃO 4: PERFIL -->
+    <section id="secao-perfil" class="hidden max-w-2xl mx-auto space-y-6">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
+        
+        <div class="flex items-center gap-4 border-b border-slate-800 pb-6">
+          <img id="profile-avatar-preview" src="https://api.dicebear.com/7.x/bottts/svg?seed=Aluno" alt="Avatar" class="w-16 h-16 rounded-full bg-slate-950 border-2 border-emerald-400 object-cover shadow-[0_0_12px_rgba(52,211,153,0.4)]">
+          <div>
+            <h3 id="profile-header-name" class="text-lg font-bold text-white">--</h3>
+            <p id="profile-header-nickname" class="text-xs text-emerald-400 font-medium">@--</p>
+            <p id="profile-header-email" class="text-xs text-slate-400 mt-0.5">--</p>
+          </div>
+        </div>
+
+        <form id="form-update-profile" onsubmit="atualizarPerfilAluno(event)" class="space-y-4">
+          <h4 class="text-xs font-bold text-emerald-400 uppercase tracking-wider">Alterar Dados Pessoais & Foto</h4>
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Nome Completo / Exibição:</label>
+            <input type="text" id="profile-name-input" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-white text-xs focus:outline-none focus:border-emerald-400" required>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Apelido (Nome de Usuário):</label>
+            <input type="text" id="profile-nickname-input" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-white text-xs focus:outline-none focus:border-emerald-400" placeholder="ex: prof_thiago">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">E-mail de Acesso:</label>
+            <input type="email" id="profile-email-input" readonly class="w-full p-2.5 bg-slate-900/60 border border-slate-800 rounded-lg text-slate-400 text-xs cursor-not-allowed">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">URL da Foto de Perfil (Avatar):</label>
+            <input type="url" id="profile-avatar-url" oninput="previewAvatarUrl(this.value)" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-white text-xs focus:outline-none focus:border-emerald-400">
+          </div>
+          <button type="submit" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-4 py-2 rounded-lg text-xs transition">Guardar Alterações</button>
+        </form>
+
+        <hr class="border-slate-800">
+
+        <form id="form-update-password" onsubmit="atualizarSenhaAluno(event)" class="space-y-4">
+          <h4 class="text-xs font-bold text-amber-400 uppercase tracking-wider">Alterar Senha de Acesso</h4>
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Nova Senha:</label>
+            <input type="password" id="profile-new-password" minlength="6" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-white text-xs focus:outline-none focus:border-amber-400" placeholder="Mínimo 6 caracteres" required>
+          </div>
+          <button type="submit" class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-4 py-2 rounded-lg text-xs transition">Atualizar Senha</button>
+        </form>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL DE PENDÊNCIA (BLOQUEIO) -->
+  <div id="modal-pendente-block" class="fixed inset-0 bg-slate-950/95 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-amber-500/40 rounded-2xl max-w-md w-full p-8 text-center space-y-4 shadow-2xl">
+      <div class="w-16 h-16 bg-amber-500/10 border border-amber-500/30 text-amber-400 rounded-full flex items-center justify-center mx-auto text-2xl">
+        <i class="fa-solid fa-user-clock"></i>
+      </div>
+      <h3 class="text-xl font-bold text-white">Conta Aguardando Aprovação</h3>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        O seu cadastro no portal foi recebido com sucesso. Por motivos de segurança, o seu acesso precisa ser liberado pelo professor da disciplina.
+      </p>
+      <div class="p-3 bg-slate-950 border border-slate-800 rounded-xl text-xs text-amber-400 font-medium">
+        Por favor, informe ao seu professor para aprovar a sua conta no Painel.
+      </div>
+      <button onclick="fazerLogout()" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-2.5 rounded-xl text-xs transition">
+        Sair / Tentar Novamente
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL EMBUTIDO DE AUTENTICAÇÃO (LOGIN / CADASTRO) -->
+  <div id="modal-auth-container" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-6">
+      <div class="text-center space-y-2">
+        <div class="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto text-xl shadow-[0_0_15px_rgba(52,211,153,0.2)]">
+          <i class="fa-solid fa-graduation-cap"></i>
+        </div>
+        <h2 id="auth-title" class="text-xl font-bold text-white tracking-wide">Acesso ao Portal do Aluno</h2>
+        <p id="auth-subtitle" class="text-xs text-slate-400">Entre com as suas credenciais para aceder às suas aulas</p>
+      </div>
+
+      <div class="grid grid-cols-2 p-1 bg-slate-950 rounded-xl border border-slate-800 text-xs font-semibold">
+        <button id="btn-tab-login" onclick="alternarAbaAuth('login')" class="py-2 rounded-lg bg-emerald-500 text-slate-950 font-bold transition">Entrar</button>
+        <button id="btn-tab-register" onclick="alternarAbaAuth('register')" class="py-2 rounded-lg text-slate-400 hover:text-white transition">Criar Conta</button>
+      </div>
+
+      <form id="form-auth-login" onsubmit="executarLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">E-mail</label>
+          <input type="email" id="login-email" class="w-full p-3 bg-slate-950 border border-slate-800 rounded-xl text-white text-xs focus:outline-none focus:border-emerald-400" placeholder="seuemail@exemplo.com" required>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Senha</label>
+          <input type="password" id="login-password" class="w-full p-3 bg-slate-950 border border-slate-800 rounded-xl text-white text-xs focus:outline-none focus:border-emerald-400" placeholder="••••••••" required>
+        </div>
+        <button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl text-xs transition shadow-lg">Entrar no Portal</button>
+      </form>
+
+      <form id="form-auth-register" onsubmit="executarCadastro(event)" class="hidden space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Nome Completo</label>
+          <input type="text" id="reg-nome" class="w-full p-3 bg-slate-950 border border-slate-800 rounded-xl text-white text-xs focus:outline-none focus:border-emerald-400" placeholder="Seu Nome Completo" required>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">E-mail</label>
+          <input type="email" id="reg-email" class="w-full p-3 bg-slate-950 border border-slate-800 rounded-xl text-white text-xs focus:outline-none focus:border-emerald-400" placeholder="seuemail@exemplo.com" required>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Senha</label>
+          <input type="password" id="reg-password" minlength="6" class="w-full p-3 bg-slate-950 border border-slate-800 rounded-xl text-white text-xs focus:outline-none focus:border-emerald-400" placeholder="Mínimo 6 caracteres" required>
+        </div>
+        <button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl text-xs transition shadow-lg">Solicitar Cadastro</button>
+      </form>
+
+      <div id="auth-feedback-msg" class="text-xs text-center hidden p-3 rounded-lg font-medium"></div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://iivgusjzerzqrdgctcvo.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imlpdmd1c2p6ZXJ6cXJkZ2N0Y3ZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0Nzg5NzksImV4cCI6MjEwOTA1NDk3OX0.ewJXSEfaCRGOT9SKiggf6pbrieDNOPgdG39pEoRa5Qc';
+    const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let activeStudent = null;
+    const urlParams = new URLSearchParams(window.location.search);
+    const isModoProfessor = urlParams.get('modo') === 'professor';
+    const paramProfId = urlParams.get('prof_id') || '00000000-0000-0000-0000-000000000001';
+    const paramProfNome = urlParams.get('prof_nome') || 'Prof. Thiago';
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      await carregarSessaoReal();
+      if (activeStudent && (activeStudent.status === 'ativo' || isModoProfessor)) {
+        await carregarDisciplinasTurma();
+        await carregarAvisosMuralAluno();
+        await carregarJogosPortal();
+      }
+    });
+
+    async function carregarSessaoReal() {
+      // MODO PROFESSOR: Entra direto com a identidade do professor logado no Painel, sem pedir login
+      if (isModoProfessor) {
+        const storageKeyPrefix = `prof_${paramProfId}_`;
+        const nomeSalvo = localStorage.getItem(storageKeyPrefix + 'nome') || paramProfNome;
+        const apelidoSalvo = localStorage.getItem(storageKeyPrefix + 'apelido') || nomeSalvo.toLowerCase().replace(/\s+/g, '_');
+        const avatarSalvo = localStorage.getItem(storageKeyPrefix + 'avatar') || '';
+
+        activeStudent = {
+          id: paramProfId,
+          nome: nomeSalvo,
+          apelido: apelidoSalvo,
+          email: 'sessao.professor@portal.com',
+          turma_id: null,
+          turma: 'Acesso Total (Professor)',
+          foto_url: avatarSalvo,
+          status: 'ativo'
+        };
+
+        sessionStorage.setItem('active_student', JSON.stringify(activeStudent));
+        fecharModalAutenticacao();
+        document.getElementById('modal-pendente-block').classList.add('hidden');
+        preencherInterfaceUsuario();
+        return;
+      }
+
+      // MODO ALUNO NORMAL
+      let studentId = null;
+      let studentEmail = null;
+
+      try {
+        const { data: { session } } = await _supabase.auth.getSession();
+        if (session && session.user) {
+          studentId = session.user.id;
+          studentEmail = session.user.email;
+        }
+      } catch (e) {}
+
+      if (!studentId) {
+        exibirModalAutenticacao();
+        return;
+      }
+
+      try {
+        const { data: profile, error } = await _supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', studentId)
+          .maybeSingle();
+
+        if (error || !profile) {
+          exibirModalAutenticacao();
+          return;
+        }
+
+        if (profile.status === 'pendente') {
+          document.getElementById('modal-pendente-block').classList.remove('hidden');
+          return;
+        }
+
+        let nomeTurma = "Sem Turma";
+        if (profile.turma_id) {
+          const { data: tData } = await _supabase.from('turmas').select('nome').eq('id', profile.turma_id).maybeSingle();
+          if (tData) nomeTurma = tData.nome;
+        }
+
+        activeStudent = {
+          id: profile.id,
+          nome: profile.nome_completo || 'Usuário',
+          apelido: profile.apelido || '',
+          email: studentEmail || profile.email || 'usuario@escola.com',
+          turma_id: profile.turma_id,
+          turma: nomeTurma,
+          foto_url: profile.avatar_url || '',
+          status: profile.status || 'ativo'
+        };
+
+        sessionStorage.setItem('active_student', JSON.stringify(activeStudent));
+        fecharModalAutenticacao();
+        document.getElementById('modal-pendente-block').classList.add('hidden');
+        preencherInterfaceUsuario();
+      } catch (err) {
+        exibirModalAutenticacao();
+      }
+    }
+
+    function preencherInterfaceUsuario() {
+      if (!activeStudent) return;
+
+      const nomeExibicao = activeStudent.nome || "Aluno";
+      const apelidoExibicao = activeStudent.apelido ? `@${activeStudent.apelido}` : `@${nomeExibicao.toLowerCase().replace(/\s+/g, '_')}`;
+
+      if (document.getElementById('student-display-name')) document.getElementById('student-display-name').innerText = nomeExibicao;
+      if (document.getElementById('student-display-class')) document.getElementById('student-display-class').innerText = activeStudent.turma || "Sem Turma";
+
+      const avatarSrc = activeStudent.foto_url && activeStudent.foto_url.startsWith('http') 
+        ? activeStudent.foto_url 
+        : `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(nomeExibicao)}`;
+
+      if (document.getElementById('header-student-avatar')) document.getElementById('header-student-avatar').src = avatarSrc;
+      if (document.getElementById('profile-avatar-preview')) document.getElementById('profile-avatar-preview').src = avatarSrc;
+
+      if (document.getElementById('profile-header-name')) document.getElementById('profile-header-name').innerText = nomeExibicao;
+      if (document.getElementById('profile-header-nickname')) document.getElementById('profile-header-nickname').innerText = apelidoExibicao;
+      if (document.getElementById('profile-header-email')) document.getElementById('profile-header-email').innerText = activeStudent.email || 'Não informado';
+
+      if (document.getElementById('profile-name-input')) document.getElementById('profile-name-input').value = nomeExibicao;
+      if (document.getElementById('profile-nickname-input')) document.getElementById('profile-nickname-input').value = activeStudent.apelido || '';
+      if (document.getElementById('profile-email-input')) document.getElementById('profile-email-input').value = activeStudent.email || '';
+      if (document.getElementById('profile-avatar-url')) document.getElementById('profile-avatar-url').value = activeStudent.foto_url || '';
+
+      document.getElementById('label-auth-action').innerText = isModoProfessor ? "Trocar Conta" : "Sair";
+      document.getElementById('icon-auth-action').className = "fa-solid fa-right-from-bracket text-xs";
+    }
+
+    async function atualizarPerfilAluno(e) {
+      e.preventDefault();
+      if (!activeStudent) return;
+
+      const novoNome = document.getElementById('profile-name-input').value.trim();
+      const novoApelido = document.getElementById('profile-nickname-input').value.trim();
+      const novaFoto = document.getElementById('profile-avatar-url').value.trim();
+
+      if (isModoProfessor) {
+        const storageKeyPrefix = `prof_${activeStudent.id}_`;
+        localStorage.setItem(storageKeyPrefix + 'nome', novoNome);
+        localStorage.setItem(storageKeyPrefix + 'apelido', novoApelido);
+        localStorage.setItem(storageKeyPrefix + 'avatar', novaFoto);
+
+        activeStudent.nome = novoNome;
+        activeStudent.apelido = novoApelido;
+        activeStudent.foto_url = novaFoto;
+        sessionStorage.setItem('active_student', JSON.stringify(activeStudent));
+        preencherInterfaceUsuario();
+        alert('Perfil do professor atualizado com sucesso!');
+        return;
+      }
+
+      const { error } = await _supabase
+        .from('profiles')
+        .update({
+          nome_completo: novoNome,
+          apelido: novoApelido,
+          avatar_url: novaFoto
+        })
+        .eq('id', activeStudent.id);
+
+      if (error) {
+        alert('Erro ao salvar alterações: ' + error.message);
+      } else {
+        activeStudent.nome = novoNome;
+        activeStudent.apelido = novoApelido;
+        activeStudent.foto_url = novaFoto;
+        sessionStorage.setItem('active_student', JSON.stringify(activeStudent));
+        preencherInterfaceUsuario();
+        alert('Perfil atualizado com sucesso!');
+      }
+    }
+
+    async function atualizarSenhaAluno(e) {
+      e.preventDefault();
+      if (isModoProfessor) {
+        return alert('Para alterar a senha de professor, utilize o Painel do Professor.');
+      }
+      const novaSenha = document.getElementById('profile-new-password').value;
+      if (!novaSenha || novaSenha.length < 6) return alert('A senha deve ter no mínimo 6 caracteres.');
+
+      const { error } = await _supabase.auth.updateUser({ password: novaSenha });
+      if (error) {
+        alert('Erro ao atualizar senha: ' + error.message);
+      } else {
+        alert('Senha atualizada com sucesso!');
+        document.getElementById('profile-new-password').value = '';
+      }
+    }
+
+    async function carregarDisciplinasTurma() {
+      const container = document.getElementById('lista-disciplinas');
+      if (!container || !activeStudent) return;
+
+      if (isModoProfessor) {
+        const { data: todasDisciplinas } = await _supabase.from('disciplinas').select('*').order('nome');
+
+        if (!todasDisciplinas || todasDisciplinas.length === 0) {
+          container.innerHTML = `<div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-400 text-xs">Nenhuma disciplina cadastrada ainda.</div>`;
+          return;
+        }
+
+        container.innerHTML = todasDisciplinas.map(disc => `
+          <div class="bg-slate-900 border border-indigo-500/40 hover:border-emerald-500/50 p-5 rounded-2xl shadow-xl space-y-4">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-500/40 text-indigo-400 flex items-center justify-center font-bold text-sm shrink-0">
+                <i class="fa-solid fa-book"></i>
+              </div>
+              <div>
+                <h3 class="font-bold text-white text-base">${disc.nome}</h3>
+                <p class="text-[11px] text-slate-400">${disc.descricao || 'Modo Visualização Professor'}</p>
+              </div>
+            </div>
+            <button onclick="carregarConteudoDisciplina('${disc.id}', '${disc.nome.replace(/'/g, "\\'")}')" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2 rounded-lg text-xs transition">
+              Acessar Conteúdo
+            </button>
+          </div>
+        `).join('');
+        return;
+      }
+
+      if (!activeStudent.turma_id) {
+        container.innerHTML = `
+          <div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-amber-400 text-xs">
+            Você ainda não foi atribuído a uma turma pelo professor.
+          </div>
+        `;
+        return;
+      }
+
+      const { data: relacoes } = await _supabase
+        .from('turma_disciplinas')
+        .select('disciplina_id, disciplinas(*)')
+        .eq('turma_id', activeStudent.turma_id);
+
+      if (!relacoes || relacoes.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-400 text-xs">
+            Nenhuma disciplina liberada para a sua turma (${activeStudent.turma}) até o momento.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = relacoes.map(r => {
+        const disc = r.disciplinas;
+        if (!disc) return '';
+        return `
+          <div class="bg-slate-900 border border-slate-800 hover:border-emerald-500/50 p-5 rounded-2xl shadow-xl space-y-4">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center font-bold text-sm shrink-0">
+                <i class="fa-solid fa-book"></i>
+              </div>
+              <div>
+                <h3 class="font-bold text-white text-base">${disc.nome}</h3>
+                <p class="text-[11px] text-slate-400">${disc.descricao || 'Disciplina da Turma'}</p>
+              </div>
+            </div>
+            <button onclick="carregarConteudoDisciplina('${disc.id}', '${disc.nome.replace(/'/g, "\\'")}')" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2 rounded-lg text-xs transition">
+              Acessar Conteúdo
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function carregarConteudoDisciplina(disciplinaId, nomeDisciplina) {
+      document.getElementById('painel-conteudo-disciplina').classList.remove('hidden');
+      document.getElementById('titulo-disciplina-selecionada').innerHTML = `<i class="fa-solid fa-book-open"></i> ${nomeDisciplina}`;
+
+      await varrerEExibirAulasGitHub();
+      await carregarMateriaisEProvasDisciplina(disciplinaId);
+    }
+
+    async function carregarMateriaisEProvasDisciplina(disciplinaId) {
+      const boxMat = document.getElementById('sub-conteudo-materiais');
+      const boxProvas = document.getElementById('sub-conteudo-provas');
+
+      const { data: materiais } = await _supabase
+        .from('disciplina_materiais')
+        .select('*')
+        .eq('disciplina_id', disciplinaId);
+
+      if (materiais && materiais.length > 0) {
+        boxMat.innerHTML = materiais.map(m => `
+          <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl flex items-center justify-between">
+            <div>
+              <h4 class="font-bold text-white text-sm">${m.titulo}</h4>
+              <span class="text-[11px] text-cyan-400">Material de Apoio</span>
+            </div>
+            <a href="${m.link_url}" target="_blank" class="bg-cyan-600 hover:bg-cyan-500 text-white font-bold px-3 py-2 rounded-lg text-xs transition">Abrir</a>
+          </div>
+        `).join('');
+      } else {
+        boxMat.innerHTML = `<div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">Nenhum material cadastrado para esta disciplina.</div>`;
+      }
+
+      const { data: provas } = await _supabase
+        .from('disciplina_provas')
+        .select('*')
+        .eq('disciplina_id', disciplinaId);
+
+      if (provas && provas.length > 0) {
+        boxProvas.innerHTML = provas.map(p => `
+          <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl flex items-center justify-between">
+            <div>
+              <h4 class="font-bold text-white text-sm">${p.titulo}</h4>
+              <span class="text-[11px] text-amber-400">Avaliação</span>
+            </div>
+            <a href="${p.link_prova}" target="_blank" class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-3 py-2 rounded-lg text-xs transition">Iniciar Prova</a>
+          </div>
+        `).join('');
+      } else {
+        boxProvas.innerHTML = `<div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">Nenhuma avaliação pendente cadastrada.</div>`;
+      }
+    }
+
+    async function carregarJogosPortal() {
+      const container = document.getElementById('lista-jogos-portal');
+      if (!container) return;
+
+      const { data: jogos, error } = await _supabase.from('jogos').select('*');
+
+      if (error || !jogos || jogos.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-xs">
+            Nenhum jogo disponível no momento.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = jogos.map(j => `
+        <div class="bg-slate-900 border border-slate-800 hover:border-amber-500/50 p-5 rounded-2xl shadow-lg flex flex-col justify-between space-y-4">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-400 px-2.5 py-1 rounded border border-amber-500/20">Jogo Interativo</span>
+            <h3 class="font-bold text-white text-base mt-3">${j.titulo}</h3>
+            <p class="text-xs text-slate-400 mt-1">${j.descricao || ''}</p>
+          </div>
+          <button onclick="abrirJogoComSessao('${j.url_jogo}')" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2.5 rounded-xl text-xs transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-play"></i> Jogar Agora
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function abrirJogoComSessao(urlJogo) {
+      if (!activeStudent || !urlJogo) return;
+      sessionStorage.setItem('active_student', JSON.stringify(activeStudent));
+      const separador = urlJogo.includes('?') ? '&' : '?';
+      const urlFinal = `${urlJogo}${separador}id=${encodeURIComponent(activeStudent.id)}&nome=${encodeURIComponent(activeStudent.nome)}&turma=${encodeURIComponent(activeStudent.turma || 'Professor')}`;
+      window.location.href = urlFinal;
+    }
+
+    function exibirModalAutenticacao() {
+      activeStudent = null;
+      document.getElementById('student-display-name').innerText = "Não autenticado";
+      document.getElementById('student-display-class').innerText = "Realize o login";
+      document.getElementById('label-auth-action').innerText = "Entrar";
+      document.getElementById('icon-auth-action').className = "fa-solid fa-right-to-bracket text-xs";
+
+      document.getElementById('modal-auth-container').classList.remove('hidden');
+    }
+
+    function fecharModalAutenticacao() {
+      document.getElementById('modal-auth-container').classList.add('hidden');
+    }
+
+    function alternarAbaAuth(aba) {
+      const isLogin = aba === 'login';
+      document.getElementById('form-auth-login').classList.toggle('hidden', !isLogin);
+      document.getElementById('form-auth-register').classList.toggle('hidden', isLogin);
+
+      document.getElementById('btn-tab-login').className = isLogin
+        ? 'py-2 rounded-lg bg-emerald-500 text-slate-950 font-bold transition'
+        : 'py-2 rounded-lg text-slate-400 hover:text-white transition';
+
+      document.getElementById('btn-tab-register').className = !isLogin
+        ? 'py-2 rounded-lg bg-emerald-500 text-slate-950 font-bold transition'
+        : 'py-2 rounded-lg text-slate-400 hover:text-white transition';
+
+      document.getElementById('auth-feedback-msg').classList.add('hidden');
+    }
+
+    async function executarLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+      const feedback = document.getElementById('auth-feedback-msg');
+
+      feedback.classList.remove('hidden');
+      feedback.className = "text-xs text-center p-3 rounded-lg font-medium bg-slate-800 text-slate-300";
+      feedback.innerText = "Autenticando...";
+
+      const { data, error } = await _supabase.auth.signInWithPassword({ email, password });
+
+      if (error) {
+        feedback.className = "text-xs text-center p-3 rounded-lg font-medium bg-rose-950/80 border border-rose-800 text-rose-300";
+        feedback.innerText = "Erro ao entrar: " + error.message;
+      } else {
+        feedback.className = "text-xs text-center p-3 rounded-lg font-medium bg-emerald-950/80 border border-emerald-800 text-emerald-300";
+        feedback.innerText = "Login efetuado com sucesso!";
+        setTimeout(async () => {
+          await carregarSessaoReal();
+          if (activeStudent) {
+            await carregarDisciplinasTurma();
+            await carregarAvisosMuralAluno();
+            await carregarJogosPortal();
+          }
+        }, 500);
+      }
+    }
+
+    async function executarCadastro(e) {
+      e.preventDefault();
+      const nome = document.getElementById('reg-nome').value.trim();
+      const email = document.getElementById('reg-email').value.trim();
+      const password = document.getElementById('reg-password').value;
+      const feedback = document.getElementById('auth-feedback-msg');
+
+      feedback.classList.remove('hidden');
+      feedback.className = "text-xs text-center p-3 rounded-lg font-medium bg-slate-800 text-slate-300";
+      feedback.innerText = "Criando conta...";
+
+      const { data, error } = await _supabase.auth.signUp({ email, password });
+
+      if (error) {
+        feedback.className = "text-xs text-center p-3 rounded-lg font-medium bg-rose-950/80 border border-rose-800 text-rose-300";
+        feedback.innerText = "Erro no cadastro: " + error.message;
+      } else if (data.user) {
+        await _supabase.from('profiles').insert([{
+          id: data.user.id,
+          nome_completo: nome,
+          email: email,
+          status: 'pendente'
+        }]);
+
+        feedback.className = "text-xs text-center p-3 rounded-lg font-medium bg-amber-950/80 border border-amber-800 text-amber-300";
+        feedback.innerText = "Conta criada com sucesso! A sua conta aguarda aprovação pelo professor.";
+      }
+    }
+
+    function tratarAcaoAuthHeader() {
+      if (activeStudent && !isModoProfessor) {
+        fazerLogout();
+      } else {
+        exibirModalAutenticacao();
+      }
+    }
+
+    function previewAvatarUrl(url) {
+      if (url && url.startsWith('http')) {
+        document.getElementById('profile-avatar-preview').src = url;
+        document.getElementById('header-student-avatar').src = url;
+      }
+    }
+
+    async function carregarAvisosMuralAluno() {
+      const lista = document.getElementById('lista-avisos');
+      if (!lista || !activeStudent) return;
+
+      try {
+        const { data: avisos, error } = await _supabase
+          .from('avisos')
+          .select('*, turmas(nome)')
+          .order('created_at', { ascending: false });
+
+        if (error || !avisos || avisos.length === 0) {
+          lista.innerHTML = `
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-500 text-xs">
+              Nenhum recado ou aviso publicado no momento.
+            </div>
+          `;
+          return;
+        }
+
+        const avisosFiltrados = avisos.filter(a => {
+          if (isModoProfessor) return true;
+          const tipoNormalizado = (a.tipo || '').toLowerCase();
+          const isGeral = tipoNormalizado === 'geral' || !a.turma_id;
+          const isMinhaTurmaId = activeStudent.turma_id && String(a.turma_id).trim() === String(activeStudent.turma_id).trim();
+          return isGeral || isMinhaTurmaId;
+        });
+
+        if (avisosFiltrados.length === 0) {
+          lista.innerHTML = `
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-500 text-xs">
+              Nenhum recado cadastrado para a sua turma (${activeStudent.turma}) no momento.
+            </div>
+          `;
+          return;
+        }
+
+        lista.innerHTML = avisosFiltrados.map(a => `
+          <div class="bg-slate-900 border-l-4 border-emerald-500 border-y border-r border-slate-800 rounded-r-2xl p-5 shadow-lg space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                <i class="fa-solid fa-circle-info"></i> ${a.titulo}
+              </span>
+              <span class="text-[10px] text-slate-500 font-mono">${a.turmas ? a.turmas.nome : 'Todas as Turmas'}</span>
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed">${a.mensagem}</p>
+          </div>
+        `).join('');
+
+      } catch (err) {}
+    }
+
+    async function varrerEExibirAulasGitHub() {
+      const grid = document.getElementById('grid-aulas-automaticas');
+      if (!grid) return;
+
+      try {
+        let progressosMap = {};
+
+        if (activeStudent && activeStudent.id) {
+          try {
+            const { data: progressos } = await _supabase
+              .from('se_progresso')
+              .select('*')
+              .eq('aluno_id', activeStudent.id);
+
+            if (progressos) {
+              progressos.forEach(p => { progressosMap[p.modulo_id] = p; });
+            }
+          } catch (e) {}
+        }
+
+        const res = await fetch('https://api.github.com/repos/thiagomgp/portal-do-aluno/contents/aulainterativa');
+        const arquivos = await res.json();
+
+        if (!Array.isArray(arquivos)) {
+          grid.innerHTML = `<div class="col-span-full p-4 text-center text-rose-400 text-xs">Nenhum módulo encontrado.</div>`;
+          return;
+        }
+
+        const arquivosHtml = arquivos.filter(f => f.name.endsWith('.html')).sort((a, b) => a.name.localeCompare(b.name));
+
+        grid.innerHTML = arquivosHtml.map((file, index) => {
+          const rawNameNoExt = decodeURIComponent(file.name.replace('.html', ''));
+          const rawFileName = file.name.replace('.html', '');
+
+          let aliasId = rawNameNoExt;
+          if (rawNameNoExt.toLowerCase().includes('introduc') || rawNameNoExt.toLowerCase().includes('modulo1')) {
+            aliasId = 'Modulo1-introdução';
+          }
+
+          let prog = progressosMap[rawNameNoExt] || 
+                     progressosMap[rawFileName] || 
+                     progressosMap[aliasId] || 
+                     progressosMap['intro_hw_sw'] || 
+                     progressosMap['hardware_software'] || null;
+
+          let tituloFormatted = rawNameNoExt.replace(/_/g, ' ').replace(/-/g, ' ').toUpperCase();
+          let statusBadgeHTML = '';
+          let subtextEtapa = 'Ainda não iniciada';
+
+          if (prog) {
+            const etapaAtual = Number(prog.etapa_atual || 0);
+            const totalEtapas = Number(prog.total_etapas || 4);
+
+            if (prog.status === 'concluido' || etapaAtual >= totalEtapas) {
+              statusBadgeHTML = `<span class="text-[11px] font-bold bg-emerald-950 text-emerald-400 border border-emerald-800 px-2.5 py-0.5 rounded-full">✓ Concluído</span>`;
+              subtextEtapa = `Concluído (${totalEtapas}/${totalEtapas})`;
+            } else if (etapaAtual > 0 || prog.status === 'em_andamento') {
+              statusBadgeHTML = `<span class="text-[11px] font-bold bg-amber-950 text-amber-400 border border-amber-800 px-2.5 py-0.5 rounded-full">Em andamento</span>`;
+              subtextEtapa = `Etapa ${etapaAtual} de ${totalEtapas}`;
+            } else {
+              statusBadgeHTML = `<span class="text-[11px] font-medium bg-slate-800 text-slate-400 border border-slate-700 px-2.5 py-0.5 rounded-full">Não iniciado</span>`;
+            }
+          } else {
+            statusBadgeHTML = `<span class="text-[11px] font-medium bg-slate-800 text-slate-400 border border-slate-700 px-2.5 py-0.5 rounded-full">Não iniciado</span>`;
+          }
+
+          return `
+            <div class="bg-slate-900 border border-slate-800 hover:border-emerald-500/50 p-5 rounded-2xl shadow-lg transition flex flex-col justify-between space-y-4">
+              <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-400 px-2.5 py-1 rounded border border-emerald-500/20">
+                    Atividade ${index + 1}
+                  </span>
+                  ${statusBadgeHTML}
+                </div>
+                <div>
+                  <h3 class="font-bold text-white text-base leading-snug">${tituloFormatted}</h3>
+                  <p class="text-xs font-medium text-slate-400 mt-1.5 flex items-center gap-1.5">
+                    <i class="fa-solid fa-list-check text-emerald-400"></i>
+                    <span>${subtextEtapa}</span>
+                  </p>
+                </div>
+              </div>
+
+              <button onclick="acessarModulo('aulainterativa/${file.name}')" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2.5 rounded-xl text-xs transition flex items-center justify-center gap-2">
+                <span>${prog && (prog.status === 'concluido' || prog.etapa_atual > 0) ? 'Continuar / Revisar' : 'Iniciar Atividade'}</span>
+                <i class="fa-solid fa-arrow-right"></i>
+              </button>
+            </div>
+          `;
+        }).join('');
+
+      } catch (err) {}
+    }
+
+    function acessarModulo(caminhoArquivo) {
+      if (activeStudent && activeStudent.id) {
+        sessionStorage.setItem('active_student', JSON.stringify(activeStudent));
+        window.location.href = `${caminhoArquivo}?id=${encodeURIComponent(activeStudent.id)}&nome=${encodeURIComponent(activeStudent.nome)}&turma=${encodeURIComponent(activeStudent.turma || '')}`;
+      } else {
+        exibirModalAutenticacao();
+      }
+    }
+
+    function selecionarSubAbaDisciplina(subAba) {
+      const painel = document.getElementById('painel-conteudo-disciplina');
+      if (painel) painel.classList.remove('hidden');
+
+      const subAulas = document.getElementById('sub-conteudo-aulas');
+      const subMateriais = document.getElementById('sub-conteudo-materiais');
+      const subProvas = document.getElementById('sub-conteudo-provas');
+
+      if (subAulas) subAulas.classList.toggle('hidden', subAba !== 'aulas');
+      if (subMateriais) subMateriais.classList.toggle('hidden', subAba !== 'materiais');
+      if (subProvas) subProvas.classList.toggle('hidden', subAba !== 'provas');
+
+      ['aulas', 'materiais', 'provas'].forEach(item => {
+        const btn = document.getElementById(`btn-sub-${item}`);
+        if (btn) {
+          btn.className = item === subAba
+            ? 'px-3 py-1.5 bg-emerald-500 text-slate-950 font-bold rounded-lg text-xs transition'
+            : 'px-3 py-1.5 bg-slate-800 text-slate-400 hover:text-white rounded-lg text-xs transition';
+        }
+      });
+    }
+
+    function mudarAbaPortal(aba) {
+      document.getElementById('secao-inicio')?.classList.toggle('hidden', aba !== 'inicio');
+      document.getElementById('secao-disciplinas')?.classList.toggle('hidden', aba !== 'disciplinas');
+      document.getElementById('secao-jogos')?.classList.toggle('hidden', aba !== 'jogos');
+      document.getElementById('secao-perfil')?.classList.toggle('hidden', aba !== 'perfil');
+
+      const abas = ['inicio', 'disciplinas', 'jogos', 'perfil'];
+      abas.forEach(a => {
+        const btn = document.getElementById(`btn-nav-${a}`);
+        if (btn) {
+          btn.className = a === aba
+            ? 'px-4 py-2 text-xs font-bold rounded-lg bg-emerald-500 text-slate-950 shadow transition flex items-center gap-2'
+            : 'px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition flex items-center gap-2';
+        }
+      });
+    }
+
+    function fazerLogout(e) {
+      if (e) e.preventDefault();
+      try {
+        _supabase.auth.signOut();
+      } catch (err) {}
+      sessionStorage.clear();
+      exibirModalAutenticacao();
+    }
+  </script>
+</body>
+</html>
