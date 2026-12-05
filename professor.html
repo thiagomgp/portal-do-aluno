@@ -34,13 +34,14 @@
       <button id="btn-tab-disciplinas" onclick="mudarAbaPrincipal('disciplinas')" class="px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-900 rounded-lg transition flex items-center gap-2">📘 Disciplinas & GitHub</button>
       <button id="btn-tab-guia-turmas" onclick="mudarAbaPrincipal('guia-turmas')" class="px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-900 rounded-lg transition flex items-center gap-2">🔗 Liberação por Turma</button>
       <button id="btn-tab-gestao" onclick="mudarAbaPrincipal('gestao')" class="px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-900 rounded-lg transition flex items-center gap-2">⚙️ Gestão Geral & Alunos</button>
+      <button id="btn-tab-portal-aluno" onclick="mudarAbaPrincipal('portal-aluno')" class="px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-900 rounded-lg transition flex items-center gap-2">🎮 Visão do Aluno</button>
     </div>
 
     <!-- ABA 1: FEED DE ATUALIZAÇÕES -->
     <section id="aba-ultimas" class="bg-slate-900 p-6 rounded-2xl border border-slate-800 shadow-xl space-y-4">
       <div class="flex justify-between items-center">
         <h2 class="text-lg font-bold text-indigo-400">📊 Feed de Atividades Recentes (10 Últimas)</h2>
-        <button onclick="carregarRelatorioProgresso()" class="bg-slate-800 text-xs px-3 py-2 rounded text-slate-200">🔄 Atualizar Dados</button>
+        <button onclick="carregarRelatorioProgresso()" class="bg-slate-800 hover:bg-slate-700 text-xs px-3 py-2 rounded text-slate-200 transition">🔄 Atualizar Dados</button>
       </div>
       <div class="overflow-x-auto pt-2">
         <table class="w-full text-left border-collapse">
@@ -59,9 +60,12 @@
       </div>
     </section>
 
-    <!-- ABA 2: ACOMPANHAMENTO -->
+    <!-- ABA 2: ACOMPANHAMENTO DE ALUNOS -->
     <section id="aba-aluno" class="hidden bg-slate-900 p-6 rounded-2xl border border-slate-800 shadow-xl space-y-6">
-      <h2 class="text-lg font-bold text-indigo-400">🔍 Painel Pedagógico de Turmas e Alunos</h2>
+      <div class="flex justify-between items-center">
+        <h2 class="text-lg font-bold text-indigo-400">🔍 Painel Pedagógico de Turmas e Alunos</h2>
+        <button onclick="processarSelecaoTurma()" class="bg-slate-800 hover:bg-slate-700 text-xs px-3 py-1.5 rounded text-slate-200 transition">🔄 Atualizar</button>
+      </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-950 p-4 rounded-xl border border-slate-800">
         <div>
           <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">1. Selecione a Turma</label>
@@ -100,7 +104,7 @@
       </div>
 
       <div id="container-historico-detalhado" class="hidden space-y-4">
-        <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+        <div class="flex flex-wrap justify-between items-center border-b border-slate-800 pb-3 gap-2">
           <h3 class="font-bold text-white text-base" id="nome-aluno-detalhe">--</h3>
           <div id="resumo-stats-aluno" class="flex gap-2 text-xs"></div>
         </div>
@@ -246,7 +250,7 @@
       <section class="bg-slate-900 p-6 rounded-2xl border border-slate-800 shadow-xl space-y-4">
         <div class="flex justify-between items-center">
           <h2 class="text-lg font-bold text-indigo-400 flex items-center gap-2">🎓 Cadastro & Gestão de Alunos</h2>
-          <button onclick="carregarListaGestaoAlunos()" class="text-xs bg-slate-800 text-slate-300 px-3 py-1.5 rounded">Atualizar Alunos</button>
+          <button onclick="carregarListaGestaoAlunos()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded transition">🔄 Atualizar Alunos</button>
         </div>
         <div class="overflow-x-auto pt-2">
           <table class="w-full text-left border-collapse">
@@ -278,12 +282,12 @@
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label class="block text-xs font-medium text-slate-400 uppercase mb-1">Destino</label>
-              <select id="aviso-tipo" class="w-full p-2.5 bg-slate-900 rounded-lg border border-slate-800 text-white text-sm">
-                <option value="turma">Turma Especificada</option>
+              <select id="aviso-tipo" onchange="alternarDestinoAviso()" class="w-full p-2.5 bg-slate-900 rounded-lg border border-slate-800 text-white text-sm">
                 <option value="geral">Todas as Turmas (Global)</option>
+                <option value="turma">Turma Específica</option>
               </select>
             </div>
-            <div>
+            <div id="box-select-turma-aviso" class="hidden">
               <label class="block text-xs font-medium text-slate-400 uppercase mb-1">Selecione a Turma</label>
               <select id="aviso-turma" class="w-full p-2.5 bg-slate-900 rounded-lg border border-slate-800 text-white text-sm"></select>
             </div>
@@ -304,6 +308,20 @@
       </section>
     </div>
 
+    <!-- ABA 6: VISÃO DO ALUNO (PORTAL COMPLETO) -->
+    <section id="aba-portal-aluno" class="hidden bg-slate-900 rounded-2xl border border-slate-800 shadow-xl overflow-hidden flex flex-col" style="height: 82vh;">
+      <div class="p-3 bg-slate-950 border-b border-slate-800 flex justify-between items-center flex-wrap gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span class="text-xs font-bold text-emerald-400">Modo Professor Ativo — Seu nome e histórico de jogos/aulas serão salvos na sua conta</span>
+        </div>
+        <button onclick="recarregarIframeAluno()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg transition">
+          🔄 Recarregar Portal
+        </button>
+      </div>
+      <iframe id="iframe-portal-aluno" src="" class="w-full flex-1 border-0 bg-slate-950"></iframe>
+    </section>
+
   </main>
 
   <script>
@@ -317,6 +335,7 @@
 
     let listaTurmasGlobal = [];
     let listaDisciplinasGlobal = [];
+    let listaAlunosGlobal = [];
     let mapaAlunosGlobal = {};
 
     document.addEventListener('DOMContentLoaded', () => {
@@ -326,7 +345,8 @@
         e.preventDefault();
         const nome = document.getElementById('nome-turma').value.trim();
         if (!nome) return;
-        await supabase.from('turmas').insert([{ nome }]);
+        const { error } = await supabase.from('turmas').insert([{ nome }]);
+        if (error) return alert('Erro ao criar turma: ' + error.message);
         document.getElementById('nome-turma').value = '';
         inicializarDados();
       });
@@ -365,6 +385,35 @@
         document.getElementById('prova-link').value = '';
         carregarConteudosDisciplinaSelecionada();
       });
+
+      // SUBMIT DO MURAL DE AVISOS (TODAS AS TURMAS OU TURMA ESPECÍFICA)
+      document.getElementById('form-aviso').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const titulo = document.getElementById('aviso-titulo').value.trim();
+        const tipo = document.getElementById('aviso-tipo').value;
+        const turmaId = tipo === 'geral' ? null : (document.getElementById('aviso-turma').value || null);
+        const mensagem = document.getElementById('aviso-mensagem').value.trim();
+
+        if (!titulo || !mensagem) return;
+        if (tipo === 'turma' && !turmaId) {
+          return alert('Selecione uma turma específica ou mude o destino para "Todas as Turmas (Global)".');
+        }
+
+        const { error } = await supabase.from('avisos').insert([{
+          titulo,
+          tipo,
+          turma_id: turmaId,
+          mensagem
+        }]);
+
+        if (error) {
+          alert('Erro ao publicar aviso: ' + error.message);
+        } else {
+          document.getElementById('form-aviso').reset();
+          alternarDestinoAviso();
+          carregarAvisosMural();
+        }
+      });
     });
 
     async function inicializarDados() {
@@ -378,30 +427,391 @@
     }
 
     function mudarAbaPrincipal(aba) {
-      document.getElementById('aba-ultimas').classList.toggle('hidden', aba !== 'ultimas');
-      document.getElementById('aba-aluno').classList.toggle('hidden', aba !== 'aluno');
-      document.getElementById('aba-disciplinas').classList.toggle('hidden', aba !== 'disciplinas');
-      document.getElementById('aba-guia-turmas').classList.toggle('hidden', aba !== 'guia-turmas');
-      document.getElementById('aba-gestao').classList.toggle('hidden', aba !== 'gestao');
+      const abas = ['ultimas', 'aluno', 'disciplinas', 'guia-turmas', 'gestao', 'portal-aluno'];
+      
+      abas.forEach(item => {
+        const sec = document.getElementById(`aba-${item}`);
+        const btn = document.getElementById(`btn-tab-${item}`);
+        if (sec) sec.classList.toggle('hidden', aba !== item);
+        if (btn) {
+          btn.className = aba === item
+            ? 'px-4 py-2 text-xs font-bold rounded-lg bg-indigo-600 text-white shadow transition flex items-center gap-2'
+            : 'px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-900 rounded-lg transition flex items-center gap-2';
+        }
+      });
 
-      document.getElementById('btn-tab-ultimas').className = aba === 'ultimas' ? 'px-4 py-2 text-xs font-bold rounded-lg bg-indigo-600 text-white shadow transition flex items-center gap-2' : 'px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-900 rounded-lg transition flex items-center gap-2';
-      document.getElementById('btn-tab-aluno').className = aba === 'aluno' ? 'px-4 py-2 text-xs font-bold rounded-lg bg-indigo-600 text-white shadow transition flex items-center gap-2' : 'px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-900 rounded-lg transition flex items-center gap-2';
-      document.getElementById('btn-tab-disciplinas').className = aba === 'disciplinas' ? 'px-4 py-2 text-xs font-bold rounded-lg bg-indigo-600 text-white shadow transition flex items-center gap-2' : 'px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-900 rounded-lg transition flex items-center gap-2';
-      document.getElementById('btn-tab-guia-turmas').className = aba === 'guia-turmas' ? 'px-4 py-2 text-xs font-bold rounded-lg bg-indigo-600 text-white shadow transition flex items-center gap-2' : 'px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-900 rounded-lg transition flex items-center gap-2';
-      document.getElementById('btn-tab-gestao').className = aba === 'gestao' ? 'px-4 py-2 text-xs font-bold rounded-lg bg-indigo-600 text-white shadow transition flex items-center gap-2' : 'px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-900 rounded-lg transition flex items-center gap-2';
+      if (aba === 'portal-aluno') {
+        const iframe = document.getElementById('iframe-portal-aluno');
+        if (iframe && !iframe.getAttribute('src')) {
+          iframe.src = 'index.html?modo=professor';
+        }
+      }
     }
 
+    function recarregarIframeAluno() {
+      const iframe = document.getElementById('iframe-portal-aluno');
+      if (iframe) iframe.src = 'index.html?modo=professor';
+    }
+
+    // ==========================================
+    // TURMAS (CRIAR & EXCLUIR)
+    // ==========================================
     async function carregarTurmas() {
       const { data: turmas } = await supabase.from('turmas').select('*').order('nome');
       listaTurmasGlobal = turmas || [];
 
       const opts = '<option value="">Selecione a Turma...</option>' + listaTurmasGlobal.map(t => `<option value="${t.id}">${t.nome}</option>`).join('');
-      document.getElementById('filtro-turma-aluno').innerHTML = opts;
+      const optsFiltro = '<option value="">Selecione a Turma...</option><option value="TODOS">📋 Todas as Turmas / Todos os Alunos</option><option value="SEM_TURMA">⚠️ Alunos Sem Turma</option>' + listaTurmasGlobal.map(t => `<option value="${t.id}">${t.nome}</option>`).join('');
+
+      document.getElementById('filtro-turma-aluno').innerHTML = optsFiltro;
       document.getElementById('guia-turma-select').innerHTML = opts;
       document.getElementById('aviso-turma').innerHTML = opts;
-      document.getElementById('lista-turmas').innerHTML = listaTurmasGlobal.map(t => `<span class="bg-slate-950 px-3 py-1 rounded text-xs font-bold text-indigo-300 border border-slate-800">${t.nome}</span>`).join('');
+
+      const listaTurmasEl = document.getElementById('lista-turmas');
+      if (listaTurmasGlobal.length === 0) {
+        listaTurmasEl.innerHTML = '<span class="text-xs text-slate-500">Nenhuma turma cadastrada.</span>';
+      } else {
+        listaTurmasEl.innerHTML = listaTurmasGlobal.map(t => `
+          <div class="bg-slate-950 px-3 py-1.5 rounded-lg text-xs font-bold text-indigo-300 border border-slate-800 flex items-center gap-2">
+            <span>${t.nome}</span>
+            <button type="button" onclick="excluirTurma('${t.id}', '${t.nome.replace(/'/g, "\\'")}')" class="text-rose-400 hover:text-rose-300 ml-1" title="Excluir Turma">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
+        `).join('');
+      }
     }
 
+    async function excluirTurma(turmaId, nomeTurma) {
+      if (!confirm(`Tem certeza que deseja excluir a turma "${nomeTurma}"?\nOs alunos vinculados a ela ficarão como "Sem Turma".`)) return;
+
+      // Desvincula alunos da turma antes de apagar para evitar erro de chave estrangeira
+      await supabase.from('profiles').update({ turma_id: null }).eq('turma_id', turmaId);
+      await supabase.from('turma_disciplinas').delete().eq('turma_id', turmaId);
+      await supabase.from('avisos').delete().eq('turma_id', turmaId);
+
+      const { error } = await supabase.from('turmas').delete().eq('id', turmaId);
+      if (error) {
+        alert('Erro ao excluir turma: ' + error.message);
+      } else {
+        inicializarDados();
+      }
+    }
+
+    // ==========================================
+    // ACOMPANHAMENTO DE ALUNOS (CORRIGIDO)
+    // ==========================================
+    async function processarSelecaoTurma() {
+      const turmaId = document.getElementById('filtro-turma-aluno').value;
+      const selectAluno = document.getElementById('filtro-aluno-especifico');
+      const containerTurma = document.getElementById('container-visao-turma');
+      const containerDetalhe = document.getElementById('container-historico-detalhado');
+
+      containerDetalhe.classList.add('hidden');
+
+      if (!turmaId) {
+        selectAluno.innerHTML = '<option value="">Selecione uma turma primeiro...</option>';
+        selectAluno.disabled = true;
+        containerTurma.classList.add('hidden');
+        return;
+      }
+
+      // Garante lista de alunos atualizada
+      const { data: alunos } = await supabase.from('profiles').select('*').order('nome_completo');
+      listaAlunosGlobal = alunos || [];
+
+      let alunosFiltrados = [];
+      let tituloTurma = '';
+
+      if (turmaId === 'TODOS') {
+        alunosFiltrados = listaAlunosGlobal;
+        tituloTurma = 'Todos os Alunos Cadastrados';
+      } else if (turmaId === 'SEM_TURMA') {
+        alunosFiltrados = listaAlunosGlobal.filter(a => !a.turma_id);
+        tituloTurma = 'Alunos Sem Turma Atribuída';
+      } else {
+        alunosFiltrados = listaAlunosGlobal.filter(a => String(a.turma_id) === String(turmaId));
+        const tObj = listaTurmasGlobal.find(t => String(t.id) === String(turmaId));
+        tituloTurma = tObj ? `Turma: ${tObj.nome}` : 'Turma Selecionada';
+      }
+
+      // Preenche o dropdown de aluno específico
+      selectAluno.disabled = false;
+      selectAluno.innerHTML = '<option value="">Todos os alunos desta seleção (Visão Geral)</option>' +
+        alunosFiltrados.map(a => `<option value="${a.id}">${a.nome_completo || a.apelido || 'Aluno sem nome'}</option>`).join('');
+
+      // Busca progresso de todos os alunos filtrados
+      const idsAlunos = alunosFiltrados.map(a => a.id);
+      let progressos = [];
+      if (idsAlunos.length > 0) {
+        const { data: progData } = await supabase
+          .from('se_progresso')
+          .select('*')
+          .in('aluno_id', idsAlunos);
+        progressos = progData || [];
+      }
+
+      document.getElementById('titulo-turma-visao').innerText = tituloTurma;
+      document.getElementById('total-alunos-turma').innerText = `${alunosFiltrados.length} Aluno(s)`;
+      containerTurma.classList.remove('hidden');
+
+      const tbody = document.getElementById('tabela-visao-turma');
+      if (alunosFiltrados.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400">Nenhum aluno encontrado nesta turma.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = alunosFiltrados.map(a => {
+        const progsAluno = progressos.filter(p => String(p.aluno_id) === String(a.id));
+        const iniciadas = progsAluno.length;
+        const concluidas = progsAluno.filter(p => p.status === 'concluido' || Number(p.etapa_atual) >= Number(p.total_etapas || 4)).length;
+        const tempoSegundos = progsAluno.reduce((acc, p) => acc + Number(p.tempo_segundos || 0), 0);
+        const minutos = Math.floor(tempoSegundos / 60);
+
+        return `
+          <tr class="hover:bg-slate-950/40">
+            <td class="p-3 font-semibold text-white">${a.nome_completo || 'Aluno'}</td>
+            <td class="p-3 text-slate-400">${a.apelido || '—'}</td>
+            <td class="p-3 text-indigo-300 font-bold">${iniciadas}</td>
+            <td class="p-3 text-emerald-400 font-bold">${concluidas}</td>
+            <td class="p-3 font-mono text-cyan-400">${minutos} min</td>
+            <td class="p-3 text-right">
+              <button onclick="selecionarAlunoParaDetalhe('${a.id}')" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3 py-1 rounded text-xs transition">
+                Ver Detalhes
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function selecionarAlunoParaDetalhe(alunoId) {
+      const selectAluno = document.getElementById('filtro-aluno-especifico');
+      selectAluno.value = alunoId;
+      carregarHistoricoAlunoEspecifico();
+    }
+
+    async function carregarHistoricoAlunoEspecifico() {
+      const alunoId = document.getElementById('filtro-aluno-especifico').value;
+      const containerTurma = document.getElementById('container-visao-turma');
+      const containerDetalhe = document.getElementById('container-historico-detalhado');
+
+      if (!alunoId) {
+        containerDetalhe.classList.add('hidden');
+        containerTurma.classList.remove('hidden');
+        return;
+      }
+
+      containerTurma.classList.add('hidden');
+      containerDetalhe.classList.remove('hidden');
+
+      const aluno = listaAlunosGlobal.find(a => String(a.id) === String(alunoId));
+      document.getElementById('nome-aluno-detalhe').innerText = `Histórico de: ${aluno ? (aluno.nome_completo || aluno.apelido) : 'Aluno'}`;
+
+      const { data: historico } = await supabase
+        .from('se_progresso')
+        .select('*')
+        .eq('aluno_id', alunoId)
+        .order('updated_at', { ascending: false });
+
+      const lista = historico || [];
+      const concluidas = lista.filter(p => p.status === 'concluido' || Number(p.etapa_atual) >= Number(p.total_etapas || 4)).length;
+      const tempoTotalMin = Math.floor(lista.reduce((acc, p) => acc + Number(p.tempo_segundos || 0), 0) / 60);
+
+      document.getElementById('resumo-stats-aluno').innerHTML = `
+        <span class="bg-slate-950 border border-slate-800 px-3 py-1 rounded-lg text-indigo-300 font-bold">Iniciadas: ${lista.length}</span>
+        <span class="bg-slate-950 border border-slate-800 px-3 py-1 rounded-lg text-emerald-400 font-bold">Concluídas: ${concluidas}</span>
+        <span class="bg-slate-950 border border-slate-800 px-3 py-1 rounded-lg text-cyan-400 font-bold">Tempo: ${tempoTotalMin}m</span>
+      `;
+
+      const tbody = document.getElementById('tabela-historico-individual');
+      if (lista.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-slate-400">Nenhuma atividade registrada para este aluno ainda.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = lista.map(r => {
+        const isConcluido = r.status === 'concluido' || Number(r.etapa_atual) >= Number(r.total_etapas || 4);
+        return `
+          <tr class="hover:bg-slate-950/40">
+            <td class="p-3 font-mono text-indigo-300 font-semibold">${r.modulo_id}</td>
+            <td class="p-3 text-slate-400">${r.updated_at ? new Date(r.updated_at).toLocaleString('pt-BR') : '—'}</td>
+            <td class="p-3 font-mono text-cyan-400">${Math.floor((r.tempo_segundos || 0) / 60)}m ${(r.tempo_segundos || 0) % 60}s</td>
+            <td class="p-3">Etapa ${r.etapa_atual || 0} / ${r.total_etapas || 4}</td>
+            <td class="p-3 text-center">
+              ${isConcluido
+                ? '<span class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800 font-bold">✓ Concluído</span>'
+                : '<span class="px-2 py-0.5 rounded bg-amber-950 text-amber-400 border border-amber-800 font-bold">⏳ Em Andamento</span>'}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // ==========================================
+    // GESTÃO DE ALUNOS (APROVAR, TURMA, ZERAR SENHA, EXCLUIR)
+    // ==========================================
+    async function carregarMapeamentoAlunos() {
+      const { data: alunos } = await supabase.from('profiles').select('*');
+      if (alunos) {
+        listaAlunosGlobal = alunos;
+        mapaAlunosGlobal = {};
+        alunos.forEach(a => {
+          mapaAlunosGlobal[a.id] = { nome: a.nome_completo || a.apelido || 'Aluno' };
+        });
+      }
+    }
+
+    async function carregarListaGestaoAlunos() {
+      const { data: alunos } = await supabase.from('profiles').select('*').order('nome_completo');
+      const tbody = document.getElementById('tabela-gestao-alunos');
+      if (!tbody || !alunos) return;
+
+      listaAlunosGlobal = alunos;
+
+      tbody.innerHTML = alunos.map(a => {
+        const optionsTurmas = '<option value="">Sem Turma</option>' + listaTurmasGlobal.map(t =>
+          `<option value="${t.id}" ${String(t.id) === String(a.turma_id) ? 'selected' : ''}>${t.nome}</option>`
+        ).join('');
+
+        return `
+          <tr class="hover:bg-slate-950/40">
+            <td class="p-3"><img src="${a.avatar_url || 'https://api.dicebear.com/7.x/bottts/svg?seed=' + a.id}" class="w-8 h-8 rounded-full bg-slate-950 object-cover"></td>
+            <td class="p-3 font-semibold text-white">${a.nome_completo || 'Aluno'}</td>
+            <td class="p-3 text-indigo-300 font-mono text-[11px]">${a.email || '—'}</td>
+            <td class="p-3 text-slate-400">${a.apelido || '—'}</td>
+            <td class="p-3">
+              <select onchange="alterarTurmaAluno('${a.id}', this.value)" class="p-1.5 bg-slate-950 border border-slate-800 rounded text-indigo-300 font-bold text-xs">
+                ${optionsTurmas}
+              </select>
+            </td>
+            <td class="p-3 text-center">
+              ${a.status === 'pendente'
+                ? '<span class="text-amber-400 font-bold">Pendente</span>'
+                : '<span class="text-emerald-400 font-bold">Ativo</span>'}
+            </td>
+            <td class="p-3 text-right">
+              <div class="flex items-center justify-end gap-1.5 flex-wrap">
+                ${a.status === 'pendente'
+                  ? `<button onclick="aprovarAluno('${a.id}')" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-2.5 py-1 rounded transition">Aprovar</button>`
+                  : ''}
+                <button onclick="zerarSenhaAluno('${a.id}', '${(a.email || '').replace(/'/g, "\\'")}', '${(a.nome_completo || 'Aluno').replace(/'/g, "\\'")}')" class="bg-amber-600/20 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-600/40 font-bold px-2.5 py-1 rounded transition" title="Zerar / Redefinir Senha">
+                  🔑 Senha
+                </button>
+                <button onclick="excluirAluno('${a.id}', '${(a.nome_completo || 'Aluno').replace(/'/g, "\\'")}')" class="bg-rose-950 hover:bg-rose-700 text-rose-300 hover:text-white border border-rose-800 font-bold px-2.5 py-1 rounded transition" title="Excluir Aluno">
+                  🗑️ Excluir
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function alterarTurmaAluno(alunoId, novaTurmaId) {
+      const valor = novaTurmaId || null;
+      const { error } = await supabase.from('profiles').update({ turma_id: valor }).eq('id', alunoId);
+      if (error) alert('Erro ao alterar turma do aluno: ' + error.message);
+    }
+
+    async function aprovarAluno(id) {
+      await supabase.from('profiles').update({ status: 'ativo' }).eq('id', id);
+      inicializarDados();
+    }
+
+    async function zerarSenhaAluno(alunoId, emailAluno, nomeAluno) {
+      const novaSenha = prompt(`Digite a nova senha provisória para ${nomeAluno} (mínimo 6 caracteres):\n\nObs: Caso não esteja usando a função administrativa no banco, também enviaremos um link de redefinição por e-mail se disponível.`);
+      if (!novaSenha) return;
+      if (novaSenha.length < 6) {
+        return alert('A nova senha deve ter pelo menos 6 caracteres.');
+      }
+
+      // 1. Tenta chamar uma RPC administrativa no Supabase (caso configurada) para definir a senha diretamente
+      const { error: rpcError } = await supabase.rpc('admin_reset_student_password', {
+        target_user_id: alunoId,
+        new_password: novaSenha
+      });
+
+      if (!rpcError) {
+        alert(`Senha de ${nomeAluno} alterada com sucesso para: ${novaSenha}`);
+        return;
+      }
+
+      // 2. Fallback: Se a RPC ainda não foi criada no SQL Editor do Supabase, envia e-mail oficial de recuperação
+      if (emailAluno && emailAluno.includes('@')) {
+        const { error: resetError } = await supabase.auth.resetPasswordForEmail(emailAluno);
+        if (!resetError) {
+          alert(`Um e-mail de redefinição de senha foi enviado para ${emailAluno}!\n\n(Dica: Para definir a senha manualmente direto por aqui sem depender de e-mail, execute o script SQL da função 'admin_reset_student_password' no Supabase).`);
+        } else {
+          alert('Não foi possível redefinir a senha automaticamente: ' + resetError.message);
+        }
+      } else {
+        alert('Este aluno não possui e-mail cadastrado na tabela profiles. Cadastre a função RPC "admin_reset_student_password" no Supabase para zerar a senha diretamente pelo ID.');
+      }
+    }
+
+    async function excluirAluno(alunoId, nomeAluno) {
+      if (!confirm(`Tem certeza que deseja EXCLUIR permanentemente o aluno "${nomeAluno}" e todo o seu histórico de atividades?`)) return;
+
+      // Remove histórico de progresso e perfil
+      await supabase.from('se_progresso').delete().eq('aluno_id', alunoId);
+      await supabase.from('avisos').delete().eq('aluno_id', alunoId);
+
+      // Tenta remover também do auth.users via RPC se existir
+      await supabase.rpc('admin_delete_student', { target_user_id: alunoId });
+
+      const { error } = await supabase.from('profiles').delete().eq('id', alunoId);
+      if (error) {
+        alert('Erro ao excluir aluno: ' + error.message);
+      } else {
+        alert(`Aluno "${nomeAluno}" excluído com sucesso.`);
+        inicializarDados();
+      }
+    }
+
+    // ==========================================
+    // MURAL DE AVISOS (TODAS AS TURMAS / ESPECÍFICA)
+    // ==========================================
+    function alternarDestinoAviso() {
+      const tipo = document.getElementById('aviso-tipo').value;
+      const boxTurma = document.getElementById('box-select-turma-aviso');
+      if (boxTurma) {
+        boxTurma.classList.toggle('hidden', tipo === 'geral');
+      }
+    }
+
+    async function carregarAvisosMural() {
+      const container = document.getElementById('lista-avisos-publicados');
+      const { data: avisos } = await supabase.from('avisos').select('*, turmas(nome)').order('created_at', { ascending: false });
+
+      if (!avisos || avisos.length === 0) {
+        container.innerHTML = '<p class="text-xs text-slate-500">Nenhum aviso publicado.</p>';
+        return;
+      }
+      container.innerHTML = avisos.map(a => `
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 flex justify-between items-start gap-4">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-bold text-indigo-400 text-sm">${a.titulo}</span>
+              <span class="text-[10px] ${a.turmas ? 'bg-slate-800 text-slate-300 border-slate-700' : 'bg-emerald-950 text-emerald-400 border-emerald-800'} px-2 py-0.5 rounded border font-bold">
+                ${a.turmas ? a.turmas.nome : 'Todas as Turmas'}
+              </span>
+            </div>
+            <p class="text-xs text-slate-300">${a.mensagem}</p>
+          </div>
+          <button onclick="excluirAviso('${a.id}')" class="text-xs bg-rose-950 hover:bg-rose-800 text-rose-400 hover:text-white px-2.5 py-1 rounded transition shrink-0">Excluir</button>
+        </div>
+      `).join('');
+    }
+
+    async function excluirAviso(id) {
+      await supabase.from('avisos').delete().eq('id', id);
+      carregarAvisosMural();
+    }
+
+    // ==========================================
+    // DISCIPLINAS, GITHUB & LIBERAÇÃO
+    // ==========================================
     async function carregarDisciplinas() {
       const { data: disciplinas } = await supabase.from('disciplinas').select('*').order('nome');
       listaDisciplinasGlobal = disciplinas || [];
@@ -418,6 +828,12 @@
           <td class="p-3 text-right"><button onclick="excluirDisciplina('${d.id}')" class="text-xs bg-rose-950 text-rose-300 px-2.5 py-1 rounded">Excluir</button></td>
         </tr>
       `).join('');
+    }
+
+    async function excluirDisciplina(id) {
+      if (!confirm('Excluir esta disciplina?')) return;
+      await supabase.from('disciplinas').delete().eq('id', id);
+      carregarDisciplinas();
     }
 
     async function carregarAulasDoGitHub() {
@@ -554,34 +970,6 @@
       }
     }
 
-    async function carregarMapeamentoAlunos() {
-      const { data: alunos } = await supabase.from('profiles').select('*');
-      if (alunos) { mapaAlunosGlobal = {}; alunos.forEach(a => { mapaAlunosGlobal[a.id] = { nome: a.nome_completo || a.apelido || 'Aluno' }; }); }
-    }
-
-    async function carregarListaGestaoAlunos() {
-      const { data: alunos } = await supabase.from('profiles').select('*').order('nome_completo');
-      const tbody = document.getElementById('tabela-gestao-alunos');
-      if (!tbody || !alunos) return;
-
-      tbody.innerHTML = alunos.map(a => `
-        <tr>
-          <td class="p-3"><img src="${a.avatar_url || 'https://api.dicebear.com/7.x/bottts/svg?seed=' + a.id}" class="w-8 h-8 rounded-full bg-slate-950"></td>
-          <td class="p-3 font-semibold">${a.nome_completo || 'Aluno'}</td>
-          <td class="p-3 text-indigo-300 font-mono text-[11px]">${a.email || 'Auth'}</td>
-          <td class="p-3 text-slate-400">${a.apelido || '—'}</td>
-          <td class="p-3"><span class="px-2 py-1 bg-slate-950 text-indigo-300 font-bold">${(listaTurmasGlobal.find(t => t.id === a.turma_id) || {}).nome || 'Sem Turma'}</span></td>
-          <td class="p-3 text-center">${a.status === 'pendente' ? '<span class="text-amber-400 font-bold">Pendente</span>' : '<span class="text-emerald-400 font-bold">Ativo</span>'}</td>
-          <td class="p-3 text-right">${a.status === 'pendente' ? `<button onclick="aprovarAluno('${a.id}')" class="bg-emerald-600 text-white font-bold px-2 py-1 rounded">Aprovar</button>` : ''}</td>
-        </tr>
-      `).join('');
-    }
-
-    async function aprovarAluno(id) {
-      await supabase.from('profiles').update({ status: 'ativo' }).eq('id', id);
-      inicializarDados();
-    }
-
     async function carregarRelatorioProgresso() {
       const { data: registos } = await supabase.from('se_progresso').select('*').order('updated_at', { ascending: false }).limit(10);
       const tbody = document.getElementById('tabela-relatorio-progresso');
@@ -597,33 +985,6 @@
           <td class="p-3 text-center">${r.status === 'concluido' ? '✓ Concluído' : '⏳ Em Andamento'}</td>
         </tr>
       `).join('');
-    }
-
-    async function carregarAvisosMural() {
-      const container = document.getElementById('lista-avisos-publicados');
-      const { data: avisos } = await supabase.from('avisos').select('*, turmas(nome)').order('created_at', { ascending: false });
-
-      if (!avisos || avisos.length === 0) {
-        container.innerHTML = '<p class="text-xs text-slate-500">Nenhum aviso publicado.</p>';
-        return;
-      }
-      container.innerHTML = avisos.map(a => `
-        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 flex justify-between items-start">
-          <div class="space-y-1">
-            <div class="flex items-center gap-2">
-              <span class="font-bold text-indigo-400 text-sm">${a.titulo}</span>
-              <span class="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded border border-slate-700">${a.turmas ? a.turmas.nome : 'Global'}</span>
-            </div>
-            <p class="text-xs text-slate-300">${a.mensagem}</p>
-          </div>
-          <button onclick="excluirAviso('${a.id}')" class="text-xs bg-rose-950 text-rose-400 px-2.5 py-1 rounded">Excluir</button>
-        </div>
-      `).join('');
-    }
-
-    async function excluirAviso(id) {
-      await supabase.from('avisos').delete().eq('id', id);
-      carregarAvisosMural();
     }
   </script>
 </body>
