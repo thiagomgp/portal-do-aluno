@@ -1005,6 +1005,7 @@
       if (!grid) return;
 
       try {
+        let progressosLista = [];
         let progressosExatos = {};
         let progressosNormalizados = {};
 
@@ -1017,6 +1018,7 @@
               .order('updated_at', { ascending: true });
 
             if (progressos) {
+              progressosLista = progressos;
               progressos.forEach(p => {
                 progressosExatos[p.modulo_id] = p;
                 progressosNormalizados[normalizarChaveModulo(p.modulo_id)] = p;
@@ -1042,10 +1044,22 @@
           const rawFileName = file.name.replace('.html', '');
           const chaveNormalizada = normalizarChaveModulo(rawNameNoExt);
 
-          const prog = progressosExatos[rawNameNoExt] ||
-                       progressosExatos[rawFileName] ||
-                       progressosNormalizados[chaveNormalizada] ||
-                       null;
+          // 1. Busca exata ou normalizada completa
+          let prog = progressosExatos[rawNameNoExt] ||
+                     progressosExatos[rawFileName] ||
+                     progressosNormalizados[chaveNormalizada] ||
+                     null;
+
+          // 2. Fallback automático: casa sufixos (ex: "teclado_atalhos" dentro de "Modulo2-teclado_atalhos")
+          if (!prog) {
+            prog = progressosLista.find(p => {
+              const chaveBanco = normalizarChaveModulo(p.modulo_id);
+              return chaveBanco.length >= 5 && (
+                chaveNormalizada.endsWith(chaveBanco) ||
+                chaveBanco.endsWith(chaveNormalizada)
+              );
+            }) || null;
+          }
 
           const tituloFormatted = rawNameNoExt.replace(/_/g, ' ').replace(/-/g, ' ').toUpperCase();
           let statusBadgeHTML = `<span class="text-[11px] font-medium bg-slate-800 text-slate-400 border border-slate-700 px-2.5 py-0.5 rounded-full">Não iniciado</span>`;
