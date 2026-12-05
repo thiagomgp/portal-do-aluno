@@ -211,7 +211,7 @@
 
   </main>
 
-  <!-- MODAL EMBUTIDO DE AUTENTICAÇÃO (LOGIN / CADASTRO SEM E-MAIL OBRIGATÓRIO) -->
+  <!-- MODAL EMBUTIDO DE AUTENTICAÇÃO -->
   <div id="modal-auth-container" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-6">
       <div class="text-center space-y-2">
@@ -227,7 +227,7 @@
         <button id="btn-tab-register" onclick="alternarAbaAuth('register')" class="py-2 rounded-lg text-slate-400 hover:text-white transition cursor-pointer">Criar Conta</button>
       </div>
 
-      <!-- FORMULÁRIO DE LOGIN (ACEITA NOME, APELIDO OU E-MAIL) -->
+      <!-- FORMULÁRIO DE LOGIN -->
       <form id="form-auth-login" onsubmit="executarLogin(event)" class="space-y-4">
         <div>
           <label class="block text-xs font-medium text-slate-400 mb-1">Nome, Apelido ou E-mail</label>
@@ -240,7 +240,7 @@
         <button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl text-xs transition shadow-lg cursor-pointer">Entrar no Portal</button>
       </form>
 
-      <!-- FORMULÁRIO DE CADASTRO (NOME + TURMA + APELIDO OPCIONAL + SENHA — SEM E-MAIL) -->
+      <!-- FORMULÁRIO DE CADASTRO -->
       <form id="form-auth-register" onsubmit="executarCadastro(event)" class="hidden space-y-4">
         <div>
           <label class="block text-xs font-medium text-slate-400 mb-1">Nome Completo *</label>
@@ -298,11 +298,20 @@
     function gerarSlugUsuario(texto) {
       return (texto || 'aluno')
         .normalize('NFD')
-        .replace(/[̀-ͯ]/g, '')
+        .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
         .replace(/[^a-z0-9]/g, '.')
         .replace(/\.+/g, '.')
         .replace(/^\.|\.$/g, '') || 'aluno';
+    }
+
+    function normalizarChaveModulo(str) {
+      return decodeURIComponent(String(str || ''))
+        .replace(/\.html$/i, '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '');
     }
 
     async function carregarTurmasSelects() {
@@ -341,7 +350,6 @@
     }
 
     async function carregarSessaoReal() {
-      // MODO PROFESSOR
       if (isModoProfessor) {
         const storageKeyPrefix = `prof_${paramProfId}_`;
         const nomeSalvo = localStorage.getItem(storageKeyPrefix + 'nome') || paramProfNome;
@@ -385,7 +393,6 @@
           .eq('id', studentId)
           .maybeSingle();
 
-        // Se autenticou via Supabase Auth (ex: teste@hotmail.com), garante entrada mesmo se a tabela profiles bloquear leitura/escrita
         if (!profile && authUser) {
           const emailAuth = authUser.email || '';
           const nomeAuth = authUser.user_metadata?.nome_completo || emailAuth.split('@')[0] || 'Aluno';
@@ -405,7 +412,6 @@
           profile = criado || novoPerfil;
         }
 
-        // Fallback de cache local caso o RLS do Supabase bloqueie a leitura
         if (!profile) {
           const cacheStr = localStorage.getItem('portal_aluno_cache');
           if (cacheStr) {
@@ -528,7 +534,7 @@
         }], { onConflict: 'id' });
 
       if (error) {
-        alert('Erro ao salvar no banco (verifique o RLS de profiles): ' + error.message);
+        alert('Erro ao salvar no banco: ' + error.message);
       } else {
         const tObj = listaTurmasCache.find(t => String(t.id) === String(novaTurmaId));
         ativarSessaoNoPortal({
@@ -583,7 +589,7 @@
                 <p class="text-[11px] text-slate-400">${disc.descricao || 'Modo Visualização Professor'}</p>
               </div>
             </div>
-            <button onclick="carregarConteudoDisciplina('${disc.id}', '${disc.nome.replace(/'/g, "\'")}')" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2 rounded-lg text-xs transition">
+            <button onclick="carregarConteudoDisciplina('${disc.id}', '${disc.nome.replace(/'/g, "\\'")}')" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2 rounded-lg text-xs transition">
               Acessar Conteúdo
             </button>
           </div>
@@ -628,7 +634,7 @@
                 <p class="text-[11px] text-slate-400">${disc.descricao || 'Disciplina da Turma'}</p>
               </div>
             </div>
-            <button onclick="carregarConteudoDisciplina('${disc.id}', '${disc.nome.replace(/'/g, "\'")}')" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2 rounded-lg text-xs transition">
+            <button onclick="carregarConteudoDisciplina('${disc.id}', '${disc.nome.replace(/'/g, "\\'")}')" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2 rounded-lg text-xs transition">
               Acessar Conteúdo
             </button>
           </div>
@@ -766,7 +772,6 @@
       feedback.innerText = "Verificando credenciais...";
 
       try {
-        // 1. Se digitou um e-mail diretamente, tenta login direto pelo Supabase Auth
         if (identificador.includes('@')) {
           const { data, error } = await _supabase.auth.signInWithPassword({
             email: identificador,
@@ -776,7 +781,6 @@
           if (!error && data.user) {
             const nomeFallback = data.user.user_metadata?.nome_completo || identificador.split('@')[0] || 'Aluno';
 
-            // Tenta buscar ou criar o perfil no Supabase
             let { data: prof } = await _supabase.from('profiles').select('*').eq('id', data.user.id).maybeSingle();
             if (!prof) {
               const { data: criado } = await _supabase
@@ -810,7 +814,6 @@
           }
         }
 
-        // 2. Procura na tabela 'profiles' por Nome Completo, Apelido ou E-mail
         const { data: perfis, error: errBusca } = await _supabase.from('profiles').select('*');
         if (errBusca) {
           feedback.className = "text-xs text-center p-3 rounded-lg font-medium bg-rose-950/80 border border-rose-800 text-rose-300";
@@ -831,7 +834,6 @@
           return;
         }
 
-        // 3. Valida pela senha_acesso OU pelo Supabase Auth
         let autenticado = false;
 
         if (perfilEncontrado.senha_acesso && perfilEncontrado.senha_acesso === password) {
@@ -1003,17 +1005,22 @@
       if (!grid) return;
 
       try {
-        let progressosMap = {};
+        let progressosExatos = {};
+        let progressosNormalizados = {};
 
         if (activeStudent && activeStudent.id) {
           try {
             const { data: progressos } = await _supabase
               .from('se_progresso')
               .select('*')
-              .eq('aluno_id', activeStudent.id);
+              .eq('aluno_id', activeStudent.id)
+              .order('updated_at', { ascending: true });
 
             if (progressos) {
-              progressos.forEach(p => { progressosMap[p.modulo_id] = p; });
+              progressos.forEach(p => {
+                progressosExatos[p.modulo_id] = p;
+                progressosNormalizados[normalizarChaveModulo(p.modulo_id)] = p;
+              });
             }
           } catch (e) {}
         }
@@ -1026,43 +1033,35 @@
           return;
         }
 
-        const arquivosHtml = arquivos.filter(f => f.name.endsWith('.html')).sort((a, b) => a.name.localeCompare(b.name));
+        const arquivosHtml = arquivos
+          .filter(f => f.name.endsWith('.html'))
+          .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true }));
 
         grid.innerHTML = arquivosHtml.map((file, index) => {
           const rawNameNoExt = decodeURIComponent(file.name.replace('.html', ''));
           const rawFileName = file.name.replace('.html', '');
+          const chaveNormalizada = normalizarChaveModulo(rawNameNoExt);
 
-          let aliasId = rawNameNoExt;
-          const nomeLower = rawNameNoExt.toLowerCase();
-          if (nomeLower.includes('introduc') || nomeLower === 'modulo1' || nomeLower.startsWith('modulo1-') || nomeLower.startsWith('modulo1_')) {
-            aliasId = 'Modulo1-introdução';
-          }
+          const prog = progressosExatos[rawNameNoExt] ||
+                       progressosExatos[rawFileName] ||
+                       progressosNormalizados[chaveNormalizada] ||
+                       null;
 
-          let prog = progressosMap[rawNameNoExt] || 
-                     progressosMap[rawFileName] || 
-                     progressosMap[aliasId] || 
-                     progressosMap['intro_hw_sw'] || 
-                     progressosMap['hardware_software'] || null;
-
-          let tituloFormatted = rawNameNoExt.replace(/_/g, ' ').replace(/-/g, ' ').toUpperCase();
-          let statusBadgeHTML = '';
+          const tituloFormatted = rawNameNoExt.replace(/_/g, ' ').replace(/-/g, ' ').toUpperCase();
+          let statusBadgeHTML = `<span class="text-[11px] font-medium bg-slate-800 text-slate-400 border border-slate-700 px-2.5 py-0.5 rounded-full">Não iniciado</span>`;
           let subtextEtapa = 'Ainda não iniciada';
 
           if (prog) {
             const etapaAtual = Number(prog.etapa_atual || 0);
             const totalEtapas = Number(prog.total_etapas || 4);
 
-            if (prog.status === 'concluido' || etapaAtual >= totalEtapas) {
+            if (prog.status === 'concluido' || (totalEtapas > 0 && etapaAtual >= totalEtapas)) {
               statusBadgeHTML = `<span class="text-[11px] font-bold bg-emerald-950 text-emerald-400 border border-emerald-800 px-2.5 py-0.5 rounded-full">✓ Concluído</span>`;
               subtextEtapa = `Concluído (${totalEtapas}/${totalEtapas})`;
             } else if (etapaAtual > 0 || prog.status === 'em_andamento') {
               statusBadgeHTML = `<span class="text-[11px] font-bold bg-amber-950 text-amber-400 border border-amber-800 px-2.5 py-0.5 rounded-full">Em andamento</span>`;
               subtextEtapa = `Etapa ${etapaAtual} de ${totalEtapas}`;
-            } else {
-              statusBadgeHTML = `<span class="text-[11px] font-medium bg-slate-800 text-slate-400 border border-slate-700 px-2.5 py-0.5 rounded-full">Não iniciado</span>`;
             }
-          } else {
-            statusBadgeHTML = `<span class="text-[11px] font-medium bg-slate-800 text-slate-400 border border-slate-700 px-2.5 py-0.5 rounded-full">Não iniciado</span>`;
           }
 
           return `
