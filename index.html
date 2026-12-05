@@ -113,7 +113,7 @@
       </div>
 
       <div id="painel-conteudo-disciplina" class="hidden pt-4 space-y-4 border-t border-slate-800">
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between flex-wrap gap-2">
           <h3 class="text-sm font-bold text-emerald-400 flex items-center gap-2" id="titulo-disciplina-selecionada">
             <i class="fa-solid fa-book-open"></i> Conteúdo da Disciplina
           </h3>
@@ -128,12 +128,16 @@
           <div id="grid-aulas-automaticas" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
         </div>
 
-        <div id="sub-conteudo-materiais" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">
-          Nenhum material cadastrado para esta disciplina.
+        <div id="sub-conteudo-materiais" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">
+            Nenhum material cadastrado para esta disciplina.
+          </div>
         </div>
 
-        <div id="sub-conteudo-provas" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">
-          Nenhuma avaliação pendente cadastrada.
+        <div id="sub-conteudo-provas" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">
+            Nenhuma avaliação pendente cadastrada.
+          </div>
         </div>
       </div>
     </section>
@@ -145,15 +149,13 @@
           <i class="fa-solid fa-gamepad text-amber-400"></i>
           <span>Jogos Educativos</span>
         </h2>
-        <p class="text-xs text-slate-400 mt-1">Jogos interativos de aprendizagem.</p>
+        <p class="text-xs text-slate-400 mt-1">Jogos interativos de aprendizagem com registro de pontuação e histórico.</p>
       </div>
 
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-12 text-center max-w-md mx-auto space-y-3">
-        <div class="w-12 h-12 bg-amber-500/10 border border-amber-500/20 text-amber-400 rounded-full flex items-center justify-center mx-auto text-xl">
-          <i class="fa-solid fa-hourglass-half"></i>
+      <div id="lista-jogos-portal" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-400 text-xs">
+          Carregando jogos...
         </div>
-        <h3 class="text-base font-bold text-white">Conteúdo em Breve</h3>
-        <p class="text-xs text-slate-400">Esta área estará liberada em breve.</p>
       </div>
     </section>
 
@@ -170,11 +172,11 @@
           </div>
         </div>
 
-        <form id="form-update-profile" class="space-y-4">
+        <form id="form-update-profile" onsubmit="atualizarPerfilAluno(event)" class="space-y-4">
           <h4 class="text-xs font-bold text-emerald-400 uppercase tracking-wider">Alterar Dados Pessoais & Foto</h4>
           <div>
             <label class="block text-xs font-medium text-slate-400 mb-1">Nome Completo / Exibição:</label>
-            <input type="text" id="profile-name-input" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-white text-xs focus:outline-none focus:border-emerald-400">
+            <input type="text" id="profile-name-input" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-white text-xs focus:outline-none focus:border-emerald-400" required>
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-400 mb-1">Apelido (Nome de Usuário):</label>
@@ -193,7 +195,7 @@
 
         <hr class="border-slate-800">
 
-        <form id="form-update-password" class="space-y-4">
+        <form id="form-update-password" onsubmit="atualizarSenhaAluno(event)" class="space-y-4">
           <h4 class="text-xs font-bold text-amber-400 uppercase tracking-wider">Alterar Senha de Acesso</h4>
           <div>
             <label class="block text-xs font-medium text-slate-400 mb-1">Nova Senha:</label>
@@ -280,12 +282,14 @@
     const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     let activeStudent = null;
+    const isModoProfessor = new URLSearchParams(window.location.search).get('modo') === 'professor';
 
     document.addEventListener('DOMContentLoaded', async () => {
       await carregarSessaoReal();
-      if (activeStudent && activeStudent.status === 'ativo') {
+      if (activeStudent && (activeStudent.status === 'ativo' || isModoProfessor)) {
         await carregarDisciplinasTurma();
         await carregarAvisosMuralAluno();
+        await carregarJogosPortal();
       }
     });
 
@@ -318,28 +322,33 @@
           return;
         }
 
-        // BLOQUEIO DE ALUNOS PENDENTES
-        if (profile.status === 'pendente') {
+        // BLOQUEIO DE ALUNOS PENDENTES (ignorado se estiver no Modo Professor)
+        if (profile.status === 'pendente' && !isModoProfessor) {
           document.getElementById('modal-pendente-block').classList.remove('hidden');
           return;
         }
 
         let nomeTurma = "Sem Turma";
-        if (profile.turma_id) {
+        if (isModoProfessor) {
+          nomeTurma = "Acesso Total (Professor)";
+        } else if (profile.turma_id) {
           const { data: tData } = await _supabase.from('turmas').select('nome').eq('id', profile.turma_id).maybeSingle();
           if (tData) nomeTurma = tData.nome;
         }
 
         activeStudent = {
           id: profile.id,
-          nome: profile.nome_completo || 'Aluno',
+          nome: profile.nome_completo || 'Usuário',
           apelido: profile.apelido || '',
-          email: studentEmail || 'aluno@escola.com',
+          email: studentEmail || profile.email || 'usuario@escola.com',
           turma_id: profile.turma_id,
           turma: nomeTurma,
           foto_url: profile.avatar_url || '',
           status: profile.status || 'ativo'
         };
+
+        // Salva no sessionStorage para aulas e jogos
+        sessionStorage.setItem('active_student', JSON.stringify(activeStudent));
 
         fecharModalAutenticacao();
         document.getElementById('modal-pendente-block').classList.add('hidden');
@@ -377,9 +386,76 @@
       document.getElementById('icon-auth-action').className = "fa-solid fa-right-from-bracket text-xs";
     }
 
+    async function atualizarPerfilAluno(e) {
+      e.preventDefault();
+      if (!activeStudent) return;
+
+      const novoNome = document.getElementById('profile-name-input').value.trim();
+      const novoApelido = document.getElementById('profile-nickname-input').value.trim();
+      const novaFoto = document.getElementById('profile-avatar-url').value.trim();
+
+      const { error } = await _supabase
+        .from('profiles')
+        .update({
+          nome_completo: novoNome,
+          apelido: novoApelido,
+          avatar_url: novaFoto
+        })
+        .eq('id', activeStudent.id);
+
+      if (error) {
+        alert('Erro ao salvar alterações: ' + error.message);
+      } else {
+        alert('Perfil atualizado com sucesso!');
+        await carregarSessaoReal();
+      }
+    }
+
+    async function atualizarSenhaAluno(e) {
+      e.preventDefault();
+      const novaSenha = document.getElementById('profile-new-password').value;
+      if (!novaSenha || novaSenha.length < 6) return alert('A senha deve ter no mínimo 6 caracteres.');
+
+      const { error } = await _supabase.auth.updateUser({ password: novaSenha });
+      if (error) {
+        alert('Erro ao atualizar senha: ' + error.message);
+      } else {
+        alert('Senha atualizada com sucesso!');
+        document.getElementById('profile-new-password').value = '';
+      }
+    }
+
     async function carregarDisciplinasTurma() {
       const container = document.getElementById('lista-disciplinas');
       if (!container || !activeStudent) return;
+
+      // Modo Professor: libera todas as disciplinas
+      if (isModoProfessor) {
+        const { data: todasDisciplinas } = await _supabase.from('disciplinas').select('*').order('nome');
+
+        if (!todasDisciplinas || todasDisciplinas.length === 0) {
+          container.innerHTML = `<div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-400 text-xs">Nenhuma disciplina cadastrada ainda.</div>`;
+          return;
+        }
+
+        container.innerHTML = todasDisciplinas.map(disc => `
+          <div class="bg-slate-900 border border-indigo-500/40 hover:border-emerald-500/50 p-5 rounded-2xl shadow-xl space-y-4">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-500/40 text-indigo-400 flex items-center justify-center font-bold text-sm shrink-0">
+                <i class="fa-solid fa-book"></i>
+              </div>
+              <div>
+                <h3 class="font-bold text-white text-base">${disc.nome}</h3>
+                <p class="text-[11px] text-slate-400">${disc.descricao || 'Modo Visualização Professor'}</p>
+              </div>
+            </div>
+            <button onclick="carregarConteudoDisciplina('${disc.id}', '${disc.nome.replace(/'/g, "\\'")}')" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2 rounded-lg text-xs transition">
+              Acessar Conteúdo
+            </button>
+          </div>
+        `).join('');
+        return;
+      }
 
       if (!activeStudent.turma_id) {
         container.innerHTML = `
@@ -390,7 +466,6 @@
         return;
       }
 
-      // Busca quais disciplinas estão atribuídas à turma do aluno
       const { data: relacoes } = await _supabase
         .from('turma_disciplinas')
         .select('disciplina_id, disciplinas(*)')
@@ -429,9 +504,92 @@
 
     async function carregarConteudoDisciplina(disciplinaId, nomeDisciplina) {
       document.getElementById('painel-conteudo-disciplina').classList.remove('hidden');
-      document.getElementById('titulo-disciplina-selecionada').innerText = nomeDisciplina;
+      document.getElementById('titulo-disciplina-selecionada').innerHTML = `<i class="fa-solid fa-book-open"></i> ${nomeDisciplina}`;
 
       await varrerEExibirAulasGitHub();
+      await carregarMateriaisEProvasDisciplina(disciplinaId);
+    }
+
+    async function carregarMateriaisEProvasDisciplina(disciplinaId) {
+      const boxMat = document.getElementById('sub-conteudo-materiais');
+      const boxProvas = document.getElementById('sub-conteudo-provas');
+
+      // Materiais
+      const { data: materiais } = await _supabase
+        .from('disciplina_materiais')
+        .select('*')
+        .eq('disciplina_id', disciplinaId);
+
+      if (materiais && materiais.length > 0) {
+        boxMat.innerHTML = materiais.map(m => `
+          <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl flex items-center justify-between">
+            <div>
+              <h4 class="font-bold text-white text-sm">${m.titulo}</h4>
+              <span class="text-[11px] text-cyan-400">Material de Apoio</span>
+            </div>
+            <a href="${m.link_url}" target="_blank" class="bg-cyan-600 hover:bg-cyan-500 text-white font-bold px-3 py-2 rounded-lg text-xs transition">Abrir</a>
+          </div>
+        `).join('');
+      } else {
+        boxMat.innerHTML = `<div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">Nenhum material cadastrado para esta disciplina.</div>`;
+      }
+
+      // Provas
+      const { data: provas } = await _supabase
+        .from('disciplina_provas')
+        .select('*')
+        .eq('disciplina_id', disciplinaId);
+
+      if (provas && provas.length > 0) {
+        boxProvas.innerHTML = provas.map(p => `
+          <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl flex items-center justify-between">
+            <div>
+              <h4 class="font-bold text-white text-sm">${p.titulo}</h4>
+              <span class="text-[11px] text-amber-400">Avaliação</span>
+            </div>
+            <a href="${p.link_prova}" target="_blank" class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-3 py-2 rounded-lg text-xs transition">Iniciar Prova</a>
+          </div>
+        `).join('');
+      } else {
+        boxProvas.innerHTML = `<div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">Nenhuma avaliação pendente cadastrada.</div>`;
+      }
+    }
+
+    async function carregarJogosPortal() {
+      const container = document.getElementById('lista-jogos-portal');
+      if (!container) return;
+
+      const { data: jogos, error } = await _supabase.from('jogos').select('*');
+
+      if (error || !jogos || jogos.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-xs">
+            Nenhum jogo disponível no momento.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = jogos.map(j => `
+        <div class="bg-slate-900 border border-slate-800 hover:border-amber-500/50 p-5 rounded-2xl shadow-lg flex flex-col justify-between space-y-4">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-400 px-2.5 py-1 rounded border border-amber-500/20">Jogo Interativo</span>
+            <h3 class="font-bold text-white text-base mt-3">${j.titulo}</h3>
+            <p class="text-xs text-slate-400 mt-1">${j.descricao || ''}</p>
+          </div>
+          <button onclick="abrirJogoComSessao('${j.url_jogo}')" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2.5 rounded-xl text-xs transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-play"></i> Jogar Agora
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function abrirJogoComSessao(urlJogo) {
+      if (!activeStudent || !urlJogo) return;
+      sessionStorage.setItem('active_student', JSON.stringify(activeStudent));
+      const separador = urlJogo.includes('?') ? '&' : '?';
+      const urlFinal = `${urlJogo}${separador}id=${encodeURIComponent(activeStudent.id)}&nome=${encodeURIComponent(activeStudent.nome)}&turma=${encodeURIComponent(activeStudent.turma || 'Professor')}`;
+      window.location.href = urlFinal;
     }
 
     function exibirModalAutenticacao() {
@@ -484,6 +642,11 @@
         feedback.innerText = "Login efetuado com sucesso!";
         setTimeout(async () => {
           await carregarSessaoReal();
+          if (activeStudent) {
+            await carregarDisciplinasTurma();
+            await carregarAvisosMuralAluno();
+            await carregarJogosPortal();
+          }
         }, 500);
       }
     }
@@ -508,6 +671,7 @@
         await _supabase.from('profiles').insert([{
           id: data.user.id,
           nome_completo: nome,
+          email: email,
           status: 'pendente'
         }]);
 
@@ -551,6 +715,7 @@
         }
 
         const avisosFiltrados = avisos.filter(a => {
+          if (isModoProfessor) return true;
           const tipoNormalizado = (a.tipo || '').toLowerCase();
           const isGeral = tipoNormalizado === 'geral' || !a.turma_id;
           const isMinhaTurmaId = activeStudent.turma_id && String(a.turma_id).trim() === String(activeStudent.turma_id).trim();
@@ -572,7 +737,7 @@
               <span class="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
                 <i class="fa-solid fa-circle-info"></i> ${a.titulo}
               </span>
-              <span class="text-[10px] text-slate-500 font-mono">${a.turmas ? a.turmas.nome : 'Global'}</span>
+              <span class="text-[10px] text-slate-500 font-mono">${a.turmas ? a.turmas.nome : 'Todas as Turmas'}</span>
             </div>
             <p class="text-xs text-slate-300 leading-relaxed">${a.mensagem}</p>
           </div>
@@ -682,6 +847,7 @@
 
     function acessarModulo(caminhoArquivo) {
       if (activeStudent && activeStudent.id) {
+        sessionStorage.setItem('active_student', JSON.stringify(activeStudent));
         window.location.href = `${caminhoArquivo}?id=${encodeURIComponent(activeStudent.id)}&nome=${encodeURIComponent(activeStudent.nome)}&turma=${encodeURIComponent(activeStudent.turma || '')}`;
       } else {
         exibirModalAutenticacao();
@@ -699,6 +865,15 @@
       if (subAulas) subAulas.classList.toggle('hidden', subAba !== 'aulas');
       if (subMateriais) subMateriais.classList.toggle('hidden', subAba !== 'materiais');
       if (subProvas) subProvas.classList.toggle('hidden', subAba !== 'provas');
+
+      ['aulas', 'materiais', 'provas'].forEach(item => {
+        const btn = document.getElementById(`btn-sub-${item}`);
+        if (btn) {
+          btn.className = item === subAba
+            ? 'px-3 py-1.5 bg-emerald-500 text-slate-950 font-bold rounded-lg text-xs transition'
+            : 'px-3 py-1.5 bg-slate-800 text-slate-400 hover:text-white rounded-lg text-xs transition';
+        }
+      });
     }
 
     function mudarAbaPortal(aba) {
