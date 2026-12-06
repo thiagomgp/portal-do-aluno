@@ -209,7 +209,7 @@ function mudarAbaPortal(aba) {
   });
 
   if (aba === 'disciplinas') carregarDisciplinas();
-  if (aba === 'jogos') carregarJogos();
+  if (aba === 'jogos') carregarJogosAutomaticamente();
   if (aba === 'perfil') renderizarPerfil();
 }
 
@@ -519,7 +519,11 @@ function abrirJogoNoPortal(caminhoArquivo, titulo) {
   }
 
   document.getElementById('modal-jogo-titulo').textContent = `🎮 ${titulo}`;
-  document.getElementById('iframe-jogo-ativo').src = caminhoArquivo;
+  const params = new URLSearchParams({
+    id: alunoAtual?.id || '',
+    nome: alunoAtual?.apelido || alunoAtual?.nome_completo || 'Aluno'
+  });
+  document.getElementById('iframe-jogo-ativo').src = `${caminhoArquivo}?${params.toString()}`;
   modal.classList.remove('hidden');
 }
 
@@ -538,34 +542,29 @@ window.addEventListener('message', async (event) => {
 
   const xpGanho = Number(dados.xp || 10);
   const jogoId = String(dados.jogoId || 'jogo');
+  const alunoId = alunoAtual?.id || JSON.parse(sessionStorage.getItem('active_student') || '{}')?.id;
 
-  // 1. Atualiza o XP local/visual do aluno imediatamente
   if (typeof adicionarXPAluno === 'function') {
     await adicionarXPAluno(xpGanho, dados.detalhe || `Jogo: ${jogoId}`);
-  } else {
-    // Fallback direto no Supabase caso seu app.js use a tabela se_progresso / profiles
-    const alunoId = localStorage.getItem('aluno_id') || sessionStorage.getItem('aluno_id');
-    if (alunoId && typeof _supabase !== 'undefined') {
-      const { data: prog } = await _supabase
-        .from('se_progresso')
-        .select('*')
-        .eq('aluno_id', alunoId)
-        .eq('modulo_id', `jogo_${jogoId}`)
-        .maybeSingle();
+  } else if (alunoId && typeof supabase !== 'undefined') {
+    const { data: prog } = await supabase
+      .from('se_progresso')
+      .select('*')
+      .eq('aluno_id', alunoId)
+      .eq('modulo_id', `jogo_${jogoId}`)
+      .maybeSingle();
 
-      const etapasNovas = (prog?.etapa_atual || 0) + 1;
-      await _supabase.from('se_progresso').upsert([{
-        aluno_id: alunoId,
-        modulo_id: `jogo_${jogoId}`,
-        status: 'concluido',
-        etapa_atual: etapasNovas,
-        total_etapas: etapasNovas,
-        updated_at: new Date().toISOString()
-      }], { onConflict: 'aluno_id,modulo_id' });
-    }
+    const etapasNovas = (prog?.etapa_atual || 0) + 1;
+    await supabase.from('se_progresso').upsert([{
+      aluno_id: alunoId,
+      modulo_id: `jogo_${jogoId}`,
+      status: 'concluido',
+      etapa_atual: etapasNovas,
+      total_etapas: etapasNovas,
+      updated_at: new Date().toISOString()
+    }], { onConflict: 'aluno_id,modulo_id' });
   }
 
-  // Toast discreto de XP ganho no topo da tela
   const toast = document.createElement('div');
   toast.className = 'fixed bottom-5 right-5 z-[60] bg-emerald-600 text-white font-extrabold text-xs px-4 py-2.5 rounded-xl shadow-2xl border border-emerald-300 animate-bounce';
   toast.textContent = `⭐ +${xpGanho} XP! ${dados.detalhe || ''}`;
