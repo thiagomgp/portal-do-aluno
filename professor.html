@@ -222,6 +222,9 @@
           <button id="btn-sub-prova-relatorio" onclick="alternarSubAbaProvas('relatorio')" class="px-4 py-2 bg-slate-800 text-slate-300 hover:text-white font-semibold rounded-lg text-xs transition cursor-pointer">
             📊 Relatório de Notas (Por Avaliação / Média / Soma)
           </button>
+          <button id="btn-sub-prova-banco" onclick="alternarSubAbaProvas('banco')" class="px-4 py-2 bg-slate-800 text-amber-300 hover:text-white font-semibold rounded-lg text-xs transition cursor-pointer border border-amber-500/30">
+            📚 Banco de Questões (Acervo)
+          </button>
         </div>
 
         <!-- SUB-ABA A: CONSTRUTOR DE PROVAS & QUESTÕES -->
@@ -290,6 +293,9 @@
                   <button type="button" id="btn-cancelar-edicao-questao" onclick="cancelarEdicaoQuestao()" class="hidden bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer">
                     ✕ Cancelar Edição
                   </button>
+                  <button type="button" onclick="abrirModalSelecionarDoBanco()" class="bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer">
+                  📚 Puxar do Banco de Questões
+                </button>
                   <input type="hidden" id="prova-ativa-id">
                   <input type="hidden" id="questao-editando-id">
                 </div>
@@ -430,6 +436,79 @@
             </div>
           </div>
         </div>
+        <!-- SUB-ABA C: BANCO DE QUESTÕES (ACERVO DO PROFESSOR) -->
+      <div id="sub-prova-banco" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 bg-slate-900 border border-amber-500/30 p-6 rounded-2xl shadow-xl space-y-4 h-fit">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <h2 id="titulo-form-banco" class="text-base font-bold text-amber-400">Nova Questão no Banco</h2>
+            <button type="button" id="btn-cancelar-banco" onclick="resetarFormBanco()" class="hidden text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-lg cursor-pointer">Cancelar</button>
+          </div>
+
+          <form id="form-banco-questao" onsubmit="salvarQuestaoNoBanco(event)" class="space-y-3">
+            <input type="hidden" id="banco-questao-id">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">Disciplina:</label>
+                <select id="banco-disciplina" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white"></select>
+              </div>
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">Dificuldade:</label>
+                <select id="banco-dificuldade" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
+                  <option value="Fácil">Fácil</option>
+                  <option value="Média" selected>Média</option>
+                  <option value="Difícil">Difícil</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">Assunto / Tema:</label>
+                <input type="text" id="banco-assunto" placeholder="Ex: Hardware, Redes..." class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
+              </div>
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">Formato:</label>
+                <select id="banco-tipo" onchange="renderizarCamposTipoBanco()" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
+                  <option value="multipla">Múltipla Escolha</option>
+                  <option value="discursiva">Discursiva</option>
+                  <option value="cruzadinha">Cruzadinha</option>
+                  <option value="vf">Verdadeiro ou Falso</option>
+                  <option value="relacionar">Relacionar Colunas</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Enunciado:</label>
+              <textarea id="banco-enunciado" rows="3" required placeholder="Digite o enunciado da questão..." class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white"></textarea>
+            </div>
+
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">URL da Imagem (Opcional):</label>
+              <input type="text" id="banco-imagem" placeholder="https://... ou link do Google Drive" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
+            </div>
+
+            <div id="banco-campos-dinamicos" class="space-y-2.5"></div>
+
+            <button type="submit" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-3 rounded-xl text-xs transition cursor-pointer">
+              💾 Salvar no Banco de Questões
+            </button>
+          </form>
+        </div>
+
+        <div class="lg:col-span-7 bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+            <h2 class="text-base font-bold text-white">Acervo Salvo (<span id="contador-banco">0</span>)</h2>
+            <div class="flex flex-wrap gap-2">
+              <select id="filtro-banco-disc" onchange="renderizarListaBanco()" class="p-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
+                <option value="todas">Todas as Disciplinas</option>
+              </select>
+              <input type="text" id="filtro-banco-busca" onkeyup="renderizarListaBanco()" placeholder="Filtrar tema ou texto..." class="p-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
+            </div>
+          </div>
+          <div id="lista-acervo-banco" class="space-y-3 max-h-[65vh] overflow-y-auto pr-1 text-xs"></div>
+        </div>
+      </div>
 
       </section>
 
@@ -708,6 +787,27 @@
       <div id="modal-corr-corpo" class="space-y-3 max-h-[65vh] overflow-y-auto pr-1 text-xs"></div>
     </div>
   </div>
+  <!-- MODAL SELECIONAR QUESTÕES DO BANCO PARA A PROVA ATIVA -->
+<div id="modal-selecionar-banco" class="fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+  <div class="bg-slate-900 border border-amber-500/40 rounded-2xl max-w-3xl w-full p-6 shadow-2xl space-y-4">
+    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+      <div>
+        <h3 class="text-base font-bold text-amber-400">📚 Puxar Questões do Banco para a Prova</h3>
+        <p class="text-xs text-slate-400">Defina o peso e clique em "+ Inserir na Prova" nas questões desejadas.</p>
+      </div>
+      <button onclick="document.getElementById('modal-selecionar-banco').classList.add('hidden')" class="text-slate-400 hover:text-white text-xs bg-slate-800 px-2.5 py-1 rounded-lg cursor-pointer">✕</button>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+      <select id="sel-banco-disc" onchange="renderizarListaModalBanco()" class="p-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white"></select>
+      <input type="text" id="sel-banco-busca" onkeyup="renderizarListaModalBanco()" placeholder="Buscar assunto ou enunciado..." class="p-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
+      <div class="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-lg px-2.5">
+        <span class="text-[11px] text-slate-400">Peso:</span>
+        <input type="number" id="sel-banco-peso" step="0.5" min="0.5" value="2.0" class="w-full p-1.5 bg-transparent text-xs text-emerald-400 font-bold focus:outline-none">
+      </div>
+    </div>
+    <div id="lista-modal-banco" class="space-y-2.5 max-h-[55vh] overflow-y-auto pr-1 text-xs"></div>
+  </div>
+</div>
 
   <script>
     const SUPABASE_URL = 'https://iivgusjzerzqrdgctcvo.supabase.co';
@@ -1336,23 +1436,294 @@
     // ==========================================
     // SISTEMA DE PROVAS (OCR FOTO -> TEXTO + 5 TIPOS + RELATÓRIOS)
     // ==========================================
-    function alternarSubAbaProvas(sub) {
-      const isCriar = sub === 'criar';
-      document.getElementById('sub-prova-criar').classList.toggle('hidden', !isCriar);
-      document.getElementById('sub-prova-relatorio').classList.toggle('hidden', isCriar);
+    let cacheBancoAcervo = [];
+  let cacheDisciplinasProf = [];
 
-      document.getElementById('btn-sub-prova-criar').className = isCriar
-        ? 'px-4 py-2 bg-emerald-600 text-white font-bold rounded-lg text-xs transition cursor-pointer'
-        : 'px-4 py-2 bg-slate-800 text-slate-300 hover:text-white font-semibold rounded-lg text-xs transition cursor-pointer';
+  function alternarSubAbaProvas(sub) {
+    document.getElementById('sub-prova-criar').classList.toggle('hidden', sub !== 'criar');
+    document.getElementById('sub-prova-relatorio').classList.toggle('hidden', sub !== 'relatorio');
+    document.getElementById('sub-prova-banco').classList.toggle('hidden', sub !== 'banco');
 
-      document.getElementById('btn-sub-prova-relatorio').className = !isCriar
-        ? 'px-4 py-2 bg-indigo-600 text-white font-bold rounded-lg text-xs transition cursor-pointer'
-        : 'px-4 py-2 bg-slate-800 text-slate-300 hover:text-white font-semibold rounded-lg text-xs transition cursor-pointer';
+    document.getElementById('btn-sub-prova-criar').className = sub === 'criar'
+      ? 'px-4 py-2 bg-emerald-600 text-white font-bold rounded-lg text-xs transition cursor-pointer'
+      : 'px-4 py-2 bg-slate-800 text-slate-300 hover:text-white font-semibold rounded-lg text-xs transition cursor-pointer';
 
-      if (!isCriar) {
-        atualizarSelectProvasRelatorio();
-      }
+    document.getElementById('btn-sub-prova-relatorio').className = sub === 'relatorio'
+      ? 'px-4 py-2 bg-indigo-600 text-white font-bold rounded-lg text-xs transition cursor-pointer'
+      : 'px-4 py-2 bg-slate-800 text-slate-300 hover:text-white font-semibold rounded-lg text-xs transition cursor-pointer';
+
+    document.getElementById('btn-sub-prova-banco').className = sub === 'banco'
+      ? 'px-4 py-2 bg-amber-500 text-slate-950 font-bold rounded-lg text-xs transition cursor-pointer'
+      : 'px-4 py-2 bg-slate-800 text-amber-300 hover:text-white font-semibold rounded-lg text-xs transition cursor-pointer border border-amber-500/30';
+
+    if (sub === 'relatorio') atualizarSelectProvasRelatorio();
+    if (sub === 'banco') carregarBancoQuestoes();
+  }
+
+  function renderizarCamposTipoBanco(dados = {}) {
+    const tipo = document.getElementById('banco-tipo')?.value || 'multipla';
+    const box = document.getElementById('banco-campos-dinamicos');
+    if (!box) return;
+
+    if (tipo === 'multipla') {
+      const alts = dados.alternativas || ['', '', '', ''];
+      const corr = Number(dados.correta ?? 0);
+      box.innerHTML = ['A', 'B', 'C', 'D'].map((L, i) => `
+        <div class="flex items-center gap-2">
+          <input type="radio" name="banco-correta" value="${i}" ${corr === i ? 'checked' : ''} class="accent-amber-500">
+          <span class="text-xs font-bold text-amber-300 w-4">${L})</span>
+          <input type="text" id="banco-alt-${i}" value="${(alts[i] || '').replace(/"/g, '&quot;')}" placeholder="Alternativa ${L}" required class="flex-1 p-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
+        </div>
+      `).join('');
+    } else if (tipo === 'vf') {
+      const afs = dados.afirmacoes || [{ texto: '', correta: true }, { texto: '', correta: false }];
+      box.innerHTML = [0, 1, 2, 3].map(i => `
+        <div class="flex gap-2">
+          <input type="text" id="banco-vf-txt-${i}" value="${(afs[i]?.texto || '').replace(/"/g, '&quot;')}" placeholder="Afirmação ${i + 1}" class="flex-1 p-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
+          <select id="banco-vf-val-${i}" class="p-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
+            <option value="true" ${afs[i]?.correta !== false ? 'selected' : ''}>V</option>
+            <option value="false" ${afs[i]?.correta === false ? 'selected' : ''}>F</option>
+          </select>
+        </div>
+      `).join('');
+    } else if (tipo === 'cruzadinha') {
+      const itens = dados.itens || [];
+      box.innerHTML = [0, 1, 2, 3].map(i => `
+        <div class="grid grid-cols-3 gap-2">
+          <input type="text" id="banco-cruz-pal-${i}" value="${(itens[i]?.palavra || '').replace(/"/g, '&quot;')}" placeholder="Palavra ${i + 1}" class="p-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white uppercase">
+          <input type="text" id="banco-cruz-dica-${i}" value="${(itens[i]?.dica || '').replace(/"/g, '&quot;')}" placeholder="Dica ${i + 1}" class="col-span-2 p-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
+        </div>
+      `).join('');
+    } else if (tipo === 'relacionar') {
+      const pares = dados.pares || [];
+      box.innerHTML = [0, 1, 2, 3].map(i => `
+        <div class="grid grid-cols-2 gap-2">
+          <input type="text" id="banco-rel-esq-${i}" value="${(pares[i]?.esquerda || '').replace(/"/g, '&quot;')}" placeholder="Coluna A - ${i + 1}" class="p-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
+          <input type="text" id="banco-rel-dir-${i}" value="${(pares[i]?.direita || '').replace(/"/g, '&quot;')}" placeholder="Coluna B - ${i + 1}" class="p-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
+        </div>
+      `).join('');
+    } else {
+      box.innerHTML = `
+        <input type="text" id="banco-disc-chaves" value="${(dados.palavras_chave || []).join(', ').replace(/"/g, '&quot;')}" placeholder="Palavras-chave (separadas por vírgula)" class="w-full p-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
+        <textarea id="banco-disc-modelo" rows="2" placeholder="Resposta modelo / gabarito..." class="w-full p-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">${dados.resposta_modelo || ''}</textarea>
+      `;
     }
+  }
+
+  async function carregarBancoQuestoes() {
+    const { data: todasDiscs } = await _supabase.from('disciplinas').select('id, nome, professor_id').order('nome');
+    cacheDisciplinasProf = await filtrarDisciplinasDoProfessor(todasDiscs || []);
+    const opts = cacheDisciplinasProf.map(d => `<option value="${d.id}">${d.nome}</option>`).join('');
+
+    if (document.getElementById('banco-disciplina')) {
+      document.getElementById('banco-disciplina').innerHTML = `<option value="">Geral / Sem disciplina</option>` + opts;
+    }
+    if (document.getElementById('filtro-banco-disc')) {
+      document.getElementById('filtro-banco-disc').innerHTML = `<option value="todas">Todas as Disciplinas</option>` + opts;
+    }
+    if (!document.getElementById('banco-campos-dinamicos')?.innerHTML.trim()) {
+      renderizarCamposTipoBanco();
+    }
+
+    let query = _supabase.from('banco_questoes').select('*').order('created_at', { ascending: false });
+    if (professorLogado?.is_admin !== true) {
+      query = query.eq('professor_id', professorLogado.id);
+    }
+    const { data } = await query;
+    cacheBancoAcervo = data || [];
+    renderizarListaBanco();
+  }
+
+  async function salvarQuestaoNoBanco(e) {
+    e.preventDefault();
+    const id = document.getElementById('banco-questao-id').value;
+    const tipo = document.getElementById('banco-tipo').value;
+    let dados_json = {};
+
+    if (tipo === 'multipla') {
+      dados_json = {
+        alternativas: [0, 1, 2, 3].map(i => document.getElementById(`banco-alt-${i}`).value.trim()),
+        correta: parseInt(document.querySelector('input[name="banco-correta"]:checked')?.value || '0', 10)
+      };
+    } else if (tipo === 'vf') {
+      dados_json = {
+        afirmacoes: [0, 1, 2, 3].map(i => ({
+          texto: document.getElementById(`banco-vf-txt-${i}`).value.trim(),
+          correta: document.getElementById(`banco-vf-val-${i}`).value === 'true'
+        })).filter(a => a.texto)
+      };
+    } else if (tipo === 'cruzadinha') {
+      dados_json = {
+        itens: [0, 1, 2, 3].map(i => ({
+          palavra: document.getElementById(`banco-cruz-pal-${i}`).value.trim().toUpperCase().replace(/[^A-ZÀ-Ú]/g, ''),
+          dica: document.getElementById(`banco-cruz-dica-${i}`).value.trim()
+        })).filter(it => it.palavra && it.dica)
+      };
+    } else if (tipo === 'relacionar') {
+      dados_json = {
+        pares: [0, 1, 2, 3].map(i => ({
+          esquerda: document.getElementById(`banco-rel-esq-${i}`).value.trim(),
+          direita: document.getElementById(`banco-rel-dir-${i}`).value.trim()
+        })).filter(p => p.esquerda && p.direita)
+      };
+    } else {
+      dados_json = {
+        palavras_chave: (document.getElementById('banco-disc-chaves')?.value || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean),
+        resposta_modelo: (document.getElementById('banco-disc-modelo')?.value || '').trim(),
+        subperguntas: []
+      };
+    }
+
+    const payload = {
+      professor_id: professorLogado.id,
+      disciplina_id: document.getElementById('banco-disciplina').value || null,
+      dificuldade: document.getElementById('banco-dificuldade').value,
+      assunto: document.getElementById('banco-assunto').value.trim(),
+      tipo,
+      enunciado: document.getElementById('banco-enunciado').value.trim(),
+      imagem_url: normalizarLinkImagemQuestao(document.getElementById('banco-imagem').value) || null,
+      dados_json
+    };
+
+    const { error } = id
+      ? await _supabase.from('banco_questoes').update(payload).eq('id', id)
+      : await _supabase.from('banco_questoes').insert([payload]);
+
+    if (error) return alert('Erro ao salvar no banco: ' + error.message);
+    resetarFormBanco();
+    await carregarBancoQuestoes();
+  }
+
+  function editarQuestaoBanco(id) {
+    const q = cacheBancoAcervo.find(item => String(item.id) === String(id));
+    if (!q) return;
+    document.getElementById('banco-questao-id').value = q.id;
+    document.getElementById('banco-disciplina').value = q.disciplina_id || '';
+    document.getElementById('banco-dificuldade').value = q.dificuldade || 'Média';
+    document.getElementById('banco-assunto').value = q.assunto || '';
+    document.getElementById('banco-tipo').value = q.tipo;
+    document.getElementById('banco-enunciado').value = q.enunciado;
+    document.getElementById('banco-imagem').value = q.imagem_url || '';
+    document.getElementById('titulo-form-banco').innerText = 'Editando Questão do Banco';
+    document.getElementById('btn-cancelar-banco').classList.remove('hidden');
+    renderizarCamposTipoBanco(q.dados_json || {});
+  }
+
+  function resetarFormBanco() {
+    document.getElementById('form-banco-questao').reset();
+    document.getElementById('banco-questao-id').value = '';
+    document.getElementById('titulo-form-banco').innerText = 'Nova Questão no Banco';
+    document.getElementById('btn-cancelar-banco').classList.add('hidden');
+    renderizarCamposTipoBanco();
+  }
+
+  async function excluirQuestaoBanco(id) {
+    if (!confirm('Remover esta questão do banco?')) return;
+    await _supabase.from('banco_questoes').delete().eq('id', id);
+    await carregarBancoQuestoes();
+  }
+
+  function renderizarListaBanco() {
+    const box = document.getElementById('lista-acervo-banco');
+    const discFiltro = document.getElementById('filtro-banco-disc')?.value || 'todas';
+    const busca = (document.getElementById('filtro-banco-busca')?.value || '').toLowerCase().trim();
+    const discMap = {};
+    cacheDisciplinasProf.forEach(d => { discMap[String(d.id)] = d.nome; });
+
+    const filtradas = cacheBancoAcervo.filter(q => {
+      const okDisc = discFiltro === 'todas' || String(q.disciplina_id) === String(discFiltro);
+      const okTxt = !busca || (q.enunciado || '').toLowerCase().includes(busca) || (q.assunto || '').toLowerCase().includes(busca);
+      return okDisc && okTxt;
+    });
+
+    document.getElementById('contador-banco').innerText = filtradas.length;
+    box.innerHTML = filtradas.length === 0
+      ? `<p class="text-slate-500 text-center py-8">Nenhuma questão encontrada no banco.</p>`
+      : filtradas.map(q => `
+        <div class="bg-slate-950 border border-slate-800 p-4 rounded-xl flex items-start justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[10px] font-bold bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded">${discMap[String(q.disciplina_id)] || 'Geral'}</span>
+              ${q.assunto ? `<span class="text-[10px] font-bold bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded">${q.assunto}</span>` : ''}
+              <span class="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded">${q.dificuldade || 'Média'}</span>
+              <span class="text-[10px] text-emerald-400 uppercase font-bold">${q.tipo}</span>
+            </div>
+            <p class="text-slate-200 whitespace-pre-line">${q.enunciado}</p>
+          </div>
+          <div class="flex flex-col gap-1.5 shrink-0">
+            <button type="button" onclick="editarQuestaoBanco('${q.id}')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer">✏️ Editar</button>
+            <button type="button" onclick="excluirQuestaoBanco('${q.id}')" class="bg-rose-950 hover:bg-rose-800 text-rose-300 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer">🗑️ Excluir</button>
+          </div>
+        </div>
+      `).join('');
+  }
+
+  async function abrirModalSelecionarDoBanco() {
+    const provaId = document.getElementById('prova-ativa-id').value;
+    if (!provaId) return alert('Selecione ou crie uma avaliação na coluna à esquerda primeiro.');
+
+    document.getElementById('modal-selecionar-banco').classList.remove('hidden');
+    if (cacheBancoAcervo.length === 0) await carregarBancoQuestoes();
+
+    const opts = cacheDisciplinasProf.map(d => `<option value="${d.id}">${d.nome}</option>`).join('');
+    document.getElementById('sel-banco-disc').innerHTML = `<option value="todas">Todas as Disciplinas</option>` + opts;
+    renderizarListaModalBanco();
+  }
+
+  function renderizarListaModalBanco() {
+    const box = document.getElementById('lista-modal-banco');
+    const disc = document.getElementById('sel-banco-disc').value;
+    const busca = (document.getElementById('sel-banco-busca').value || '').toLowerCase().trim();
+
+    const filtradas = cacheBancoAcervo.filter(q => {
+      const okDisc = disc === 'todas' || String(q.disciplina_id) === String(disc);
+      const okTxt = !busca || (q.enunciado || '').toLowerCase().includes(busca) || (q.assunto || '').toLowerCase().includes(busca);
+      return okDisc && okTxt;
+    });
+
+    box.innerHTML = filtradas.length === 0
+      ? `<p class="text-slate-500 text-center py-6">Nenhuma questão disponível no banco.</p>`
+      : filtradas.map(q => `
+        <div class="bg-slate-950 border border-slate-800 hover:border-amber-500/40 p-3.5 rounded-xl flex items-start justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              ${q.assunto ? `<span class="text-[10px] font-bold bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded">${q.assunto}</span>` : ''}
+              <span class="text-[10px] text-indigo-300 uppercase font-bold">${q.tipo}</span>
+              <span class="text-[10px] text-slate-400">${q.dificuldade || ''}</span>
+            </div>
+            <p class="text-slate-200 whitespace-pre-line">${q.enunciado}</p>
+          </div>
+          <button type="button" onclick="inserirQuestaoDoBancoNaProva('${q.id}')" class="shrink-0 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-2 rounded-lg text-xs cursor-pointer">
+            + Inserir na Prova
+          </button>
+        </div>
+      `).join('');
+  }
+
+  async function inserirQuestaoDoBancoNaProva(bancoQuestaoId) {
+    const provaId = document.getElementById('prova-ativa-id').value;
+    const q = cacheBancoAcervo.find(item => String(item.id) === String(bancoQuestaoId));
+    const provaObj = cacheProvas.find(p => String(p.id) === String(provaId));
+    if (!provaId || !q) return;
+
+    const peso = parseFloat(document.getElementById('sel-banco-peso').value || '2');
+    const ordem = cacheQuestoesProvaAtiva.length + 1;
+
+    const { error } = await _supabase.from('prova_questoes').insert([{
+      prova_id: provaId,
+      disciplina_id: provaObj?.disciplina_id || q.disciplina_id || null,
+      tipo: q.tipo,
+      enunciado: q.enunciado,
+      imagem_url: q.imagem_url || null,
+      dados_json: q.dados_json || {},
+      peso,
+      ordem
+    }]);
+
+    if (error) return alert('Erro ao inserir questão na prova: ' + error.message);
+    await carregarQuestoesDaProvaAtiva(provaId);
+    alert('Questão inserida na avaliação!');
+  }
 
     async function criarProvaInterna(e) {
       e.preventDefault();
