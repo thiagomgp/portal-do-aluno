@@ -188,6 +188,45 @@
             <form onsubmit="adicionarMaterialDisciplina(event)" class="space-y-3">
               <div>
                 <label class="block text-xs text-slate-400 mb-1">Selecione a Disciplina:</label>
+                <select id="mat-disc-id" onchange="atualizarSelectProvasNaDisciplina()" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white focus:outline-none focus:border-emerald-400" required></select>
+              </div>
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">Tipo de Conteúdo:</label>
+                <select id="mat-tipo" onchange="alternarCamposConteudoDisciplina()" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
+                  <option value="material">Material de Apoio (Link / PDF / Vídeo)</option>
+                  <option value="prova_interna">📝 Avaliação Interna (Atribuir Prova Criada à Turma)</option>
+                  <option value="prova">Avaliação Externa (Google Forms / Link)</option>
+                </select>
+              </div>
+
+              <!-- CAMPO PARA PROVA INTERNA + TURMA -->
+              <div id="box-disc-prova-interna" class="hidden space-y-3 bg-slate-950 border border-emerald-500/30 p-3 rounded-xl">
+                <div>
+                  <label class="block text-xs text-emerald-300 font-semibold mb-1">Escolha a Avaliação Criada:</label>
+                  <select id="mat-prova-interna-id" class="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white"></select>
+                </div>
+                <div>
+                  <label class="block text-xs text-emerald-300 font-semibold mb-1">Atribuir à Turma:</label>
+                  <select id="mat-prova-turma-id" class="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white"></select>
+                </div>
+              </div>
+
+              <!-- CAMPOS PARA LINK EXTERNO / MATERIAL -->
+              <div id="box-disc-link-externo" class="space-y-3">
+                <div>
+                  <label class="block text-xs text-slate-400 mb-1">Título:</label>
+                  <input type="text" id="mat-titulo" placeholder="Ex: Apostila Módulo 1" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
+                </div>
+                <div>
+                  <label class="block text-xs text-slate-400 mb-1">URL / Link de Acesso:</label>
+                  <input type="url" id="mat-url" placeholder="https://..." class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
+                </div>
+              </div>
+
+              <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg text-xs transition cursor-pointer">+ Publicar / Atribuir na Disciplina</button>
+            </form>
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">Selecione a Disciplina:</label>
                 <select id="mat-disc-id" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white focus:outline-none focus:border-emerald-400" required></select>
               </div>
               <div>
@@ -211,6 +250,8 @@
         </div>
       </section>
 
+      
+
       <!-- ABA NOVA: PROVAS INTERATIVAS (OCR FOTO -> TEXTO) & RELATÓRIOS -->
       <section id="sec-provas" class="hidden space-y-6">
 
@@ -226,6 +267,8 @@
             📚 Banco de Questões (Acervo)
           </button>
         </div>
+
+        
 
         <!-- SUB-ABA A: CONSTRUTOR DE PROVAS & QUESTÕES -->
         <div id="sub-prova-criar" class="space-y-6">
@@ -282,24 +325,32 @@
               </div>
             </div>
 
-           <!-- Coluna 2 e 3: Editor de Questões com OCR de Foto -->
+           <!-- Coluna 2 e 3: Montagem Limpa da Prova (Apenas Questões do Banco) -->
             <div class="lg:col-span-2 bg-slate-900 border border-indigo-500/30 p-6 rounded-2xl shadow-xl space-y-5">
               <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-4">
                 <div>
-                  <h2 class="text-base font-bold text-indigo-400" id="titulo-editor-questao">2. Adicionar Questões na Prova</h2>
-                  <p class="text-xs text-slate-400" id="prova-selecionada-label">Selecione ou crie uma avaliação ao lado para inserir questões.</p>
+                  <h2 class="text-base font-bold text-indigo-400">2. Montar Questões da Avaliação</h2>
+                  <p class="text-xs text-slate-400" id="prova-selecionada-label">Selecione ou crie uma avaliação ao lado para vincular questões do banco.</p>
                 </div>
                 <div class="flex items-center gap-2">
-                  <button type="button" id="btn-cancelar-edicao-questao" onclick="cancelarEdicaoQuestao()" class="hidden bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer">
-                    ✕ Cancelar Edição
+                  <button type="button" onclick="abrirModalSelecionarDoBanco()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 px-3.5 py-2 rounded-lg text-xs font-extrabold transition cursor-pointer shadow">
+                    📚 + Adicionar Questões do Banco
                   </button>
-                  <button type="button" onclick="abrirModalSelecionarDoBanco()" class="bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer">
-                  📚 Puxar do Banco de Questões
-                </button>
                   <input type="hidden" id="prova-ativa-id">
-                  <input type="hidden" id="questao-editando-id">
                 </div>
               </div>
+
+              <!-- LISTA DE QUESTÕES VINCULADAS À PROVA ATIVA -->
+              <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-xs font-bold text-slate-300">Questões nesta Avaliação:</h3>
+                  <span id="resumo-pontos-prova" class="text-xs font-bold text-emerald-400">Total: 0.0 pts</span>
+                </div>
+                <div id="lista-questoes-prova-ativa" class="space-y-2 text-xs">
+                  <p class="text-slate-500 bg-slate-950 border border-slate-800 p-6 rounded-xl text-center">Nenhuma avaliação selecionada.</p>
+                </div>
+              </div>
+            </div>
 
               <!-- BLOCO OCR: TIRAR FOTO DA QUESTÃO -> TEXTO PURO (SEM SALVAR FOTO) -->
               <div class="bg-slate-950 border border-dashed border-indigo-500/40 rounded-xl p-4 space-y-3">
@@ -445,6 +496,22 @@
           </div>
 
           <form id="form-banco-questao" onsubmit="salvarQuestaoNoBanco(event)" class="space-y-3">
+            <!-- BLOCO OCR: TIRAR FOTO DA QUESTÃO -> BANCO DE QUESTÕES -->
+            <div class="bg-slate-950 border border-dashed border-amber-500/40 rounded-xl p-3.5 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                    <i class="fa-solid fa-camera"></i> Digitalizar Questão por Foto (OCR)
+                  </span>
+                  <span class="text-[11px] text-slate-400 block">Lê enunciado e alternativas direto da foto.</span>
+                </div>
+                <label class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-3 py-1.5 rounded-lg text-xs cursor-pointer transition flex items-center gap-1.5">
+                  <i class="fa-solid fa-image"></i> Tirar Foto / Imagem
+                  <input type="file" id="ocr-foto-banco-input" accept="image/*" capture="environment" onchange="processarFotoBancoOCR(event)" class="hidden">
+                </label>
+              </div>
+              <div id="ocr-banco-status" class="hidden text-xs text-amber-200 bg-slate-900 border border-amber-500/30 p-2.5 rounded-lg"></div>
+            </div>
             <input type="hidden" id="banco-questao-id">
             <div class="grid grid-cols-2 gap-2">
               <div>
@@ -1979,9 +2046,12 @@
         .order('ordem', { ascending: true });
 
       cacheQuestoesProvaAtiva = questoes || [];
+      const totalPts = cacheQuestoesProvaAtiva.reduce((acc, q) => acc + Number(q.peso || 0), 0);
+      const elTotal = document.getElementById('resumo-pontos-prova');
+      if (elTotal) elTotal.innerText = `Total: ${totalPts.toFixed(1)} pts`;
 
       if (cacheQuestoesProvaAtiva.length === 0) {
-        box.innerHTML = `<p class="text-slate-500">Nenhuma questão cadastrada nesta avaliação ainda.</p>`;
+        box.innerHTML = `<p class="text-slate-500 bg-slate-950 border border-slate-800 p-6 rounded-xl text-center">Nenhuma questão vinculada ainda. Clique em <strong>"📚 + Adicionar Questões do Banco"</strong> acima.</p>`;
         return;
       }
 
@@ -1994,19 +2064,18 @@
       };
 
       box.innerHTML = cacheQuestoesProvaAtiva.map((q, idx) => `
-        <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl flex items-start justify-between gap-3">
+        <div class="bg-slate-950 border border-slate-800 p-3.5 rounded-xl flex items-start justify-between gap-3">
           <div class="space-y-1">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="text-[10px] font-bold bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded">Q${idx + 1} • ${nomesTipos[q.tipo] || q.tipo}</span>
-              <span class="text-[10px] text-emerald-400 font-bold">Peso: ${q.peso}</span>
+              <span class="text-[10px] text-emerald-400 font-bold">Peso: ${q.peso} pts</span>
               ${q.imagem_url ? `<span class="text-[10px] text-cyan-400">🖼️ Com imagem</span>` : ''}
             </div>
             <p class="text-slate-200 leading-relaxed whitespace-pre-line">${q.enunciado}</p>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <button type="button" onclick="editarQuestaoSalva('${q.id}')" class="bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/40 px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer">✏️ Editar</button>
-            <button type="button" onclick="excluirQuestaoProva('${q.id}', '${provaId}')" class="text-rose-400 hover:text-rose-300 text-xs px-2 py-1 cursor-pointer">Remover</button>
-          </div>
+          <button type="button" onclick="excluirQuestaoProva('${q.id}', '${provaId}')" class="shrink-0 bg-rose-950 hover:bg-rose-800 text-rose-300 px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer">
+            Remover
+          </button>
         </div>
       `).join('');
     }
