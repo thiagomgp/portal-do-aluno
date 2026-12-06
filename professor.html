@@ -1447,7 +1447,158 @@
     function marcarTipoEscolhidoManualmente() {
       tipoQuestaoTravadoManual = true;
     }
+    // ==========================================
+    // CAMPOS DINÂMICOS POR TIPO DE QUESTÃO + IMAGEM WEBP
+    // ==========================================
+    function normalizarLinkImagemQuestao(url) {
+      const link = (url || '').trim();
+      if (!link) return '';
+      const matchDrive = link.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || link.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (matchDrive && link.includes('drive.google.com')) {
+        return `https://lh3.googleusercontent.com/d/${matchDrive[1]}=w1000`;
+      }
+      return link;
+    }
 
+    function atualizarPreviewImagemQuestao(url) {
+      const box = document.getElementById('q-imagem-preview-box');
+      const img = document.getElementById('q-imagem-preview');
+      if (!box || !img) return;
+      const finalUrl = normalizarLinkImagemQuestao(url);
+      if (finalUrl) {
+        img.src = finalUrl;
+        box.classList.remove('hidden');
+      } else {
+        img.src = '';
+        box.classList.add('hidden');
+      }
+    }
+
+    function limparImagemQuestao() {
+      const inp = document.getElementById('q-imagem-url');
+      if (inp) inp.value = '';
+      atualizarPreviewImagemQuestao('');
+    }
+
+    function comprimirImagemQuestao(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxLado = 900;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxLado || h > maxLado) {
+            if (w > h) { h = Math.round((h * maxLado) / w); w = maxLado; }
+            else { w = Math.round((w * maxLado) / h); h = maxLado; }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const webpDataUrl = canvas.toDataURL('image/webp', 0.72);
+          document.getElementById('q-imagem-url').value = webpDataUrl;
+          atualizarPreviewImagemQuestao(webpDataUrl);
+          event.target.value = '';
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function renderizarCamposTipoQuestao() {
+      const tipo = document.getElementById('q-tipo')?.value || 'multipla';
+      const box = document.getElementById('campos-dinamicos-questao');
+      if (!box) return;
+
+      if (tipo === 'multipla') {
+        const letras = ['A', 'B', 'C', 'D'];
+        box.innerHTML = `
+          <div class="bg-slate-950/70 border border-slate-800 p-3.5 rounded-xl space-y-2.5">
+            <label class="block text-xs font-bold text-emerald-400">Alternativas (selecione a bolinha da correta):</label>
+            ${letras.map((L, i) => `
+              <div class="flex items-center gap-2">
+                <input type="radio" name="q-correta" value="${i}" ${i === 0 ? 'checked' : ''} class="accent-emerald-500 cursor-pointer">
+                <span class="text-xs font-bold text-indigo-300 w-5">${L})</span>
+                <input type="text" id="q-alt-${i}" placeholder="Texto da alternativa ${L}..." class="flex-1 p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white" required>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (tipo === 'vf') {
+        box.innerHTML = `
+          <div class="bg-slate-950/70 border border-slate-800 p-3.5 rounded-xl space-y-2.5">
+            <label class="block text-xs font-bold text-amber-400">Afirmações de Verdadeiro ou Falso (até 4 itens):</label>
+            ${[0, 1, 2, 3].map(i => `
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <span class="text-xs font-bold text-slate-400 w-6">${i + 1}.</span>
+                <input type="text" id="q-vf-txt-${i}" placeholder="Digite a afirmação ${i + 1} (deixe vazio se não usar)..." class="flex-1 p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white">
+                <select id="q-vf-val-${i}" class="p-2 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white font-bold">
+                  <option value="true">Verdadeiro (V)</option>
+                  <option value="false">Falso (F)</option>
+                </select>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (tipo === 'discursiva') {
+        const letrasSub = ['a', 'b', 'c', 'd'];
+        box.innerHTML = `
+          <div class="bg-slate-950/70 border border-slate-800 p-3.5 rounded-xl space-y-3">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <label class="text-xs font-bold text-indigo-300">Subperguntas da Questão Discursiva (Opcional — deixe vazio se for pergunta única):</label>
+            </div>
+            <div class="space-y-2.5">
+              ${letrasSub.map((letra, i) => `
+                <div class="bg-slate-900/90 border border-slate-800 p-2.5 rounded-lg space-y-2">
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold text-emerald-400 w-5">${letra})</span>
+                    <input type="text" id="q-disc-sub-perg-${i}" placeholder="Subpergunta ${letra}) (ex: Cite dois exemplos...)" class="flex-1 p-2 bg-slate-950 border border-slate-800 rounded text-xs text-white">
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pl-7">
+                    <input type="text" id="q-disc-sub-resp-${i}" placeholder="Gabarito / Resposta esperada de ${letra})..." class="p-1.5 bg-slate-950 border border-slate-800 rounded text-[11px] text-slate-200">
+                    <input type="text" id="q-disc-sub-chaves-${i}" placeholder="Palavras-chave de ${letra}) (separadas por vírgula)" class="p-1.5 bg-slate-950 border border-slate-800 rounded text-[11px] text-slate-200">
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="pt-2 border-t border-slate-800 space-y-2">
+              <label class="block text-xs font-bold text-slate-300">Gabarito Geral / Pergunta Única (se não dividiu em a, b, c):</label>
+              <input type="text" id="q-disc-chaves" placeholder="Palavras-chave gerais separadas por vírgula (ex: cidadania, respeito, ética)" class="w-full p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white">
+              <textarea id="q-disc-modelo" rows="2" placeholder="Resposta modelo geral para consulta do professor..." class="w-full p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white"></textarea>
+            </div>
+          </div>
+        `;
+      } else if (tipo === 'cruzadinha') {
+        box.innerHTML = `
+          <div class="bg-slate-950/70 border border-slate-800 p-3.5 rounded-xl space-y-2.5">
+            <label class="block text-xs font-bold text-cyan-400">Palavras e Dicas da Cruzadinha (até 4 palavras):</label>
+            ${[0, 1, 2, 3].map(i => `
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input type="text" id="q-cruz-pal-${i}" placeholder="Palavra ${i + 1} (ex: TECLADO)" class="p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white uppercase">
+                <input type="text" id="q-cruz-dica-${i}" placeholder="Dica para a palavra ${i + 1}..." class="sm:col-span-2 p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white">
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (tipo === 'relacionar') {
+        box.innerHTML = `
+          <div class="bg-slate-950/70 border border-slate-800 p-3.5 rounded-xl space-y-2.5">
+            <label class="block text-xs font-bold text-purple-400">Pares para Relacionar Colunas (até 4 pares):</label>
+            ${[0, 1, 2, 3].map(i => `
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input type="text" id="q-rel-esq-${i}" placeholder="Coluna A - Item ${i + 1}" class="p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white">
+                <input type="text" id="q-rel-dir-${i}" placeholder="Coluna B - Correspondente ${i + 1}" class="p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white">
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+    }
     async function carregarQuestoesDaProvaAtiva(provaId) {
       const box = document.getElementById('lista-questoes-prova-ativa');
       const { data: questoes } = await _supabase
