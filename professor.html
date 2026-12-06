@@ -330,84 +330,7 @@
                 </div>
               </div>
             </div>
-
-              <!-- BLOCO OCR: TIRAR FOTO DA QUESTÃO -> TEXTO PURO (SEM SALVAR FOTO) -->
-              <div class="bg-slate-950 border border-dashed border-indigo-500/40 rounded-xl p-4 space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <span class="text-xs font-bold text-indigo-300 flex items-center gap-1.5">
-                      <i class="fa-solid fa-camera"></i> Reconhecer Questão por Foto (OCR Gratuito)
-                    </span>
-                    <span class="text-[11px] text-slate-400 block">Escolha o formato da questão abaixo antes ou deixe o OCR detectar automaticamente.</span>
-                  </div>
-                  <label class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3.5 py-2 rounded-lg text-xs cursor-pointer transition flex items-center gap-1.5">
-                    <i class="fa-solid fa-image"></i> Tirar Foto / Escolher Imagem
-                    <input type="file" id="ocr-foto-input" accept="image/*" capture="environment" onchange="processarFotoQuestaoOCR(event)" class="hidden">
-                  </label>
-                </div>
-                <div id="ocr-status-box" class="hidden text-xs text-amber-300 bg-amber-950/40 border border-amber-500/30 p-2.5 rounded-lg"></div>
-              </div>
-
-              <!-- FORMULÁRIO DA QUESTÃO -->
-              <form onsubmit="salvarQuestaoNaProva(event)" class="space-y-4">
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div class="sm:col-span-2">
-                    <label class="block text-xs text-slate-400 mb-1">Formato da Questão:</label>
-                    <select id="q-tipo" onchange="marcarTipoEscolhidoManualmente(); renderizarCamposTipoQuestao();" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white font-semibold">
-                      <option value="multipla">Múltipla Escolha (A, B, C, D)</option>
-                      <option value="discursiva">Discursiva (Texto + Palavras-chave)</option>
-                      <option value="cruzadinha">Cruzadinha Interativa (Palavras + Dicas)</option>
-                      <option value="vf">Verdadeiro ou Falso (V/F)</option>
-                      <option value="relacionar">Relacionar Colunas (Associação)</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label class="block text-xs text-slate-400 mb-1">Pontuação / Peso:</label>
-                    <input type="number" id="q-peso" step="0.5" min="0.5" value="2.0" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white" required>
-                  </div>
-                </div>
-
-                <div>
-                  <label class="block text-xs text-slate-400 mb-1">Enunciado da Questão:</label>
-                  <textarea id="q-enunciado" rows="3" placeholder="Digite ou use o botão de foto acima para preencher automaticamente..." class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-400" required></textarea>
-                </div>
-
-                <!-- IMAGEM OPCIONAL (LINK INTERNET / GOOGLE DRIVE / UPLOAD COMPRIMIDO WEBP) -->
-                <div class="bg-slate-950/70 border border-slate-800 p-3.5 rounded-xl space-y-2.5">
-                  <div class="flex flex-wrap items-center justify-between gap-2">
-                    <label class="text-xs font-semibold text-slate-300">Imagem / Gráfico na Questão (Opcional):</label>
-                    <label class="text-[11px] bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 px-2.5 py-1 rounded-lg cursor-pointer">
-                      <i class="fa-solid fa-compress"></i> Enviar arquivo (comprime em WebP ~40KB)
-                      <input type="file" accept="image/*" onchange="comprimirImagemQuestao(event)" class="hidden">
-                    </label>
-                  </div>
-                  <input type="text" id="q-imagem-url" oninput="atualizarPreviewImagemQuestao(this.value)" placeholder="Cole um link da internet (https://...) ou link compartilhado do Google Drive..." class="w-full p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white">
-                  <div id="q-imagem-preview-box" class="hidden flex items-center gap-3 pt-1">
-                    <img id="q-imagem-preview" src="" alt="Prévia" class="h-16 rounded border border-slate-700 object-contain bg-slate-900">
-                    <button type="button" onclick="limparImagemQuestao()" class="text-[11px] text-rose-400 hover:underline cursor-pointer">Remover imagem</button>
-                  </div>
-                </div>
-
-                <!-- CAMPOS DINÂMICOS POR TIPO DE QUESTÃO -->
-                <div id="campos-dinamicos-questao" class="space-y-3"></div>
-
-                <button type="submit" id="btn-salvar-questao-prova" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 rounded-xl text-xs transition cursor-pointer">
-                  💾 Salvar Questão na Avaliação
-                </button>
-              </form>
-
-              <!-- LISTA DE QUESTÕES JÁ SALVAS NA PROVA ATIVA -->
-              <div class="pt-4 border-t border-slate-800 space-y-2">
-                <h3 class="text-xs font-bold text-slate-300">Questões desta Avaliação:</h3>
-                <div id="lista-questoes-prova-ativa" class="space-y-2 text-xs">
-                  <p class="text-slate-500">Nenhuma avaliação selecionada.</p>
-                </div>
-              </div>
-            </div>
-
-          </div>
-        </div>
-
+              
         <!-- SUB-ABA B: RELATÓRIO DE NOTAS & INFRAÇÕES -->
         <div id="sub-prova-relatorio" class="hidden space-y-6">
           <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4">
@@ -866,7 +789,8 @@
     let cacheTurmas = [];
     let cacheProvas = [];
     let cacheRelatorioLinhas = [];
-
+    let cacheDisciplinasProf = [];
+    let cacheBancoAcervo = [];
     const PERMISSOES_PADRAO = {
       'feed': true,
       'alunos': true,
@@ -2201,85 +2125,13 @@
       `).join('');
     }
 
-    function editarQuestaoSalva(questaoId) {
-      const q = cacheQuestoesProvaAtiva.find(item => String(item.id) === String(questaoId));
-      if (!q) return;
+   
 
-      tipoQuestaoTravadoManual = true;
-      document.getElementById('questao-editando-id').value = q.id;
-      document.getElementById('titulo-editor-questao').innerText = '✏️ Editando Questão Salva';
-      document.getElementById('btn-cancelar-edicao-questao').classList.remove('hidden');
-      document.getElementById('btn-salvar-questao-prova').innerText = '💾 Atualizar Questão';
-      document.getElementById('btn-salvar-questao-prova').className = 'w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl text-xs transition cursor-pointer';
-
-      document.getElementById('q-tipo').value = q.tipo;
-      document.getElementById('q-peso').value = q.peso;
-      document.getElementById('q-enunciado').value = q.enunciado || '';
-      document.getElementById('q-imagem-url').value = q.imagem_url || '';
-      atualizarPreviewImagemQuestao(q.imagem_url || '');
-
-      renderizarCamposTipoQuestao();
-      const dados = q.dados_json || {};
-
-      if (q.tipo === 'multipla') {
-        (dados.alternativas || []).forEach((alt, i) => {
-          const inp = document.getElementById(`q-alt-${i}`);
-          if (inp) inp.value = alt;
-        });
-        const radio = document.querySelector(`input[name="q-correta"][value="${dados.correta ?? 0}"]`);
-        if (radio) radio.checked = true;
-      } else if (q.tipo === 'discursiva') {
-        if (document.getElementById('q-disc-chaves')) {
-          document.getElementById('q-disc-chaves').value = (dados.palavras_chave || []).join(', ');
-        }
-        if (document.getElementById('q-disc-modelo')) {
-          document.getElementById('q-disc-modelo').value = dados.resposta_modelo || '';
-        }
-        (dados.subperguntas || []).forEach((sub, i) => {
-          if (document.getElementById(`q-disc-sub-perg-${i}`)) document.getElementById(`q-disc-sub-perg-${i}`).value = sub.pergunta || '';
-          if (document.getElementById(`q-disc-sub-resp-${i}`)) document.getElementById(`q-disc-sub-resp-${i}`).value = sub.resposta_modelo || '';
-          if (document.getElementById(`q-disc-sub-chaves-${i}`)) document.getElementById(`q-disc-sub-chaves-${i}`).value = (sub.palavras_chave || []).join(', ');
-        });
-      } else if (q.tipo === 'cruzadinha') {
-        (dados.itens || []).forEach((it, i) => {
-          if (document.getElementById(`q-cruz-pal-${i}`)) document.getElementById(`q-cruz-pal-${i}`).value = it.palavra || '';
-          if (document.getElementById(`q-cruz-dica-${i}`)) document.getElementById(`q-cruz-dica-${i}`).value = it.dica || '';
-        });
-      } else if (q.tipo === 'vf') {
-        (dados.afirmacoes || []).forEach((af, i) => {
-          if (document.getElementById(`q-vf-txt-${i}`)) document.getElementById(`q-vf-txt-${i}`).value = af.texto || '';
-          if (document.getElementById(`q-vf-val-${i}`)) document.getElementById(`q-vf-val-${i}`).value = af.correta ? 'true' : 'false';
-        });
-      } else if (q.tipo === 'relacionar') {
-        (dados.pares || []).forEach((p, i) => {
-          if (document.getElementById(`q-rel-esq-${i}`)) document.getElementById(`q-rel-esq-${i}`).value = p.esquerda || '';
-          if (document.getElementById(`q-rel-dir-${i}`)) document.getElementById(`q-rel-dir-${i}`).value = p.direita || '';
-        });
-      }
-
-      document.getElementById('titulo-editor-questao').scrollIntoView({ behavior: 'smooth' });
-    }
-
-    function cancelarEdicaoQuestao() {
-      tipoQuestaoTravadoManual = false;
-      document.getElementById('questao-editando-id').value = '';
-      document.getElementById('titulo-editor-questao').innerText = '2. Adicionar Questões na Prova';
-      document.getElementById('btn-cancelar-edicao-questao').classList.add('hidden');
-      document.getElementById('btn-salvar-questao-prova').innerText = '💾 Salvar Questão na Avaliação';
-      document.getElementById('btn-salvar-questao-prova').className = 'w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 rounded-xl text-xs transition cursor-pointer';
-      document.getElementById('q-enunciado').value = '';
-      limparImagemQuestao();
-      renderizarCamposTipoQuestao();
-    }
-
-    async function excluirQuestaoProva(questaoId, provaId) {
-      if (!confirm('Remover esta questão da avaliação?')) return;
-      await _supabase.from('prova_questoes').delete().eq('id', questaoId);
-      if (document.getElementById('questao-editando-id').value === questaoId) {
-        cancelarEdicaoQuestao();
-      }
-      await carregarQuestoesDaProvaAtiva(provaId);
-    }
+ async function excluirQuestaoProva(questaoId, provaId) {
+   if (!confirm('Remover esta questão da avaliação?')) return;
+   await _supabase.from('prova_questoes').delete().eq('id', questaoId);
+   await carregarQuestoesDaProvaAtiva(provaId);
+ }
 
     // Pré-processamento da imagem antes do OCR
     function prepararImagemParaOCR(file) {
