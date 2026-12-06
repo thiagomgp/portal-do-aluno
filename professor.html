@@ -224,28 +224,7 @@
               </div>
 
               <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg text-xs transition cursor-pointer">+ Publicar / Atribuir na Disciplina</button>
-            </form>
-              <div>
-                <label class="block text-xs text-slate-400 mb-1">Selecione a Disciplina:</label>
-                <select id="mat-disc-id" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white focus:outline-none focus:border-emerald-400" required></select>
-              </div>
-              <div>
-                <label class="block text-xs text-slate-400 mb-1">Tipo de Conteúdo:</label>
-                <select id="mat-tipo" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
-                  <option value="material">Material de Apoio (Link / PDF / Vídeo)</option>
-                  <option value="prova">Avaliação Externa (Google Forms / Link)</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs text-slate-400 mb-1">Título:</label>
-                <input type="text" id="mat-titulo" placeholder="Ex: Apostila Módulo 1" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white" required>
-              </div>
-              <div>
-                <label class="block text-xs text-slate-400 mb-1">URL / Link de Acesso:</label>
-                <input type="url" id="mat-url" placeholder="https://..." class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white" required>
-              </div>
-              <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg text-xs transition cursor-pointer">+ Publicar na Disciplina</button>
-            </form>
+            </form>              
           </div>
         </div>
       </section>
@@ -1481,14 +1460,162 @@
       carregarDisciplinasAdmin();
     }
 
+    // ==========================================
+    // OCR DIRETO NO BANCO DE QUESTÕES
+    // ==========================================
+    async function processarFotoBancoOCR(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const statusBox = document.getElementById('ocr-banco-status');
+      statusBox.classList.remove('hidden');
+      statusBox.innerHTML = '⏳ Lendo texto da imagem...';
+
+      try {
+        const imagemTratada = await prepararImagemParaOCR(file);
+        event.target.value = '';
+
+        const result = await Tesseract.recognize(imagemTratada, 'por', {
+          logger: m => {
+            if (m.status === 'recognizing text') {
+              statusBox.innerHTML = `⏳ Reconhecendo texto: ${Math.round((m.progress || 0) * 100)}%`;
+            }
+          }
+        });
+
+        const textoBruto = (result?.data?.text || '').trim();
+        if (!textoBruto) {
+          statusBox.innerHTML = '⚠️ Não foi possível identificar texto nítido na foto.';
+          return;
+        }
+
+        aplicarTextoOCRNoBanco(textoBruto);
+        statusBox.innerHTML = `
+          <div class="space-y-2">
+            <div class="font-bold text-emerald-400">✅ Texto extraído para o Banco! Revise abaixo se necessário:</div>
+            <textarea id="ocr-banco-texto-bruto" rows="4" class="w-full p-2 bg-slate-950 border border-slate-700 rounded text-[11px] text-slate-200 font-mono">${textoBruto}</textarea>
+            <button type="button" onclick="aplicarTextoOCRNoBanco(document.getElementById('ocr-banco-texto-bruto').value)" class="bg-amber-500 text-slate-950 px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer">
+              🔄 Reaplicar Texto nos Campos
+            </button>
+          </div>
+        `;
+      } catch (err) {
+        statusBox.innerHTML = '❌ Erro no OCR: ' + (err.message || 'falha ao processar imagem');
+      }
+    }
+
+    function aplicarTextoOCRNoBanco(textoBruto) {
+      const textoLimpo = (textoBruto || '').replace(/\r/g, '\n').trim();
+      const partesGab = textoLimpo.split(/\n\s*(?:gabarito|resposta(?:\s+esperada)?)\s*:?\s*/i);
+      const corpo = partesGab[0].trim();
+      const gabarito = (partesGab[1] || '').trim();
+
+      const textoNorm = corpo.replace(/\s+([\(\[]?[B-Eb-e][\)\.\-\]]\s+)/g, '\n$1');
+      const linhas = textoNorm.split('\n').map(l => l.trim()).filter(Boolean);
+      const enunciadoLinhas = [];
+      const alts = [];
+      let iniciouAlts = false;
+      const regexAlt = /^[\*•]?\s*[\(\[]?\s*([A-Ea-e])\s*[\)\.\-\]]\s*(.+)$/;
+
+      linhas.forEach((linha, idx) => {
+        const m = linha.match(regexAlt);
+        const isNum = idx === 0 && /^[0-9]+[\)\.\-]/.test(linha);
+        if (m && !isNum) {
+          iniciouAlts = true;
+          alts.push(m[2].trim());
+        } else if (iniciouAlts && alts.length > 0 && alts.length <= 4) {
+          alts[alts.length - 1] += ' ' + linha;
+        } else {
+          enunciadoLinhas.push(linha.replace(/^\*\s*/, ''));
+        }
+      });
+
+      document.getElementById('banco-enunciado').value = enunciadoLinhas.join(' ');
+
+      if (alts.length >= 2) {
+        document.getElementById('banco-tipo').value = 'multipla';
+        renderizarCamposTipoBanco();
+        alts.slice(0, 4).forEach((alt, i) => {
+          const inp = document.getElementById(`banco-alt-${i}`);
+          if (inp) inp.value = alt;
+        });
+        if (gabarito) {
+          const mLetra = gabarito.toUpperCase().match(/\b([A-D])\b/);
+          if (mLetra) {
+            const idx = { A: 0, B: 1, C: 2, D: 3 }[mLetra[1]];
+            const rad = document.querySelector(`input[name="banco-correta"][value="${idx}"]`);
+            if (rad) rad.checked = true;
+          }
+        }
+      } else {
+        document.getElementById('banco-tipo').value = 'discursiva';
+        renderizarCamposTipoBanco({ resposta_modelo: gabarito });
+      }
+    }
+
+    // ==========================================
+    // DISCIPLINAS: ATRIBUIR PROVA CRIADA À TURMA
+    // ==========================================
+    function alternarCamposConteudoDisciplina() {
+      const tipo = document.getElementById('mat-tipo').value;
+      const isInterna = tipo === 'prova_interna';
+      document.getElementById('box-disc-prova-interna').classList.toggle('hidden', !isInterna);
+      document.getElementById('box-disc-link-externo').classList.toggle('hidden', isInterna);
+
+      if (isInterna) {
+        atualizarSelectProvasNaDisciplina();
+      }
+    }
+
+    async function atualizarSelectProvasNaDisciplina() {
+      if (cacheProvas.length === 0) await carregarProvasProfessor();
+      const discId = document.getElementById('mat-disc-id').value;
+      const provasFiltradas = cacheProvas.filter(p => !discId || String(p.disciplina_id) === String(discId));
+
+      const selProva = document.getElementById('mat-prova-interna-id');
+      if (selProva) {
+        selProva.innerHTML = provasFiltradas.length === 0
+          ? `<option value="">Nenhuma avaliação criada para esta disciplina</option>`
+          : provasFiltradas.map(p => `<option value="${p.id}">${p.titulo} (${p.periodo || '1º Bimestre'})</option>`).join('');
+      }
+
+      const selTurma = document.getElementById('mat-prova-turma-id');
+      if (selTurma) {
+        selTurma.innerHTML = cacheTurmas.length === 0
+          ? `<option value="">Nenhuma turma cadastrada</option>`
+          : `<option value="todas">Todas as Turmas vinculadas à Disciplina</option>` +
+            cacheTurmas.map(t => `<option value="${t.id}">${t.nome}</option>`).join('');
+      }
+    }
+
     async function adicionarMaterialDisciplina(e) {
       e.preventDefault();
       const disciplina_id = document.getElementById('mat-disc-id').value;
       if (!disciplina_id) return alert('Selecione uma disciplina válida.');
 
       const tipo = document.getElementById('mat-tipo').value;
+
+      if (tipo === 'prova_interna') {
+        const prova_id = document.getElementById('mat-prova-interna-id').value;
+        const turma_id = document.getElementById('mat-prova-turma-id').value;
+        if (!prova_id) return alert('Crie uma avaliação primeiro na aba Provas & Relatórios.');
+
+        await _supabase.from('disciplina_provas').update({ disciplina_id }).eq('id', prova_id);
+
+        const turmasAlvo = turma_id === 'todas' ? cacheTurmas.map(t => t.id) : [turma_id];
+        for (const tId of turmasAlvo) {
+          if (!tId) continue;
+          await _supabase.from('turma_provas').upsert([{ turma_id: tId, prova_id }], { onConflict: 'turma_id,prova_id' });
+          await _supabase.from('turma_disciplinas').upsert([{ turma_id: tId, disciplina_id }], { onConflict: 'turma_id,disciplina_id' });
+        }
+
+        alert('Avaliação atribuída à turma com sucesso!');
+        return;
+      }
+
       const titulo = document.getElementById('mat-titulo').value.trim();
       const url = document.getElementById('mat-url').value.trim();
+      if (!titulo || !url) return alert('Preencha o título e a URL.');
 
       if (tipo === 'material') {
         await _supabase.from('disciplina_materiais').insert([{ disciplina_id, titulo, link_url: url }]);
@@ -1499,12 +1626,6 @@
       document.getElementById('mat-titulo').value = '';
       document.getElementById('mat-url').value = '';
     }
-
-    // ==========================================
-    // SISTEMA DE PROVAS (OCR FOTO -> TEXTO + 5 TIPOS + RELATÓRIOS)
-    // ==========================================
-    let cacheBancoAcervo = [];
-  let cacheDisciplinasProf = [];
 
   function alternarSubAbaProvas(sub) {
     document.getElementById('sub-prova-criar').classList.toggle('hidden', sub !== 'criar');
