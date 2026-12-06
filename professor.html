@@ -1491,6 +1491,15 @@
       return questoesExtraidas;
     }
 
+    let ultimaImagemOCRDataUrl = '';
+    let ultimoCampoFocadoBanco = 'banco-enunciado';
+
+    document.addEventListener('focusin', (e) => {
+      if (e.target && (e.target.id === 'banco-enunciado' || e.target.id?.startsWith('banco-alt-'))) {
+        ultimoCampoFocadoBanco = e.target.id;
+      }
+    });
+
     async function processarFotoBancoOCR(event) {
       const files = Array.from(event.target.files || []);
       if (files.length === 0) return;
@@ -1499,14 +1508,16 @@
       statusBox.classList.remove('hidden');
 
       let textoAcumulado = '';
+      ultimaImagemOCRDataUrl = '';
 
       try {
         for (let idx = 0; idx < files.length; idx++) {
           const file = files[idx];
           statusBox.innerHTML = `⏳ Processando imagem ${idx + 1} de ${files.length}...`;
-          const imagemTratada = await prepararImagemParaOCR(file);
+          const { ocrDataUrl, webpAnexoUrl } = await prepararImagemParaOCR(file);
+          if (idx === 0) ultimaImagemOCRDataUrl = webpAnexoUrl;
 
-          const result = await Tesseract.recognize(imagemTratada, 'por', {
+          const result = await Tesseract.recognize(ocrDataUrl, 'por', {
             logger: m => {
               if (m.status === 'recognizing text') {
                 statusBox.innerHTML = `⏳ Imagem ${idx + 1}/${files.length} — Reconhecendo texto: ${Math.round((m.progress || 0) * 100)}%`;
@@ -1537,8 +1548,22 @@
       }
     }
 
+    function anexarFotoOCRNaQuestao() {
+      if (!ultimaImagemOCRDataUrl) return;
+      document.getElementById('banco-imagem').value = ultimaImagemOCRDataUrl;
+      alert('🖼️ Imagem anexada à questão! O aluno verá a imagem original na avaliação.');
+    }
+
+    function usarLetrasNasAlternativasBanco() {
+      anexarFotoOCRNaQuestao();
+      ['A', 'B', 'C', 'D'].forEach((letra, idx) => {
+        const input = document.getElementById(`banco-alt-${idx}`);
+        if (input) input.value = `Alternativa ${letra} (ver imagem)`;
+      });
+    }
+
     function inserirSimboloEnunciadoBanco(simbolo) {
-      const campo = document.getElementById('banco-enunciado');
+      const campo = document.getElementById(ultimoCampoFocadoBanco) || document.getElementById('banco-enunciado');
       if (!campo) return;
       const inicio = campo.selectionStart ?? campo.value.length;
       const fim = campo.selectionEnd ?? campo.value.length;
@@ -1577,7 +1602,19 @@
       if (questoes.length <= 1) {
         statusBox.innerHTML = `
           <div class="space-y-2">
-            <div class="font-bold text-emerald-400">✅ 1 questão extraída! Use os símbolos abaixo se precisar ajustar fórmulas:</div>
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="font-bold text-emerald-400">✅ 1 questão extraída!</span>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${ultimaImagemOCRDataUrl ? `
+                  <button type="button" onclick="anexarFotoOCRNaQuestao()" class="bg-cyan-600 hover:bg-cyan-500 text-white px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer">
+                    🖼️ Anexar Foto na Questão
+                  </button>
+                  <button type="button" onclick="usarLetrasNasAlternativasBanco()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer" title="Útil quando as alternativas com raízes/fórmulas já estão visíveis na foto anexada">
+                    🔤 Alternativas A-D da Foto
+                  </button>
+                ` : ''}
+              </div>
+            </div>
             ${barraSimbolos}
             <textarea id="ocr-banco-texto-bruto" rows="3" class="w-full p-2 bg-slate-950 border border-slate-700 rounded text-[11px] text-slate-300 font-mono">${textoBruto}</textarea>
             <button type="button" onclick="aplicarTextoOCRNoBanco(document.getElementById('ocr-banco-texto-bruto').value)" class="bg-amber-500 hover:bg-amber-400 text-slate-950 px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer">
@@ -2309,25 +2346,29 @@
    await _supabase.from('prova_questoes').delete().eq('id', questaoId);
    await carregarQuestoesDaProvaAtiva(provaId);
  }
-
-    // Pré-processamento da imagem antes do OCR
-   function prepararImagemParaOCR(file) {
+function prepararImagemParaOCR(file) {
       return new Promise((resolve) => {
         const reader = new FileReader();
         reader.onload = (ev) => {
           const img = new Image();
           img.onload = () => {
-            // Limita largura máxima a 1400px (evita ruído de pixels de monitor em fotos de celular)
-            let w = img.width;
-            let h = img.height;
-            const maxW = 1400;
-            const minW = 900;
+            // 1. Versão leve WebP caso o professor queira anexar a imagem na questão
+            const maxAnexo = 850;
+            let aw = img.width, ah = img.height;
+            if (aw > maxAnexo) { ah = Math.round((ah * maxAnexo) / aw); aw = maxAnexo; }
+            const canvasAnexo = document.createElement('canvas');
+            canvasAnexo.width = aw;
+            canvasAnexo.height = ah;
+            canvasAnexo.getContext('2d').drawImage(img, 0, 0, aw, ah);
+            const webpAnexoUrl = canvasAnexo.toDataURL('image/webp', 0.78);
+
+            // 2. Versão ampliada e binarizada (preto e branco puro) para o Tesseract ler expoentes pequenos
+            let w = img.width * 2;
+            let h = img.height * 2;
+            const maxW = 2400;
             if (w > maxW) {
               h = Math.round((h * maxW) / w);
               w = maxW;
-            } else if (w < minW) {
-              h = Math.round((h * minW) / w);
-              w = minW;
             }
 
             const canvas = document.createElement('canvas');
@@ -2336,10 +2377,19 @@
             const ctx = canvas.getContext('2d');
             ctx.fillStyle = '#FFFFFF';
             ctx.fillRect(0, 0, w, h);
-            // Contraste moderado + leve suavização para eliminar listras da tela do monitor
-            ctx.filter = 'grayscale(100%) blur(0.6px) contrast(135%) brightness(108%)';
             ctx.drawImage(img, 0, 0, w, h);
-            resolve(canvas.toDataURL('image/png'));
+
+            // Binarização (Threshold) para separar traços finos de raízes e expoentes
+            const imgData = ctx.getImageData(0, 0, w, h);
+            const data = imgData.data;
+            for (let i = 0; i < data.length; i += 4) {
+              const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+              const val = lum < 175 ? 0 : 255;
+              data[i] = data[i + 1] = data[i + 2] = val;
+            }
+            ctx.putImageData(imgData, 0, 0);
+
+            resolve({ ocrDataUrl: canvas.toDataURL('image/png'), webpAnexoUrl });
           };
           img.src = ev.target.result;
         };
