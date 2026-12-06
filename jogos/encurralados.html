@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Encurralados — Desafio Lógico</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center justify-center p-4 select-none">
+  <div class="max-w-md w-full bg-slate-900 border border-indigo-500/30 rounded-3xl p-6 shadow-2xl space-y-5">
+    <div class="flex items-center justify-between">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-indigo-400">Raciocínio Espacial</span>
+        <h1 class="text-2xl font-black text-white">🌀 Encurralados</h1>
+      </div>
+      <div class="text-right">
+        <span class="text-xs text-slate-400 block">Onda</span>
+        <span id="wave-label" class="text-xl font-black text-emerald-400">1</span>
+      </div>
+    </div>
+
+    <p class="text-xs text-slate-300 leading-relaxed">
+      Clique nos blocos para erguer barreiras e impedir que o núcleo luminoso (<span class="text-amber-400 font-bold">●</span>) escape pelas bordas do tabuleiro!
+    </p>
+
+    <div id="board" class="grid grid-cols-7 gap-1.5 bg-slate-950 p-3 rounded-2xl border border-slate-800 aspect-square"></div>
+
+    <div class="flex items-center justify-between text-xs text-slate-400 pt-1">
+      <span>Movimentos: <strong id="moves-count" class="text-white">0</strong></span>
+      <button onclick="resetWave()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-3 py-1.5 rounded-lg transition">
+        ↻ Reiniciar Onda
+      </button>
+    </div>
+  </div>
+
+  <!-- Overlay de Vitória / Derrota -->
+  <div id="result-overlay" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border border-emerald-500/40 rounded-3xl p-6 max-w-sm w-full text-center space-y-4 shadow-2xl">
+      <div id="result-icon" class="text-5xl">🏆</div>
+      <h2 id="result-title" class="text-xl font-black text-white">Onda Concluída!</h2>
+      <p id="result-desc" class="text-xs text-slate-300">Você encurralou o núcleo com sucesso e ganhou +25 XP!</p>
+      <button id="result-btn" onclick="nextWave()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-3 rounded-xl text-sm transition">
+        Próxima Onda →
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const SIZE = 7;
+    let currentLevelIdx = 0;
+    let walls = new Set();
+    let runner = { r: 3, c: 3 };
+    let moves = 0;
+    let gameOver = false;
+
+    const key = (r, c) => `${r},${c}`;
+
+    function initWave() {
+      walls.clear();
+      runner = { r: 3, c: 3 };
+      moves = 0;
+      gameOver = false;
+      document.getElementById('wave-label').textContent = currentLevelIdx + 1;
+      document.getElementById('moves-count').textContent = moves;
+      document.getElementById('result-overlay').classList.add('hidden');
+
+      // Bloqueios iniciais diminuem conforme a onda sobe
+      const initialBlocks = Math.max(3, 8 - currentLevelIdx);
+      while (walls.size < initialBlocks) {
+        const rr = Math.floor(Math.random() * SIZE);
+        const cc = Math.floor(Math.random() * SIZE);
+        if (rr === 3 && cc === 3) continue;
+        walls.add(key(rr, cc));
+      }
+      renderBoard();
+    }
+
+    function renderBoard() {
+      const board = document.getElementById('board');
+      board.innerHTML = '';
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          const cell = document.createElement('button');
+          const isRunner = runner.r === r && runner.c === c;
+          const isWall = walls.has(key(r, c));
+          const isEdge = r === 0 || c === 0 || r === SIZE - 1 || c === SIZE - 1;
+
+          cell.className = 'rounded-xl flex items-center justify-center font-black text-lg transition-all duration-150 ';
+          if (isRunner) {
+            cell.className += 'bg-amber-500/20 border-2 border-amber-400 text-amber-300 shadow-lg shadow-amber-500/20';
+            cell.textContent = '●';
+          } else if (isWall) {
+            cell.className += 'bg-indigo-600 border border-indigo-400 text-white shadow-inner';
+            cell.textContent = '■';
+          } else {
+            cell.className += isEdge
+              ? 'bg-slate-900/90 hover:bg-slate-800 border border-rose-500/20'
+              : 'bg-slate-900 hover:bg-slate-800 border border-slate-800';
+            cell.onclick = () => playerMove(r, c);
+          }
+          board.appendChild(cell);
+        }
+      }
+    }
+
+    function getNeighbors(r, c) {
+      return [
+        { r: r - 1, c },
+        { r: r + 1, c },
+        { r, c: c - 1 },
+        { r, c: c + 1 }
+      ].filter(n => n.r >= 0 && n.r < SIZE && n.c >= 0 && n.c < SIZE && !walls.has(key(n.r, n.c)));
+    }
+
+    // BFS para encontrar o menor caminho até qualquer borda
+    function findBestStep(startR, startC) {
+      const queue = [[{ r: startR, c: startC }]];
+      const visited = new Set([key(startR, startC)]);
+
+      while (queue.length > 0) {
+        const path = queue.shift();
+        const curr = path[path.length - 1];
+        if (curr.r === 0 || curr.c === 0 || curr.r === SIZE - 1 || curr.c === SIZE - 1) {
+          return path[1] || null;
+        }
+        for (const nb of getNeighbors(curr.r, curr.c)) {
+          const k = key(nb.r, nb.c);
+          if (!visited.has(k)) {
+            visited.add(k);
+            queue.push([...path, nb]);
+          }
+        }
+      }
+      return null;
+    }
+
+    function playerMove(r, c) {
+      if (gameOver || walls.has(key(r, c)) || (runner.r === r && runner.c === c)) return;
+      walls.add(key(r, c));
+      moves++;
+      document.getElementById('moves-count').textContent = moves;
+
+      const nextStep = findBestStep(runner.r, runner.c);
+      if (!nextStep) {
+        // Sem saída para a borda -> vitória!
+        renderBoard();
+        handleVictoryOverlay();
+        return;
+      }
+
+      runner = nextStep;
+      renderBoard();
+
+      if (runner.r === 0 || runner.c === 0 || runner.r === SIZE - 1 || runner.c === SIZE - 1) {
+        handleDefeatOverlay();
+      }
+    }
+
+    function handleVictoryOverlay() {
+      gameOver = true;
+      document.getElementById('result-icon').textContent = '🏆';
+      document.getElementById('result-title').textContent = `Onda ${currentLevelIdx + 1} Vencida!`;
+      document.getElementById('result-desc').textContent = `Você encurralou o núcleo em ${moves} movimentos (+25 XP).`;
+      const btn = document.getElementById('result-btn');
+      btn.textContent = 'Próxima Onda →';
+      btn.onclick = nextWave;
+      document.getElementById('result-overlay').classList.remove('hidden');
+    }
+
+    function handleDefeatOverlay() {
+      gameOver = true;
+      document.getElementById('result-icon').textContent = '💨';
+      document.getElementById('result-title').textContent = 'O núcleo escapou!';
+      document.getElementById('result-desc').textContent = 'Tente fechar os caminhos mais curtos até a borda.';
+      const btn = document.getElementById('result-btn');
+      btn.textContent = 'Tentar Novamente ↻';
+      btn.onclick = resetWave;
+      document.getElementById('result-overlay').classList.remove('hidden');
+    }
+
+    function nextWave() {
+      currentLevelIdx++;
+      initWave();
+    }
+
+    function resetWave() {
+      initWave();
+    }
+
+    initWave();
+
+    // Ponte de XP com o Portal do Aluno
+    const _origHandleVictory = handleVictoryOverlay;
+    handleVictoryOverlay = function () {
+      _origHandleVictory();
+      window.parent?.postMessage({
+        tipo: 'JOGO_XP',
+        jogoId: 'encurralados',
+        xp: 25,
+        detalhe: `Onda ${currentLevelIdx + 1} vencida`
+      }, '*');
+    };
+  </script>
+</body>
+</html>

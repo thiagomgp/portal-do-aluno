@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mundo das Palavras — Alfabetização & Vocabulário</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center justify-center p-4 select-none">
+  <div class="max-w-lg w-full bg-slate-900 border border-emerald-500/30 rounded-3xl p-6 shadow-2xl space-y-5">
+    <div class="flex items-center justify-between">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Língua Portuguesa</span>
+        <h1 class="text-2xl font-black text-white">📚 Mundo das Palavras</h1>
+      </div>
+      <div class="bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-xl text-right">
+        <span class="text-[11px] text-slate-400 block">Figurinhas</span>
+        <span id="stickers-count" class="text-base font-black text-amber-400">0 / 10</span>
+      </div>
+    </div>
+
+    <div class="bg-slate-950 border border-slate-800 rounded-2xl p-5 text-center space-y-2">
+      <div id="clue-emoji" class="text-5xl">🚀</div>
+      <p id="clue-text" class="text-sm text-slate-300 font-medium">Veículo que viaja pelo espaço sideral.</p>
+    </div>
+
+    <!-- Espaços da palavra montada -->
+    <div id="answer-slots" class="flex flex-wrap justify-center gap-2 min-h-[3.25rem]"></div>
+
+    <!-- Sílabas / Letras embaralhadas -->
+    <div id="letter-bank" class="flex flex-wrap justify-center gap-2 pt-2"></div>
+
+    <div id="feedback-msg" class="text-center text-xs font-bold min-h-[1.25rem] text-emerald-400"></div>
+
+    <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+      <button onclick="clearCurrentWord()" class="text-xs font-bold text-slate-400 hover:text-white px-3 py-2 rounded-lg bg-slate-800 transition">
+        ⌫ Limpar
+      </button>
+      <button onclick="nextChallenge()" class="text-xs font-bold text-slate-950 px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 transition">
+        Pular Palavra →
+      </button>
+    </div>
+
+    <!-- Álbum de figurinhas conquistadas -->
+    <div class="pt-2">
+      <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-2">Álbum de Conquistas</span>
+      <div id="sticker-album" class="flex flex-wrap gap-1.5 min-h-[2rem]"></div>
+    </div>
+  </div>
+
+  <script>
+    const DESAFIOS = [
+      { word: 'FOGUETE', emoji: '🚀', clue: 'Veículo que viaja pelo espaço sideral.' },
+      { word: 'PLANETA', emoji: '🪐', clue: 'Astro que gira ao redor de uma estrela.' },
+      { word: 'FLORESTA', emoji: '🌳', clue: 'Grande área coberta por muitas árvores.' },
+      { word: 'OCEANO', emoji: '🌊', clue: 'Imensa extensão de água salgada da Terra.' },
+      { word: 'BIBLIOTECA', emoji: '📖', clue: 'Lugar onde guardamos e lemos muitos livros.' },
+      { word: 'BORBOLETA', emoji: '🦋', clue: 'Inseto colorido que passa por metamorfose.' },
+      { word: 'VULCAO', emoji: '🌋', clue: 'Montanha que pode expelir lava e cinzas.' },
+      { word: 'TELESCOPIO', emoji: '🔭', clue: 'Instrumento usado para observar estrelas distantes.' },
+      { word: 'CASTELO', emoji: '🏰', clue: 'Construção antiga protegida por muralhas.' },
+      { word: 'ARCOIRIS', emoji: '🌈', clue: 'Fenômeno colorido que surge após a chuva com sol.' }
+    ];
+
+    let currentIdx = 0;
+    let selectedIndices = [];
+    let shuffledLetters = [];
+    const unlockedStickers = new Set();
+
+    function loadChallenge() {
+      const item = DESAFIOS[currentIdx];
+      document.getElementById('clue-emoji').textContent = item.emoji;
+      document.getElementById('clue-text').textContent = item.clue;
+      document.getElementById('feedback-msg').textContent = '';
+
+      selectedIndices = [];
+      shuffledLetters = item.word
+        .split('')
+        .map((char, idx) => ({ char, origIdx: idx }))
+        .sort(() => Math.random() - 0.5);
+
+      renderGame();
+    }
+
+    function renderGame() {
+      const item = DESAFIOS[currentIdx];
+      const slotsEl = document.getElementById('answer-slots');
+      const bankEl = document.getElementById('letter-bank');
+
+      slotsEl.innerHTML = '';
+      for (let i = 0; i < item.word.length; i++) {
+        const chosenBankIdx = selectedIndices[i];
+        const letter = chosenBankIdx !== undefined ? shuffledLetters[chosenBankIdx].char : '';
+        const slot = document.createElement('button');
+        slot.className = 'w-10 h-12 rounded-xl font-black text-lg border-2 flex items-center justify-center transition ' +
+          (letter
+            ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
+            : 'bg-slate-950 border-slate-700 text-slate-600');
+        slot.textContent = letter;
+        if (letter) {
+          slot.onclick = () => {
+            selectedIndices.splice(i, 1);
+            renderGame();
+          };
+        }
+        slotsEl.appendChild(slot);
+      }
+
+      bankEl.innerHTML = '';
+      shuffledLetters.forEach((obj, bankIdx) => {
+        const used = selectedIndices.includes(bankIdx);
+        const btn = document.createElement('button');
+        btn.disabled = used;
+        btn.className = 'w-10 h-11 rounded-xl font-black text-base transition ' +
+          (used
+            ? 'bg-slate-800/40 text-slate-600 cursor-not-allowed'
+            : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow');
+        btn.textContent = obj.char;
+        btn.onclick = () => pickLetter(bankIdx);
+        bankEl.appendChild(btn);
+      });
+    }
+
+    function pickLetter(bankIdx) {
+      const item = DESAFIOS[currentIdx];
+      if (selectedIndices.length >= item.word.length) return;
+      selectedIndices.push(bankIdx);
+      renderGame();
+
+      if (selectedIndices.length === item.word.length) {
+        const formed = selectedIndices.map(i => shuffledLetters[i].char).join('');
+        if (formed === item.word) {
+          document.getElementById('feedback-msg').textContent = `🎉 Parabéns! Você formou ${item.word} (+15 XP)!`;
+          unlockSticker(item.word);
+          setTimeout(() => nextChallenge(), 1100);
+        } else {
+          document.getElementById('feedback-msg').textContent = 'Quase lá! Clique nas letras acima para corrigir.';
+        }
+      }
+    }
+
+    function clearCurrentWord() {
+      selectedIndices = [];
+      document.getElementById('feedback-msg').textContent = '';
+      renderGame();
+    }
+
+    function nextChallenge() {
+      currentIdx = (currentIdx + 1) % DESAFIOS.length;
+      loadChallenge();
+    }
+
+    function unlockSticker(word) {
+      const clean = (word || '').toUpperCase();
+      unlockedStickers.add(clean);
+      document.getElementById('stickers-count').textContent = `${unlockedStickers.size} / ${DESAFIOS.length}`;
+      const album = document.getElementById('sticker-album');
+      album.innerHTML = Array.from(unlockedStickers).map(w => {
+        const found = DESAFIOS.find(d => d.word === w);
+        return `<span class="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs font-bold">${found ? found.emoji : '⭐'} ${w}</span>`;
+      }).join('');
+    }
+
+    loadChallenge();
+
+    // Ponte de XP com o Portal do Aluno
+    const _origUnlockSticker = unlockSticker;
+    unlockSticker = function (word) {
+      const jaTinha = unlockedStickers.has((word || '').toUpperCase());
+      _origUnlockSticker(word);
+      if (!jaTinha && word) {
+        window.parent?.postMessage({
+          tipo: 'JOGO_XP',
+          jogoId: 'mundo-das-palavras',
+          xp: 15,
+          detalhe: `Palavra conquistada: ${word.toUpperCase()}`
+        }, '*');
+      }
+    };
+  </script>
+</body>
+</html>
