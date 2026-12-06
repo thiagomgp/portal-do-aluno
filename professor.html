@@ -1477,60 +1477,140 @@
     }
 
     // OCR DA FOTO NO NAVEGADOR (Tesseract.js - sem salvar imagem)
+    // Pré-processa a foto em alta nitidez/contraste na memória antes do OCR
+    function prepararImagemParaOCR(file) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const escala = img.width < 1200 ? 1.6 : 1.0;
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * escala);
+            canvas.height = Math.round(img.height * escala);
+            const ctx = canvas.getContext('2d');
+
+            // Aumenta contraste e converte para escala de cinza
+            ctx.filter = 'grayscale(100%) contrast(145%) brightness(105%)';
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/png'));
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // Separa inteligentemente enunciado e alternativas a partir de qualquer texto OCR
+    function separarEnunciadoEAlternativasOCR(textoBruto) {
+      // Quebra alternativas que ficaram na mesma linha (ex: "A) Mouse   B) Teclado")
+      let textoNormalizado = textoBruto
+        .replace(/\r/g, '\n')
+        .replace(/\s+([\(\[]?[B-Eb-e][\)\.\-\]]\s+)/g, '\n$1')
+        .replace(/\s+(\(\s*\)\s+)/g, '\n$1');
+
+      const linhas = textoNormalizado.split('\n').map(l => l.trim()).filter(Boolean);
+      const enunciadoLinhas = [];
+      const alternativasDetectadas = [];
+      let iniciouAlternativas = false;
+
+      // Aceita: A), a), (A), [A], A., A-, O), 0), (), [ ], •
+      const regexMarcador = /^(?:[\(\[]?\s*([A-Ea-e0Oo])\s*[\)\.\-\]]|\(\s*\)|\[\s*\]|[•\-–—])\s*(.+)$/;
+
+      linhas.forEach((linha, idx) => {
+        const match = linha.match(regexMarcador);
+        // Evita confundir o número da questão na 1ª linha (ex: "1)" ou "01.") com alternativa
+        const isNumeroQuestao = idx === 0 && /^[0-9]+[\)\.\-]/.test(linha);
+
+        if (match && !isNumeroQuestao) {
+          iniciouAlternativas = true;
+          alternativasDetectadas.push(match[2].trim());
+        } else if (iniciouAlternativas && alternativasDetectadas.length > 0 && alternativasDetectadas.length < 5) {
+          // Continuação de alternativa quebrada em duas linhas
+          alternativasDetectadas[alternativasDetectadas.length - 1] += ' ' + linha;
+        } else {
+          enunciadoLinhas.push(linha);
+        }
+      });
+
+      document.getElementById('q-enunciado').value = enunciadoLinhas.join(' ');
+
+      if (alternativasDetectadas.length >= 2) {
+        document.getElementById('q-tipo').value = 'multipla';
+        renderizarCamposTipoQuestao();
+        alternativasDetectadas.slice(0, 4).forEach((alt, i) => {
+          const inp = document.getElementById(`q-alt-${i}`);
+          if (inp) inp.value = alt;
+        });
+        return alternativasDetectadas.length;
+      }
+      return 0;
+    }
+
+    function separarPorLinhasManualOCR() {
+      const areaBruta = document.getElementById('ocr-texto-bruto');
+      if (!areaBruta) return;
+      const linhas = areaBruta.value.split('\n').map(l => l.trim()).filter(Boolean);
+      if (linhas.length < 2) {
+        return alert('Deixe o enunciado na 1ª linha e cada alternativa em uma linha separada.');
+      }
+      document.getElementById('q-enunciado').value = linhas[0];
+      document.getElementById('q-tipo').value = 'multipla';
+      renderizarCamposTipoQuestao();
+      linhas.slice(1, 5).forEach((alt, i) => {
+        const inp = document.getElementById(`q-alt-${i}`);
+        if (inp) inp.value = alt.replace(/^[\(\[]?[A-Ea-e0-9][\)\.\-\]]\s*/, '');
+      });
+    }
+
     async function processarFotoQuestaoOCR(event) {
       const file = event.target.files?.[0];
       if (!file) return;
 
       const statusBox = document.getElementById('ocr-status-box');
       statusBox.classList.remove('hidden');
-      statusBox.innerText = '⏳ Lendo texto da imagem no navegador (isso leva alguns segundos)...';
+      statusBox.innerHTML = '⏳ Melhorando nitidez da imagem e lendo texto...';
 
       try {
-        const result = await Tesseract.recognize(file, 'por', {
+        const imagemTratada = await prepararImagemParaOCR(file);
+        event.target.value = ''; // descarta o arquivo original da memória
+
+        const result = await Tesseract.recognize(imagemTratada, 'por', {
           logger: m => {
             if (m.status === 'recognizing text') {
-              statusBox.innerText = `⏳ Reconhecendo texto: ${Math.round((m.progress || 0) * 100)}%`;
+              statusBox.innerHTML = `⏳ Reconhecendo texto: ${Math.round((m.progress || 0) * 100)}%`;
             }
           }
         });
 
         const textoBruto = (result?.data?.text || '').trim();
-        event.target.value = ''; // descarta o arquivo imediatamente
-
         if (!textoBruto) {
-          statusBox.innerText = '⚠️ Não foi possível identificar texto nítido na foto. Tente aproximar mais a câmera.';
+          statusBox.innerHTML = '⚠️ Não foi possível identificar texto nítido na foto. Tente aproximar mais a câmera.';
           return;
         }
 
-        // Separa enunciado e alternativas A) B) C) D) automaticamente
-        const linhas = textoBruto.split('\n').map(l => l.trim()).filter(Boolean);
-        const enunciadoLinhas = [];
-        const alternativasDetectadas = [];
+        const qtdAlts = separarEnunciadoEAlternativasOCR(textoBruto);
 
-        linhas.forEach(linha => {
-          const matchAlt = linha.match(/^[\(\[]?([A-Da-d])[\)\.\-\]]\s*(.+)$/);
-          if (matchAlt) {
-            alternativasDetectadas.push(matchAlt[2].trim());
-          } else {
-            enunciadoLinhas.push(linha);
-          }
-        });
-
-        document.getElementById('q-enunciado').value = enunciadoLinhas.join(' ');
-
-        if (alternativasDetectadas.length >= 2) {
-          document.getElementById('q-tipo').value = 'multipla';
-          renderizarCamposTipoQuestao();
-          alternativasDetectadas.slice(0, 4).forEach((alt, i) => {
-            const inp = document.getElementById(`q-alt-${i}`);
-            if (inp) inp.value = alt;
-          });
-          statusBox.innerText = `✅ Texto extraído! Enunciado e ${Math.min(4, alternativasDetectadas.length)} alternativas preenchidos (marque a correta abaixo).`;
-        } else {
-          statusBox.innerText = '✅ Texto extraído para o enunciado! Revise o texto e escolha o formato da questão.';
-        }
+        statusBox.innerHTML = `
+          <div class="space-y-2">
+            <div class="font-bold text-emerald-300">
+              ${qtdAlts >= 2
+                ? `✅ Enunciado e ${Math.min(4, qtdAlts)} alternativas separados automaticamente!`
+                : '⚠️ Texto lido, mas as letras A/B/C/D não estavam claras na foto. Ajuste as quebras de linha abaixo e clique em "Dividir por Linhas":'}
+            </div>
+            <textarea id="ocr-texto-bruto" rows="4" class="w-full p-2 bg-slate-900 border border-slate-700 rounded-lg text-[11px] text-slate-200 font-mono">${textoBruto}</textarea>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="separarEnunciadoEAlternativasOCR(document.getElementById('ocr-texto-bruto').value)" class="bg-indigo-600 hover:bg-indigo-500 text-white px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer">
+                🔄 Reprocessar Marcadores (A/B/C/D)
+              </button>
+              <button type="button" onclick="separarPorLinhasManualOCR()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer">
+                ⚡ Dividir por Linhas (Linha 1 = Enunciado, Demais = Alternativas)
+              </button>
+            </div>
+          </div>
+        `;
       } catch (err) {
-        statusBox.innerText = '❌ Erro ao ler imagem: ' + (err.message || 'falha no OCR');
+        statusBox.innerHTML = '❌ Erro ao ler imagem: ' + (err.message || 'falha no OCR');
       }
     }
 
