@@ -199,15 +199,17 @@
                 </select>
               </div>
 
-              <!-- CAMPO PARA PROVA INTERNA + TURMA -->
+              <!-- SELETOR DE TURMA (VÁLIDO PARA TODOS OS TIPOS DE CONTEÚDO) -->
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">Atribuir à Turma:</label>
+                <select id="mat-prova-turma-id" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white"></select>
+              </div>
+
+              <!-- CAMPO PARA PROVA INTERNA -->
               <div id="box-disc-prova-interna" class="hidden space-y-3 bg-slate-950 border border-emerald-500/30 p-3 rounded-xl">
                 <div>
                   <label class="block text-xs text-emerald-300 font-semibold mb-1">Escolha a Avaliação Criada:</label>
                   <select id="mat-prova-interna-id" class="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white"></select>
-                </div>
-                <div>
-                  <label class="block text-xs text-emerald-300 font-semibold mb-1">Atribuir à Turma:</label>
-                  <select id="mat-prova-turma-id" class="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white"></select>
                 </div>
               </div>
 
@@ -222,12 +224,6 @@
                   <input type="url" id="mat-url" placeholder="https://..." class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
                 </div>
               </div>
-
-              <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg text-xs transition cursor-pointer">+ Publicar / Atribuir na Disciplina</button>
-            </form>              
-          </div>
-        </div>
-      </section>
 
       
 
@@ -1519,19 +1515,24 @@
       if (!disciplina_id) return alert('Selecione uma disciplina válida.');
 
       const tipo = document.getElementById('mat-tipo').value;
+      const turma_id = document.getElementById('mat-prova-turma-id').value;
+      const turmasAlvo = turma_id === 'todas' ? cacheTurmas.map(t => t.id) : (turma_id ? [turma_id] : []);
+
+      // Garante que as turmas selecionadas tenham acesso à disciplina
+      for (const tId of turmasAlvo) {
+        if (!tId) continue;
+        await _supabase.from('turma_disciplinas').upsert([{ turma_id: tId, disciplina_id }], { onConflict: 'turma_id,disciplina_id' });
+      }
 
       if (tipo === 'prova_interna') {
         const prova_id = document.getElementById('mat-prova-interna-id').value;
-        const turma_id = document.getElementById('mat-prova-turma-id').value;
         if (!prova_id) return alert('Crie uma avaliação primeiro na aba Provas & Relatórios.');
 
         await _supabase.from('disciplina_provas').update({ disciplina_id }).eq('id', prova_id);
 
-        const turmasAlvo = turma_id === 'todas' ? cacheTurmas.map(t => t.id) : [turma_id];
         for (const tId of turmasAlvo) {
           if (!tId) continue;
           await _supabase.from('turma_provas').upsert([{ turma_id: tId, prova_id }], { onConflict: 'turma_id,prova_id' });
-          await _supabase.from('turma_disciplinas').upsert([{ turma_id: tId, disciplina_id }], { onConflict: 'turma_id,disciplina_id' });
         }
 
         alert('Avaliação atribuída à turma com sucesso!');
@@ -1547,7 +1548,8 @@
       } else {
         await _supabase.from('disciplina_provas').insert([{ disciplina_id, titulo, link_prova: url }]);
       }
-      alert('Conteúdo adicionado com sucesso!');
+
+      alert('Conteúdo publicado e atribuído à turma com sucesso!');
       document.getElementById('mat-titulo').value = '';
       document.getElementById('mat-url').value = '';
     }
@@ -2342,12 +2344,113 @@
       }
 
       const respostasAluno = resp.respostas_json || {};
-      html += (questoes || []).map((q, i) => `
-        <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl space-y-1">
-          <div class="font-bold text-indigo-300">Q${i + 1} (${q.tipo} • Peso ${q.peso}): ${q.enunciado}</div>
-          <div class="text-slate-300">Resposta do aluno: <strong class="text-white">${JSON.stringify(respostasAluno[q.id] ?? 'Não respondeu')}</strong></div>
-        </div>
-      `).join('');
+      const letras = ['A', 'B', 'C', 'D', 'E'];
+
+      html += (questoes || []).map((q, i) => {
+        const rAluno = respostasAluno[q.id];
+        const dados = q.dados_json || {};
+        let statusCard = 'bg-slate-950 border-slate-800';
+        let badgeStatus = '';
+        let detalheHtml = '';
+
+        if (q.tipo === 'multipla') {
+          const alts = dados.alternativas || [];
+          const corretaIdx = Number(dados.correta ?? -1);
+          const alunoIdx = (rAluno !== undefined && rAluno !== null && rAluno !== '') ? Number(rAluno) : -1;
+          const acertou = alunoIdx === corretaIdx && corretaIdx >= 0;
+
+          statusCard = acertou
+            ? 'bg-emerald-950/35 border-emerald-500/60'
+            : 'bg-rose-950/35 border-rose-500/60';
+          badgeStatus = acertou
+            ? `<span class="bg-emerald-600 text-white text-[10px] font-bold px-2 py-0.5 rounded">✓ CORRETA</span>`
+            : `<span class="bg-rose-600 text-white text-[10px] font-bold px-2 py-0.5 rounded">✕ ERRADA</span>`;
+
+          const txtAluno = alunoIdx >= 0 ? `${letras[alunoIdx]}) ${alts[alunoIdx] || ''}` : 'Não respondeu';
+          const txtCorreta = corretaIdx >= 0 ? `${letras[corretaIdx]}) ${alts[corretaIdx] || ''}` : '--';
+
+          detalheHtml = `
+            <div class="${acertou ? 'text-emerald-300' : 'text-rose-300'}">
+              Resposta do aluno: <strong>${txtAluno}</strong>
+            </div>
+            ${!acertou ? `<div class="text-emerald-400 text-[11px]">Gabarito correto: <strong>${txtCorreta}</strong></div>` : ''}
+          `;
+        } else if (q.tipo === 'vf') {
+          const afs = dados.afirmacoes || [];
+          const arrAluno = Array.isArray(rAluno) ? rAluno : [];
+          let acertosItem = 0;
+
+          const itensHtml = afs.map((af, idx) => {
+            const valAluno = arrAluno[idx];
+            const boolAluno = valAluno === true || valAluno === 'true';
+            const respondido = valAluno !== undefined && valAluno !== null && valAluno !== '';
+            const acertouItem = respondido && (boolAluno === Boolean(af.correta));
+            if (acertouItem) acertosItem++;
+
+            return `
+              <div class="p-2 rounded-lg border ${acertouItem ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-200' : 'bg-rose-950/40 border-rose-500/40 text-rose-200'} flex items-center justify-between gap-2">
+                <span>${idx + 1}. ${af.texto}</span>
+                <span class="shrink-0 font-bold text-[11px]">
+                  Aluno: ${respondido ? (boolAluno ? 'V' : 'F') : '-'} | Gab: ${af.correta ? 'V' : 'F'} ${acertouItem ? '✓' : '✕'}
+                </span>
+              </div>
+            `;
+          }).join('');
+
+          const tudoCerto = afs.length > 0 && acertosItem === afs.length;
+          statusCard = tudoCerto
+            ? 'bg-emerald-950/25 border-emerald-500/60'
+            : (acertosItem > 0 ? 'bg-amber-950/25 border-amber-500/50' : 'bg-rose-950/25 border-rose-500/60');
+          badgeStatus = `<span class="${tudoCerto ? 'bg-emerald-600' : (acertosItem > 0 ? 'bg-amber-600' : 'bg-rose-600')} text-white text-[10px] font-bold px-2 py-0.5 rounded">${acertosItem}/${afs.length} acertos</span>`;
+          detalheHtml = `<div class="space-y-1.5 pt-1">${itensHtml}</div>`;
+        } else if (q.tipo === 'relacionar') {
+          const pares = dados.pares || [];
+          const arrAluno = Array.isArray(rAluno) ? rAluno : [];
+          let acertosPar = 0;
+
+          const paresHtml = pares.map((p, idx) => {
+            const respPar = arrAluno[idx] || '';
+            const acertouPar = respPar.trim().toLowerCase() === (p.direita || '').trim().toLowerCase();
+            if (acertouPar) acertosPar++;
+
+            return `
+              <div class="p-2 rounded-lg border ${acertouPar ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-200' : 'bg-rose-950/40 border-rose-500/40 text-rose-200'}">
+                <strong>${p.esquerda}</strong> → Aluno: <strong>${respPar || 'Não respondeu'}</strong> ${acertouPar ? '✓' : `✕ (Correto: ${p.direita})`}
+              </div>
+            `;
+          }).join('');
+
+          const tudoCerto = pares.length > 0 && acertosPar === pares.length;
+          statusCard = tudoCerto ? 'bg-emerald-950/25 border-emerald-500/60' : 'bg-rose-950/25 border-rose-500/60';
+          badgeStatus = `<span class="${tudoCerto ? 'bg-emerald-600' : 'bg-rose-600'} text-white text-[10px] font-bold px-2 py-0.5 rounded">${acertosPar}/${pares.length} pares</span>`;
+          detalheHtml = `<div class="space-y-1.5 pt-1">${paresHtml}</div>`;
+        } else {
+          // Discursiva ou Cruzadinha (revisão manual do professor)
+          const textoResp = typeof rAluno === 'object' && rAluno !== null ? JSON.stringify(rAluno) : String(rAluno ?? '').trim();
+          const respondeu = textoResp.length > 0;
+          statusCard = respondeu ? 'bg-slate-950 border-indigo-500/40' : 'bg-rose-950/35 border-rose-500/60';
+          badgeStatus = respondeu
+            ? `<span class="bg-indigo-600 text-white text-[10px] font-bold px-2 py-0.5 rounded">Revisar Manualmente</span>`
+            : `<span class="bg-rose-600 text-white text-[10px] font-bold px-2 py-0.5 rounded">Em Branco</span>`;
+
+          detalheHtml = `
+            <div class="${respondeu ? 'text-white' : 'text-rose-300'} bg-slate-900/80 p-2.5 rounded-lg border border-slate-800 whitespace-pre-line">
+              ${respondeu ? textoResp : 'Aluno deixou em branco.'}
+            </div>
+            ${dados.resposta_modelo ? `<div class="text-emerald-400 text-[11px] pt-1">Gabarito / Resposta esperada: <strong>${dados.resposta_modelo}</strong></div>` : ''}
+          `;
+        }
+
+        return `
+          <div class="${statusCard} border p-3.5 rounded-xl space-y-2 transition">
+            <div class="flex items-start justify-between gap-2">
+              <div class="font-bold text-slate-100">Q${i + 1} (${q.tipo.toUpperCase()} • Peso ${q.peso}): ${q.enunciado}</div>
+              <div class="shrink-0">${badgeStatus}</div>
+            </div>
+            ${detalheHtml}
+          </div>
+        `;
+      }).join('');
 
       html += `
         <div class="pt-3 border-t border-slate-800 flex items-center justify-between gap-3">
