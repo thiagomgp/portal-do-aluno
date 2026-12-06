@@ -6,6 +6,7 @@
   <title>Painel do Professor - Portal do Aluno</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="shortcut icon" href="data:image/x-icon;," type="image/x-icon">
   <script>
@@ -48,9 +49,8 @@
     </div>
   </div>
 
-  <!-- CONTEÚDO DO PAINEL (OCULTO ATÉ AUTENTICAR) -->
+  <!-- CONTEÚDO DO PAINEL -->
   <div id="painel-professor-app" class="hidden">
-    <!-- Navegação Superior -->
     <nav class="p-4 bg-slate-900 border-b border-indigo-500/30 flex justify-between items-center sticky top-0 z-40 shadow-lg flex-wrap gap-3">
       <div class="flex items-center gap-3">
         <div class="w-2.5 h-2.5 rounded-full bg-indigo-400 animate-pulse"></div>
@@ -82,6 +82,9 @@
         <button id="btn-tab-disciplinas" onclick="mudarAbaProfessor('disciplinas')" class="px-4 py-2 text-slate-400 hover:text-white rounded-lg text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
           📘 Disciplinas & GitHub
         </button>
+        <button id="btn-tab-provas" onclick="mudarAbaProfessor('provas')" class="px-4 py-2 text-slate-400 hover:text-white rounded-lg text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
+          📝 Provas & Relatórios
+        </button>
         <button id="btn-tab-turma-disciplinas" onclick="mudarAbaProfessor('turma-disciplinas')" class="px-4 py-2 text-slate-400 hover:text-white rounded-lg text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
           🔗 Liberação por Turma
         </button>
@@ -91,13 +94,11 @@
         <button id="btn-tab-visao-aluno" onclick="mudarAbaProfessor('visao-aluno')" class="px-4 py-2 text-slate-400 hover:text-white rounded-lg text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
           🎮 Visão do Aluno
         </button>
-        <!-- ABA EXCLUSIVA DO ADMINISTRADOR PRINCIPAL -->
         <button id="btn-tab-vincular-prof" onclick="mudarAbaProfessor('vincular-prof')" class="hidden px-4 py-2 text-amber-300 hover:text-white rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border border-amber-500/30 bg-amber-500/10">
           👨‍🏫 Vincular Professor & Permissões
         </button>
       </div>
 
-      <!-- AVISO CASO NENHUMA ABA ESTEJA LIBERADA -->
       <div id="aviso-sem-permissao" class="hidden bg-slate-900 border border-rose-500/30 p-8 rounded-2xl text-center space-y-2">
         <p class="text-sm font-bold text-rose-400">Nenhuma aba liberada para o seu perfil.</p>
         <p class="text-xs text-slate-400">Solicite ao administrador principal a liberação das abas no painel.</p>
@@ -183,7 +184,7 @@
           </div>
 
           <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4">
-            <h2 class="text-lg font-bold text-emerald-400">Adicionar Material / Prova na Disciplina</h2>
+            <h2 class="text-lg font-bold text-emerald-400">Adicionar Material / Link Externo na Disciplina</h2>
             <form onsubmit="adicionarMaterialDisciplina(event)" class="space-y-3">
               <div>
                 <label class="block text-xs text-slate-400 mb-1">Selecione a Disciplina:</label>
@@ -193,7 +194,7 @@
                 <label class="block text-xs text-slate-400 mb-1">Tipo de Conteúdo:</label>
                 <select id="mat-tipo" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
                   <option value="material">Material de Apoio (Link / PDF / Vídeo)</option>
-                  <option value="prova">Avaliação / Prova Online</option>
+                  <option value="prova">Avaliação Externa (Google Forms / Link)</option>
                 </select>
               </div>
               <div>
@@ -208,6 +209,222 @@
             </form>
           </div>
         </div>
+      </section>
+
+      <!-- ABA NOVA: PROVAS INTERATIVAS (OCR FOTO -> TEXTO) & RELATÓRIOS -->
+      <section id="sec-provas" class="hidden space-y-6">
+
+        <!-- Sub-navegação Provas -->
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-sub-prova-criar" onclick="alternarSubAbaProvas('criar')" class="px-4 py-2 bg-emerald-600 text-white font-bold rounded-lg text-xs transition cursor-pointer">
+            ➕ Criar / Editar Prova & Questões (OCR Foto)
+          </button>
+          <button id="btn-sub-prova-relatorio" onclick="alternarSubAbaProvas('relatorio')" class="px-4 py-2 bg-slate-800 text-slate-300 hover:text-white font-semibold rounded-lg text-xs transition cursor-pointer">
+            📊 Relatório de Notas (Por Avaliação / Média / Soma)
+          </button>
+        </div>
+
+        <!-- SUB-ABA A: CONSTRUTOR DE PROVAS & QUESTÕES -->
+        <div id="sub-prova-criar" class="space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- Coluna 1: Criar Prova + Lista de Provas -->
+            <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4 h-fit">
+              <h2 class="text-base font-bold text-emerald-400">1. Nova Avaliação Interna</h2>
+              <form onsubmit="criarProvaInterna(event)" class="space-y-3">
+                <div>
+                  <label class="block text-xs text-slate-400 mb-1">Disciplina:</label>
+                  <select id="prova-disc-id" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white" required></select>
+                </div>
+                <div>
+                  <label class="block text-xs text-slate-400 mb-1">Título da Avaliação:</label>
+                  <input type="text" id="prova-titulo" placeholder="Ex: Avaliação 1 - Hardware e Software" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white" required>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-xs text-slate-400 mb-1">Período:</label>
+                    <select id="prova-periodo" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
+                      <option value="1º Bimestre">1º Bimestre</option>
+                      <option value="2º Bimestre">2º Bimestre</option>
+                      <option value="3º Bimestre">3º Bimestre</option>
+                      <option value="4º Bimestre">4º Bimestre</option>
+                      <option value="1º Trimestre">1º Trimestre</option>
+                      <option value="2º Trimestre">2º Trimestre</option>
+                      <option value="3º Trimestre">3º Trimestre</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs text-slate-400 mb-1">Tempo (min, 0=livre):</label>
+                    <input type="number" id="prova-tempo" min="0" value="0" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
+                  </div>
+                </div>
+                <div class="space-y-1.5 pt-1">
+                  <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                    <input type="checkbox" id="prova-embaralhar" checked class="accent-emerald-500">
+                    Embaralhar questões e alternativas
+                  </label>
+                  <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                    <input type="checkbox" id="prova-mostrar-nota" checked class="accent-emerald-500">
+                    Mostrar nota ao aluno ao finalizar
+                  </label>
+                </div>
+                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg text-xs transition cursor-pointer">
+                  + Criar Prova e Adicionar Questões
+                </button>
+              </form>
+
+              <div class="pt-4 border-t border-slate-800 space-y-2">
+                <h3 class="text-xs font-bold text-slate-300">Suas Avaliações Criadas (clique para editar):</h3>
+                <div id="lista-provas-criadas" class="space-y-2 text-xs max-h-72 overflow-y-auto"></div>
+              </div>
+            </div>
+
+            <!-- Coluna 2 e 3: Editor de Questões com OCR de Foto -->
+            <div class="lg:col-span-2 bg-slate-900 border border-indigo-500/30 p-6 rounded-2xl shadow-xl space-y-5">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-4">
+                <div>
+                  <h2 class="text-base font-bold text-indigo-400">2. Adicionar Questões na Prova</h2>
+                  <p class="text-xs text-slate-400" id="prova-selecionada-label">Selecione ou crie uma avaliação ao lado para inserir questões.</p>
+                </div>
+                <input type="hidden" id="prova-ativa-id">
+              </div>
+
+              <!-- BLOCO OCR: TIRAR FOTO DA QUESTÃO -> TEXTO PURO (SEM SALVAR FOTO) -->
+              <div class="bg-slate-950 border border-dashed border-indigo-500/40 rounded-xl p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span class="text-xs font-bold text-indigo-300 flex items-center gap-1.5">
+                      <i class="fa-solid fa-camera"></i> Reconhecer Questão por Foto (OCR Gratuito)
+                    </span>
+                    <span class="text-[11px] text-slate-400 block">A foto é lida no seu navegador e descartada imediatamente — apenas o texto vai para o banco.</span>
+                  </div>
+                  <label class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3.5 py-2 rounded-lg text-xs cursor-pointer transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-image"></i> Tirar Foto / Escolher Imagem
+                    <input type="file" id="ocr-foto-input" accept="image/*" capture="environment" onchange="processarFotoQuestaoOCR(event)" class="hidden">
+                  </label>
+                </div>
+                <div id="ocr-status-box" class="hidden text-xs text-amber-300 bg-amber-950/40 border border-amber-500/30 p-2.5 rounded-lg"></div>
+              </div>
+
+              <!-- FORMULÁRIO DA QUESTÃO -->
+              <form onsubmit="salvarQuestaoNaProva(event)" class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div class="sm:col-span-2">
+                    <label class="block text-xs text-slate-400 mb-1">Formato da Questão:</label>
+                    <select id="q-tipo" onchange="renderizarCamposTipoQuestao()" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white font-semibold">
+                      <option value="multipla">Múltipla Escolha (A, B, C, D)</option>
+                      <option value="discursiva">Discursiva (Texto + Palavras-chave)</option>
+                      <option value="cruzadinha">Cruzadinha Interativa (Palavras + Dicas)</option>
+                      <option value="vf">Verdadeiro ou Falso (V/F)</option>
+                      <option value="relacionar">Relacionar Colunas (Associação)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs text-slate-400 mb-1">Pontuação / Peso:</label>
+                    <input type="number" id="q-peso" step="0.5" min="0.5" value="2.0" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white" required>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs text-slate-400 mb-1">Enunciado da Questão:</label>
+                  <textarea id="q-enunciado" rows="3" placeholder="Digite ou use o botão de foto acima para preencher automaticamente..." class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-400" required></textarea>
+                </div>
+
+                <!-- IMAGEM OPCIONAL (LINK INTERNET / GOOGLE DRIVE / UPLOAD COMPRIMIDO WEBP) -->
+                <div class="bg-slate-950/70 border border-slate-800 p-3.5 rounded-xl space-y-2.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label class="text-xs font-semibold text-slate-300">Imagem / Gráfico na Questão (Opcional):</label>
+                    <label class="text-[11px] bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 px-2.5 py-1 rounded-lg cursor-pointer">
+                      <i class="fa-solid fa-compress"></i> Enviar arquivo (comprime em WebP ~40KB)
+                      <input type="file" accept="image/*" onchange="comprimirImagemQuestao(event)" class="hidden">
+                    </label>
+                  </div>
+                  <input type="text" id="q-imagem-url" oninput="atualizarPreviewImagemQuestao(this.value)" placeholder="Cole um link da internet (https://...) ou link compartilhado do Google Drive..." class="w-full p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white">
+                  <div id="q-imagem-preview-box" class="hidden flex items-center gap-3 pt-1">
+                    <img id="q-imagem-preview" src="" alt="Prévia" class="h-16 rounded border border-slate-700 object-contain bg-slate-900">
+                    <button type="button" onclick="limparImagemQuestao()" class="text-[11px] text-rose-400 hover:underline cursor-pointer">Remover imagem</button>
+                  </div>
+                </div>
+
+                <!-- CAMPOS DINÂMICOS POR TIPO DE QUESTÃO -->
+                <div id="campos-dinamicos-questao" class="space-y-3"></div>
+
+                <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 rounded-xl text-xs transition cursor-pointer">
+                  💾 Salvar Questão na Avaliação
+                </button>
+              </form>
+
+              <!-- LISTA DE QUESTÕES JÁ SALVAS NA PROVA ATIVA -->
+              <div class="pt-4 border-t border-slate-800 space-y-2">
+                <h3 class="text-xs font-bold text-slate-300">Questões desta Avaliação:</h3>
+                <div id="lista-questoes-prova-ativa" class="space-y-2 text-xs">
+                  <p class="text-slate-500">Nenhuma avaliação selecionada.</p>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- SUB-ABA B: RELATÓRIO DE NOTAS & INFRAÇÕES -->
+        <div id="sub-prova-relatorio" class="hidden space-y-6">
+          <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+              <div>
+                <h2 class="text-lg font-bold text-emerald-400">Relatório de Desempenho & Segurança de Foco</h2>
+                <p class="text-xs text-slate-400">Visualize notas por avaliação individual ou consolide o período por Média ou Soma.</p>
+              </div>
+              <button onclick="exportarRelatorioProvasCSV()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-2 rounded-lg text-xs transition cursor-pointer">
+                📥 Exportar Planilha (CSV)
+              </button>
+            </div>
+
+            <!-- Filtros do Relatório -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Modo do Relatório:</label>
+                <select id="rel-modo" onchange="alternarModoRelatorioProvas()" class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white font-semibold">
+                  <option value="avaliacao">Por Avaliação Individual</option>
+                  <option value="periodo">Consolidado do Período (Média ou Soma)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Turma:</label>
+                <select id="rel-turma" onchange="gerarRelatorioProvas()" class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white"></select>
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Período / Bimestre:</label>
+                <select id="rel-periodo" onchange="atualizarSelectProvasRelatorio()" class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white">
+                  <option value="todos">Todos os Períodos</option>
+                  <option value="1º Bimestre">1º Bimestre</option>
+                  <option value="2º Bimestre">2º Bimestre</option>
+                  <option value="3º Bimestre">3º Bimestre</option>
+                  <option value="4º Bimestre">4º Bimestre</option>
+                  <option value="1º Trimestre">1º Trimestre</option>
+                  <option value="2º Trimestre">2º Trimestre</option>
+                  <option value="3º Trimestre">3º Trimestre</option>
+                </select>
+              </div>
+              <div id="box-rel-avaliacao">
+                <label class="block text-[11px] text-slate-400 mb-1">Avaliação:</label>
+                <select id="rel-prova-id" onchange="gerarRelatorioProvas()" class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white"></select>
+              </div>
+              <div id="box-rel-calculo" class="hidden">
+                <label class="block text-[11px] text-slate-400 mb-1">Cálculo do Período:</label>
+                <select id="rel-calculo-tipo" onchange="gerarRelatorioProvas()" class="w-full p-2.5 bg-slate-950 border border-indigo-500/50 rounded-lg text-xs text-indigo-300 font-bold">
+                  <option value="media">Média das Avaliações</option>
+                  <option value="soma">Soma das Notas</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Tabela de Resultados -->
+            <div id="tabela-relatorio-provas" class="overflow-x-auto pt-2">
+              <p class="text-xs text-slate-500 text-center p-6">Selecione os filtros acima para gerar o relatório.</p>
+            </div>
+          </div>
+        </div>
+
       </section>
 
       <!-- ABA 4: LIBERAÇÃO POR TURMA -->
@@ -240,7 +457,6 @@
       <!-- ABA 5: GESTÃO GERAL & APROVAÇÃO DE ALUNOS -->
       <section id="sec-gestao" class="hidden space-y-6">
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <!-- Criar e Excluir Turmas (EXCLUSIVO ADMIN) -->
           <div id="card-gestao-turmas" class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4">
             <h2 class="text-lg font-bold text-indigo-400">Gerenciar Turmas</h2>
             <form onsubmit="criarTurma(event)" class="flex gap-2">
@@ -250,7 +466,6 @@
             <div id="lista-turmas-gestao" class="space-y-2 text-xs pt-2 max-h-60 overflow-y-auto"></div>
           </div>
 
-          <!-- Mural de Avisos -->
           <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4">
             <h2 class="text-lg font-bold text-amber-400">Publicar Aviso no Mural</h2>
             <form onsubmit="publicarAvisoMural(event)" class="space-y-3">
@@ -266,7 +481,6 @@
           </div>
         </div>
 
-        <!-- Gestão de Alunos (EXCLUSIVO ADMIN) -->
         <div id="card-gestao-alunos" class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-4">
             <div>
@@ -282,7 +496,7 @@
         </div>
       </section>
 
-      <!-- ABA 6: VISÃO DO ALUNO (EMBUTIDA) -->
+      <!-- ABA 6: VISÃO DO ALUNO -->
       <section id="sec-visao-aluno" class="hidden space-y-4">
         <div class="bg-slate-900 border border-emerald-500/30 p-3 rounded-xl flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2 text-xs text-emerald-400 font-semibold">
@@ -297,15 +511,13 @@
         </div>
 
         <div class="w-full rounded-2xl overflow-hidden border border-slate-800 shadow-2xl bg-slate-950" style="height: 82vh;">
-          <iframe id="iframe-visao-aluno" src="about:blank" class="w-full h-full border-0" title="Visão do Aluno"></iframe>
+          <iframe id="iframe-visao-aluno" src="about:blank" allowfullscreen class="w-full h-full border-0" title="Visão do Aluno"></iframe>
         </div>
       </section>
 
-      <!-- ABA 7: VINCULAR PROFESSOR & PERMISSÕES (EXCLUSIVA DA SESSÃO PRINCIPAL / ADMIN) -->
+      <!-- ABA 7: VINCULAR PROFESSOR & PERMISSÕES -->
       <section id="sec-vincular-prof" class="hidden space-y-6">
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          
-          <!-- Coluna Esquerda: Cadastrar Professor + Alterar Senha Admin -->
           <div class="space-y-6">
             <div class="bg-slate-900 border border-amber-500/30 p-6 rounded-2xl shadow-xl space-y-4">
               <div class="flex items-center gap-3 border-b border-slate-800 pb-4">
@@ -341,7 +553,6 @@
               </div>
             </div>
 
-            <!-- Lista de professores vinculados -->
             <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4">
               <div class="flex items-center justify-between border-b border-slate-800 pb-4">
                 <div>
@@ -350,14 +561,12 @@
                 </div>
                 <button onclick="carregarListaProfessores()" class="bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg text-xs text-slate-300 cursor-pointer">🔄 Atualizar</button>
               </div>
-
               <div id="lista-professores-vinculados" class="space-y-3">
                 <div class="text-center p-6 text-slate-500 text-xs">Carregando professores...</div>
               </div>
             </div>
           </div>
 
-          <!-- Coluna Direita: Configuração de Permissões das Abas para Professores Comuns -->
           <div class="bg-slate-900 border border-indigo-500/30 p-6 rounded-2xl shadow-xl space-y-5 h-fit">
             <div class="flex items-center gap-3 border-b border-slate-800 pb-4">
               <div class="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-400 flex items-center justify-center text-lg">
@@ -396,6 +605,14 @@
 
               <label class="flex items-center justify-between p-3.5 bg-slate-950 border border-slate-800 rounded-xl cursor-pointer hover:border-indigo-500/40">
                 <div>
+                  <span class="text-xs font-bold text-white block">📝 Provas & Relatórios</span>
+                  <span class="text-[11px] text-slate-400">Criar avaliações com OCR e acompanhar relatórios de notas</span>
+                </div>
+                <input type="checkbox" id="perm-tab-provas" class="w-4 h-4 accent-indigo-500">
+              </label>
+
+              <label class="flex items-center justify-between p-3.5 bg-slate-950 border border-slate-800 rounded-xl cursor-pointer hover:border-indigo-500/40">
+                <div>
                   <span class="text-xs font-bold text-white block">🔗 Liberação por Turma</span>
                   <span class="text-[11px] text-slate-400">Vincular suas próprias disciplinas às turmas existentes</span>
                 </div>
@@ -405,7 +622,7 @@
               <label class="flex items-center justify-between p-3.5 bg-slate-950 border border-slate-800 rounded-xl cursor-pointer hover:border-indigo-500/40">
                 <div>
                   <span class="text-xs font-bold text-white block">📢 Publicar Avisos no Mural</span>
-                  <span class="text-[11px] text-slate-400">Acesso apenas ao mural de recados (cadastro de turmas/alunos permanece exclusivo do Admin)</span>
+                  <span class="text-[11px] text-slate-400">Acesso apenas ao mural de recados</span>
                 </div>
                 <input type="checkbox" id="perm-tab-gestao" class="w-4 h-4 accent-indigo-500">
               </label>
@@ -413,21 +630,16 @@
               <label class="flex items-center justify-between p-3.5 bg-slate-950 border border-slate-800 rounded-xl cursor-pointer hover:border-indigo-500/40">
                 <div>
                   <span class="text-xs font-bold text-white block">🎮 Visão do Aluno</span>
-                  <span class="text-[11px] text-slate-400">Testar aulas e jogos com a própria conta de professor</span>
+                  <span class="text-[11px] text-slate-400">Testar aulas, provas e jogos com a própria conta</span>
                 </div>
                 <input type="checkbox" id="perm-tab-visao-aluno" class="w-4 h-4 accent-indigo-500">
               </label>
-
-              <div class="p-3 bg-amber-950/30 border border-amber-500/20 rounded-xl text-[11px] text-amber-300">
-                <i class="fa-solid fa-lock mr-1"></i> As abas <strong>Vincular Professor</strong>, <strong>Cadastro/Exclusão de Turmas</strong> e <strong>Cadastro/Edição/Exclusão de Alunos</strong> são bloqueadas automaticamente para professores comuns.
-              </div>
 
               <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 rounded-xl text-xs transition shadow-lg cursor-pointer">
                 💾 Salvar Permissões de Acesso
               </button>
             </form>
           </div>
-
         </div>
       </section>
 
@@ -477,6 +689,20 @@
     </div>
   </div>
 
+  <!-- MODAL CORRIGIR PROVA DO ALUNO & VER INFRAÇÕES -->
+  <div id="modal-corrigir-prova" class="fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-slate-900 border border-emerald-500/40 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 my-8">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-white" id="modal-corr-titulo">Detalhes da Avaliação</h3>
+          <p class="text-xs text-slate-400" id="modal-corr-subtitulo">--</p>
+        </div>
+        <button onclick="document.getElementById('modal-corrigir-prova').classList.add('hidden')" class="text-slate-400 hover:text-white text-xs bg-slate-800 px-2.5 py-1 rounded-lg cursor-pointer">✕</button>
+      </div>
+      <div id="modal-corr-corpo" class="space-y-3 max-h-[65vh] overflow-y-auto pr-1 text-xs"></div>
+    </div>
+  </div>
+
   <script>
     const SUPABASE_URL = 'https://iivgusjzerzqrdgctcvo.supabase.co';
     const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imlpdmd1c2p6ZXJ6cXJkZ2N0Y3ZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0Nzg5NzksImV4cCI6MjEwOTA1NDk3OX0.ewJXSEfaCRGOT9SKiggf6pbrieDNOPgdG39pEoRa5Qc';
@@ -486,11 +712,14 @@
     let visaoAlunoCarregada = false;
     let cacheAlunos = [];
     let cacheTurmas = [];
+    let cacheProvas = [];
+    let cacheRelatorioLinhas = [];
 
     const PERMISSOES_PADRAO = {
       'feed': true,
       'alunos': true,
       'disciplinas': true,
+      'provas': true,
       'turma-disciplinas': true,
       'gestao': false,
       'visao-aluno': true
@@ -531,9 +760,7 @@
     async function carregarPermissoesGlobais() {
       const localPerm = localStorage.getItem('portal_permissoes_professores');
       if (localPerm) {
-        try {
-          permissoesAtivas = { ...PERMISSOES_PADRAO, ...JSON.parse(localPerm) };
-        } catch (e) {}
+        try { permissoesAtivas = { ...PERMISSOES_PADRAO, ...JSON.parse(localPerm) }; } catch (e) {}
       }
 
       try {
@@ -549,7 +776,6 @@
         }
       } catch (e) {}
 
-      // Preenche checkboxes se o Admin estiver logado
       Object.keys(PERMISSOES_PADRAO).forEach(aba => {
         const cb = document.getElementById(`perm-tab-${aba}`);
         if (cb) cb.checked = Boolean(permissoesAtivas[aba]);
@@ -575,7 +801,7 @@
           .upsert([{ chave: 'permissoes_professores', valor: novasPermissoes }], { onConflict: 'chave' });
       } catch (err) {}
 
-      alert('Permissões salvas! Professores sem privilégio de Admin verão apenas as abas marcadas.');
+      alert('Permissões salvas!');
     }
 
     function podeAcessarAba(aba) {
@@ -589,6 +815,7 @@
     // AUTENTICAÇÃO E SESSÃO DO PROFESSOR
     // ==========================================
     document.addEventListener('DOMContentLoaded', async () => {
+      renderizarCamposTipoQuestao();
       const sessaoSalva = sessionStorage.getItem('sessao_professor_ativa');
       if (sessaoSalva) {
         try {
@@ -667,17 +894,14 @@
 
       const isAdmin = professorLogado.is_admin === true;
 
-      // Controle visual estrito de Admin vs Professor Comum
       document.getElementById('header-prof-badge').classList.toggle('hidden', !isAdmin);
       document.getElementById('btn-tab-vincular-prof').classList.toggle('hidden', !isAdmin);
       document.getElementById('sec-vincular-prof').classList.add('hidden');
 
-      // Bloqueia Gestão de Turmas e Gestão de Alunos para não-Admins
       document.getElementById('card-gestao-turmas').classList.toggle('hidden', !isAdmin);
       document.getElementById('card-gestao-alunos').classList.toggle('hidden', !isAdmin);
 
-      // Aplica visibilidade das abas permitidas
-      const abasComuns = ['feed', 'alunos', 'disciplinas', 'turma-disciplinas', 'gestao', 'visao-aluno'];
+      const abasComuns = ['feed', 'alunos', 'disciplinas', 'provas', 'turma-disciplinas', 'gestao', 'visao-aluno'];
       let primeiraAbaPermitida = isAdmin ? 'feed' : null;
 
       abasComuns.forEach(aba => {
@@ -721,7 +945,7 @@
         return;
       }
 
-      const secoes = ['feed', 'alunos', 'disciplinas', 'turma-disciplinas', 'gestao', 'visao-aluno', 'vincular-prof'];
+      const secoes = ['feed', 'alunos', 'disciplinas', 'provas', 'turma-disciplinas', 'gestao', 'visao-aluno', 'vincular-prof'];
       secoes.forEach(s => {
         const el = document.getElementById(`sec-${s}`);
         if (el) el.classList.toggle('hidden', s !== aba);
@@ -743,6 +967,9 @@
       if (aba === 'feed') carregarFeedProfessor();
       if (aba === 'alunos') carregarListaAlunos();
       if (aba === 'disciplinas') carregarDisciplinasAdmin();
+      if (aba === 'provas') {
+        carregarDisciplinasAdmin().then(() => carregarProvasProfessor());
+      }
       if (aba === 'turma-disciplinas') {
         carregarDisciplinasAdmin().then(() => carregarVinculosTurmaDisciplina());
       }
@@ -776,19 +1003,9 @@
         .insert([{ nome: nome, senha: senha, is_admin: false }]);
 
       if (error) {
-        if (error.code === '23505') {
-          return alert('Esta senha já está em uso por outro professor. Escolha uma senha diferente.');
-        }
+        if (error.code === '23505') return alert('Esta senha já está em uso.');
         const locais = obterProfessoresLocais();
-        if (locais.some(p => p.senha === senha)) {
-          return alert('Esta senha já está em uso por outro professor.');
-        }
-        locais.push({
-          id: 'prof-' + Date.now(),
-          nome: nome,
-          senha: senha,
-          is_admin: false
-        });
+        locais.push({ id: 'prof-' + Date.now(), nome, senha, is_admin: false });
         salvarProfessoresLocais(locais);
       }
 
@@ -801,26 +1018,17 @@
     async function alterarMinhaSenhaAdmin(e) {
       e.preventDefault();
       if (professorLogado?.is_admin !== true) return;
-
       const novaSenha = document.getElementById('nova-senha-admin-input').value.trim();
       if (!novaSenha) return;
 
-      const { error } = await _supabase
-        .from('professores')
-        .update({ senha: novaSenha })
-        .eq('id', professorLogado.id);
-
+      const { error } = await _supabase.from('professores').update({ senha: novaSenha }).eq('id', professorLogado.id);
       if (error) {
         const locais = obterProfessoresLocais();
         const idx = locais.findIndex(p => p.id === professorLogado.id);
-        if (idx >= 0) {
-          locais[idx].senha = novaSenha;
-          salvarProfessoresLocais(locais);
-        }
+        if (idx >= 0) { locais[idx].senha = novaSenha; salvarProfessoresLocais(locais); }
       }
-
       document.getElementById('nova-senha-admin-input').value = '';
-      alert('Senha principal atualizada com sucesso!');
+      alert('Senha principal atualizada!');
       carregarListaProfessores();
     }
 
@@ -829,21 +1037,8 @@
       if (!container || professorLogado?.is_admin !== true) return;
 
       let lista = [];
-      const { data, error } = await _supabase
-        .from('professores')
-        .select('*')
-        .order('created_at', { ascending: true });
-
-      if (!error && data) {
-        lista = data;
-      } else {
-        lista = obterProfessoresLocais();
-      }
-
-      if (lista.length === 0) {
-        container.innerHTML = '<p class="text-xs text-slate-500">Nenhum professor vinculado.</p>';
-        return;
-      }
+      const { data, error } = await _supabase.from('professores').select('*').order('created_at', { ascending: true });
+      lista = (!error && data) ? data : obterProfessoresLocais();
 
       container.innerHTML = lista.map(p => `
         <div class="bg-slate-950 border ${p.is_admin ? 'border-amber-500/40' : 'border-slate-800'} p-3.5 rounded-xl flex items-center justify-between gap-2">
@@ -852,15 +1047,9 @@
               <span class="font-bold text-white text-xs">${p.nome}</span>
               ${p.is_admin ? '<span class="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded font-bold">Principal</span>' : ''}
             </div>
-            <div class="text-[11px] text-slate-400 mt-1 font-mono">
-              Senha: <span class="text-indigo-300 font-bold">${p.senha}</span>
-            </div>
+            <div class="text-[11px] text-slate-400 mt-1 font-mono">Senha: <span class="text-indigo-300 font-bold">${p.senha}</span></div>
           </div>
-          ${!p.is_admin ? `
-            <button onclick="removerProfessor('${p.id}')" class="bg-rose-950 hover:bg-rose-900 text-rose-300 border border-rose-800 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer">
-              Remover
-            </button>
-          ` : ''}
+          ${!p.is_admin ? `<button onclick="removerProfessor('${p.id}')" class="bg-rose-950 hover:bg-rose-900 text-rose-300 border border-rose-800 px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer">Remover</button>` : ''}
         </div>
       `).join('');
     }
@@ -869,10 +1058,7 @@
       if (professorLogado?.is_admin !== true) return;
       if (!confirm('Remover o acesso deste professor?')) return;
       const { error } = await _supabase.from('professores').delete().eq('id', id);
-      if (error) {
-        const locais = obterProfessoresLocais().filter(p => p.id !== id);
-        salvarProfessoresLocais(locais);
-      }
+      if (error) salvarProfessoresLocais(obterProfessoresLocais().filter(p => p.id !== id));
       carregarListaProfessores();
     }
 
@@ -890,6 +1076,7 @@
       if (document.getElementById('filtro-turma-alunos')) document.getElementById('filtro-turma-alunos').innerHTML = opcoesComTodas;
       if (document.getElementById('vinc-turma-id')) document.getElementById('vinc-turma-id').innerHTML = opcoes;
       if (document.getElementById('aviso-turma-id')) document.getElementById('aviso-turma-id').innerHTML = `<option value="">Todas as Turmas (Geral)</option>` + opcoes;
+      if (document.getElementById('rel-turma')) document.getElementById('rel-turma').innerHTML = opcoesComTodas;
     }
 
     async function carregarFeedProfessor() {
@@ -907,7 +1094,6 @@
         return;
       }
 
-      // Busca perfis para cruzar nomes e turmas sem depender de join rígido
       const { data: profiles } = await _supabase.from('profiles').select('id, nome_completo, turma_id');
       const profMap = {};
       (profiles || []).forEach(pr => { profMap[String(pr.id)] = pr; });
@@ -951,13 +1137,11 @@
     }
 
     // ==========================================
-    // ACOMPANHAMENTO DE ALUNOS (CORRIGIDO)
+    // ACOMPANHAMENTO DE ALUNOS
     // ==========================================
     async function carregarListaAlunos() {
       const container = document.getElementById('lista-alunos-container');
       if (!container) return;
-
-      container.innerHTML = `<div class="col-span-full text-center p-8 text-slate-500 text-xs">Carregando alunos...</div>`;
 
       const turmaFiltro = document.getElementById('filtro-turma-alunos')?.value || 'todas';
       const busca = (document.getElementById('busca-nome-aluno')?.value || '').toLowerCase().trim();
@@ -968,7 +1152,7 @@
         .order('nome_completo', { ascending: true });
 
       if (error) {
-        container.innerHTML = `<div class="col-span-full text-center p-8 text-rose-400 text-xs">Erro ao carregar alunos: ${error.message}</div>`;
+        container.innerHTML = `<div class="col-span-full text-center p-8 text-rose-400 text-xs">Erro: ${error.message}</div>`;
         return;
       }
 
@@ -983,7 +1167,7 @@
       });
 
       if (filtrados.length === 0) {
-        container.innerHTML = `<div class="col-span-full text-center p-8 text-slate-500 text-xs">Nenhum aluno encontrado com os filtros atuais.</div>`;
+        container.innerHTML = `<div class="col-span-full text-center p-8 text-slate-500 text-xs">Nenhum aluno encontrado.</div>`;
         return;
       }
 
@@ -1005,41 +1189,40 @@
     async function inspecionarAlunoPorId(alunoId) {
       const aluno = cacheAlunos.find(a => String(a.id) === String(alunoId));
       const turmaObj = cacheTurmas.find(t => String(t.id) === String(aluno?.turma_id));
-      const nome = aluno?.nome_completo || 'Aluno';
-      const turma = turmaObj?.nome || 'Sem Turma';
-
       const painel = document.getElementById('painel-detalhe-aluno');
       painel.classList.remove('hidden');
-      document.getElementById('detalhe-aluno-nome').innerText = nome;
-      document.getElementById('detalhe-aluno-turma').innerText = turma;
+      document.getElementById('detalhe-aluno-nome').innerText = aluno?.nome_completo || 'Aluno';
+      document.getElementById('detalhe-aluno-turma').innerText = turmaObj?.nome || 'Sem Turma';
 
       const conteudo = document.getElementById('detalhe-aluno-conteudo');
       conteudo.innerHTML = `<p class="text-xs text-slate-400">Buscando histórico...</p>`;
 
-      let progs = [];
-      let resps = [];
-
-      try {
-        const { data: dProgs } = await _supabase.from('se_progresso').select('*').eq('aluno_id', alunoId);
-        progs = dProgs || [];
-      } catch (e) {}
-
-      try {
-        const { data: dResps } = await _supabase.from('se_respostas').select('*').eq('aluno_id', alunoId);
-        resps = dResps || [];
-      } catch (e) {}
+      const { data: progs } = await _supabase.from('se_progresso').select('*').eq('aluno_id', alunoId);
+      const { data: provasResp } = await _supabase
+        .from('prova_respostas')
+        .select('*, disciplina_provas(titulo, periodo)')
+        .eq('aluno_id', alunoId);
 
       let html = `<div class="space-y-2"><h4 class="text-xs font-bold text-indigo-400 uppercase">Progresso nos Módulos:</h4>`;
-      if (progs.length > 0) {
+      if (progs && progs.length > 0) {
         html += progs.map(p => `<div class="bg-slate-950 p-3 rounded-lg border border-slate-800 text-xs flex justify-between"><span>${p.modulo_id}</span><strong class="text-emerald-400">${p.status} (${p.etapa_atual || 0}/${p.total_etapas || 4})</strong></div>`).join('');
       } else {
         html += `<p class="text-xs text-slate-500">Nenhum módulo iniciado.</p>`;
       }
       html += `</div>`;
 
-      if (resps.length > 0) {
-        html += `<div class="space-y-2 pt-3 border-t border-slate-800"><h4 class="text-xs font-bold text-amber-400 uppercase">Respostas Enviadas:</h4>`;
-        html += resps.map(r => `<div class="bg-slate-950 p-3 rounded-lg border border-slate-800 text-xs space-y-1"><div class="text-slate-400">${r.pergunta || r.modulo_id}</div><div class="text-white font-medium">${r.resposta}</div></div>`).join('');
+      if (provasResp && provasResp.length > 0) {
+        html += `<div class="space-y-2 pt-3 border-t border-slate-800"><h4 class="text-xs font-bold text-emerald-400 uppercase">Avaliações Realizadas:</h4>`;
+        html += provasResp.map(r => `
+          <div class="bg-slate-950 p-3 rounded-lg border border-slate-800 text-xs flex justify-between items-center">
+            <div>
+              <span class="font-bold text-white">${r.disciplina_provas?.titulo || 'Avaliação'}</span>
+              <span class="text-[10px] text-slate-400 ml-2">(${r.disciplina_provas?.periodo || ''})</span>
+              ${r.alertas_aba > 0 ? `<span class="ml-2 text-[10px] bg-rose-950 text-rose-300 border border-rose-800 px-2 py-0.5 rounded">⚠️ ${r.alertas_aba} infração (${r.tempo_fora_segundos || 0}s fora)</span>` : ''}
+            </div>
+            <strong class="text-emerald-400 text-sm">${Number(r.nota_final || 0).toFixed(1)}</strong>
+          </div>
+        `).join('');
         html += `</div>`;
       }
 
@@ -1048,21 +1231,16 @@
     }
 
     // ==========================================
-    // DISCIPLINAS (ISOLADAS POR PROFESSOR)
+    // DISCIPLINAS
     // ==========================================
     async function filtrarDisciplinasDoProfessor(todasDisciplinas) {
-      const isAdmin = professorLogado?.is_admin === true;
-      if (isAdmin) return todasDisciplinas;
-
+      if (professorLogado?.is_admin === true) return todasDisciplinas;
       const donosLocais = obterDonosDisciplinasLocais();
       const meuId = String(professorLogado.id);
-
-      return todasDisciplinas.filter(d => {
-        if (d.professor_id && String(d.professor_id) === meuId) return true;
-        const donoLocal = donosLocais[String(d.id)];
-        if (donoLocal && String(donoLocal.professor_id) === meuId) return true;
-        return false;
-      });
+      return todasDisciplinas.filter(d =>
+        (d.professor_id && String(d.professor_id) === meuId) ||
+        (donosLocais[String(d.id)] && String(donosLocais[String(d.id)].professor_id) === meuId)
+      );
     }
 
     async function criarDisciplina(e) {
@@ -1071,37 +1249,20 @@
       const descricao = document.getElementById('disc-descricao').value.trim();
       if (!nome) return;
 
-      // Tenta inserir já com professor_id e professor_nome
       let { data, error } = await _supabase
         .from('disciplinas')
-        .insert([{
-          nome,
-          descricao,
-          professor_id: String(professorLogado.id),
-          professor_nome: professorLogado.nome
-        }])
+        .insert([{ nome, descricao, professor_id: String(professorLogado.id), professor_nome: professorLogado.nome }])
         .select()
         .single();
 
-      // Se a coluna professor_id ainda não existir no Supabase, insere nos campos padrão e guarda dono localmente
       if (error) {
-        const resFallback = await _supabase
-          .from('disciplinas')
-          .insert([{ nome, descricao }])
-          .select()
-          .single();
+        const resFallback = await _supabase.from('disciplinas').insert([{ nome, descricao }]).select().single();
         data = resFallback.data;
         error = resFallback.error;
       }
 
-      if (error) {
-        alert('Erro ao cadastrar disciplina: ' + error.message);
-        return;
-      }
-
-      if (data && data.id) {
-        salvarDonoDisciplinaLocal(data.id, professorLogado.id, professorLogado.nome);
-      }
+      if (error) return alert('Erro ao cadastrar disciplina: ' + error.message);
+      if (data && data.id) salvarDonoDisciplinaLocal(data.id, professorLogado.id, professorLogado.nome);
 
       document.getElementById('disc-nome').value = '';
       document.getElementById('disc-descricao').value = '';
@@ -1114,31 +1275,22 @@
       const donosLocais = obterDonosDisciplinasLocais();
       const isAdmin = professorLogado?.is_admin === true;
 
-      const sub = document.getElementById('subtitulo-minhas-disciplinas');
-      if (sub) {
-        sub.innerText = isAdmin
-          ? 'Como Administrador, você visualiza todas as disciplinas cadastradas no portal.'
-          : 'Você visualiza e gerencia apenas as disciplinas registradas na sua sessão.';
-      }
-
       const lista = document.getElementById('lista-disciplinas-admin');
       if (lista) {
-        if (discs.length === 0) {
-          lista.innerHTML = `<p class="text-slate-500 text-xs">Nenhuma disciplina registrada por você ainda.</p>`;
-        } else {
-          lista.innerHTML = discs.map(d => {
-            const criador = d.professor_nome || donosLocais[String(d.id)]?.professor_nome || 'Admin';
-            return `
-              <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800 flex justify-between items-center gap-2">
-                <div>
-                  <span class="font-bold text-white">${d.nome}</span>
-                  ${isAdmin ? `<span class="ml-2 text-[10px] bg-indigo-950 text-indigo-300 border border-indigo-800 px-2 py-0.5 rounded">${criador}</span>` : ''}
+        lista.innerHTML = discs.length === 0
+          ? `<p class="text-slate-500 text-xs">Nenhuma disciplina registrada por você ainda.</p>`
+          : discs.map(d => {
+              const criador = d.professor_nome || donosLocais[String(d.id)]?.professor_nome || 'Admin';
+              return `
+                <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800 flex justify-between items-center gap-2">
+                  <div>
+                    <span class="font-bold text-white">${d.nome}</span>
+                    ${isAdmin ? `<span class="ml-2 text-[10px] bg-indigo-950 text-indigo-300 border border-indigo-800 px-2 py-0.5 rounded">${criador}</span>` : ''}
+                  </div>
+                  <button onclick="excluirDisciplina('${d.id}')" class="text-rose-400 hover:text-rose-300 text-xs cursor-pointer">Excluir</button>
                 </div>
-                <button onclick="excluirDisciplina('${d.id}')" class="text-rose-400 hover:text-rose-300 text-xs cursor-pointer">Excluir</button>
-              </div>
-            `;
-          }).join('');
-        }
+              `;
+            }).join('');
       }
 
       const opcoes = discs.length > 0
@@ -1147,6 +1299,7 @@
 
       if (document.getElementById('mat-disc-id')) document.getElementById('mat-disc-id').innerHTML = opcoes;
       if (document.getElementById('vinc-disc-id')) document.getElementById('vinc-disc-id').innerHTML = opcoes;
+      if (document.getElementById('prova-disc-id')) document.getElementById('prova-disc-id').innerHTML = opcoes;
     }
 
     async function excluirDisciplina(id) {
@@ -1174,6 +1327,646 @@
       document.getElementById('mat-url').value = '';
     }
 
+    // ==========================================
+    // SISTEMA DE PROVAS (OCR FOTO -> TEXTO + 5 TIPOS + RELATÓRIOS)
+    // ==========================================
+    function alternarSubAbaProvas(sub) {
+      const isCriar = sub === 'criar';
+      document.getElementById('sub-prova-criar').classList.toggle('hidden', !isCriar);
+      document.getElementById('sub-prova-relatorio').classList.toggle('hidden', isCriar);
+
+      document.getElementById('btn-sub-prova-criar').className = isCriar
+        ? 'px-4 py-2 bg-emerald-600 text-white font-bold rounded-lg text-xs transition cursor-pointer'
+        : 'px-4 py-2 bg-slate-800 text-slate-300 hover:text-white font-semibold rounded-lg text-xs transition cursor-pointer';
+
+      document.getElementById('btn-sub-prova-relatorio').className = !isCriar
+        ? 'px-4 py-2 bg-indigo-600 text-white font-bold rounded-lg text-xs transition cursor-pointer'
+        : 'px-4 py-2 bg-slate-800 text-slate-300 hover:text-white font-semibold rounded-lg text-xs transition cursor-pointer';
+
+      if (!isCriar) {
+        atualizarSelectProvasRelatorio();
+      }
+    }
+
+    async function criarProvaInterna(e) {
+      e.preventDefault();
+      const disciplina_id = document.getElementById('prova-disc-id').value;
+      const titulo = document.getElementById('prova-titulo').value.trim();
+      const periodo = document.getElementById('prova-periodo').value;
+      const tempo_minutos = parseInt(document.getElementById('prova-tempo').value || '0', 10);
+      const embaralhar = document.getElementById('prova-embaralhar').checked;
+      const mostrar_nota_imediata = document.getElementById('prova-mostrar-nota').checked;
+
+      if (!disciplina_id || !titulo) return alert('Selecione a disciplina e informe o título da avaliação.');
+
+      const { data, error } = await _supabase
+        .from('disciplina_provas')
+        .insert([{
+          disciplina_id,
+          titulo,
+          link_prova: 'INTERNA',
+          periodo,
+          tempo_minutos,
+          embaralhar,
+          mostrar_nota_imediata
+        }])
+        .select()
+        .single();
+
+      if (error) return alert('Erro ao criar avaliação: ' + error.message);
+
+      document.getElementById('prova-titulo').value = '';
+      await carregarProvasProfessor();
+      if (data?.id) selecionarProvaParaEditar(data.id);
+    }
+
+    async function carregarProvasProfessor() {
+      const { data: todasDiscs } = await _supabase.from('disciplinas').select('id, nome, professor_id');
+      const minhasDiscs = await filtrarDisciplinasDoProfessor(todasDiscs || []);
+      const idsPermitidos = new Set(minhasDiscs.map(d => String(d.id)));
+      const discMap = {};
+      minhasDiscs.forEach(d => { discMap[String(d.id)] = d.nome; });
+
+      const { data: provas } = await _supabase
+        .from('disciplina_provas')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      cacheProvas = (provas || []).filter(p =>
+        (professorLogado?.is_admin === true || idsPermitidos.has(String(p.disciplina_id))) &&
+        p.link_prova === 'INTERNA'
+      );
+
+      const box = document.getElementById('lista-provas-criadas');
+      if (box) {
+        if (cacheProvas.length === 0) {
+          box.innerHTML = `<p class="text-slate-500">Nenhuma avaliação interna criada ainda.</p>`;
+        } else {
+          box.innerHTML = cacheProvas.map(p => `
+            <div onclick="selecionarProvaParaEditar('${p.id}')" class="bg-slate-950 hover:border-indigo-500/60 border border-slate-800 p-3 rounded-xl cursor-pointer flex items-center justify-between gap-2">
+              <div>
+                <div class="font-bold text-white">${p.titulo}</div>
+                <div class="text-[10px] text-indigo-400">${discMap[String(p.disciplina_id)] || 'Disciplina'} • ${p.periodo || '1º Bimestre'}</div>
+              </div>
+              <button type="button" onclick="event.stopPropagation(); excluirProvaInterna('${p.id}')" class="text-rose-400 hover:text-rose-300 px-2 py-1 cursor-pointer">🗑️</button>
+            </div>
+          `).join('');
+        }
+      }
+    }
+
+    async function excluirProvaInterna(provaId) {
+      if (!confirm('Excluir esta avaliação e todas as suas questões/notas?')) return;
+      await _supabase.from('disciplina_provas').delete().eq('id', provaId);
+      if (document.getElementById('prova-ativa-id').value === provaId) {
+        document.getElementById('prova-ativa-id').value = '';
+        document.getElementById('prova-selecionada-label').innerText = 'Selecione ou crie uma avaliação ao lado para inserir questões.';
+        document.getElementById('lista-questoes-prova-ativa').innerHTML = '';
+      }
+      await carregarProvasProfessor();
+    }
+
+    async function selecionarProvaParaEditar(provaId) {
+      const prova = cacheProvas.find(p => String(p.id) === String(provaId));
+      if (!prova) return;
+
+      document.getElementById('prova-ativa-id').value = prova.id;
+      document.getElementById('prova-selecionada-label').innerHTML = `Editando: <strong class="text-emerald-400">${prova.titulo}</strong> (${prova.periodo || '1º Bimestre'})`;
+      await carregarQuestoesDaProvaAtiva(prova.id);
+    }
+
+    async function carregarQuestoesDaProvaAtiva(provaId) {
+      const box = document.getElementById('lista-questoes-prova-ativa');
+      const { data: questoes } = await _supabase
+        .from('prova_questoes')
+        .select('*')
+        .eq('prova_id', provaId)
+        .order('ordem', { ascending: true });
+
+      if (!questoes || questoes.length === 0) {
+        box.innerHTML = `<p class="text-slate-500">Nenhuma questão cadastrada nesta avaliação ainda.</p>`;
+        return;
+      }
+
+      const nomesTipos = {
+        multipla: 'Múltipla Escolha',
+        discursiva: 'Discursiva',
+        cruzadinha: 'Cruzadinha',
+        vf: 'Verdadeiro/Falso',
+        relacionar: 'Relacionar Colunas'
+      };
+
+      box.innerHTML = questoes.map((q, idx) => `
+        <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl flex items-start justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] font-bold bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded">Q${idx + 1} • ${nomesTipos[q.tipo] || q.tipo}</span>
+              <span class="text-[10px] text-emerald-400 font-bold">Peso: ${q.peso}</span>
+              ${q.imagem_url ? `<span class="text-[10px] text-cyan-400">🖼️ Com imagem</span>` : ''}
+            </div>
+            <p class="text-slate-200 leading-relaxed">${q.enunciado}</p>
+          </div>
+          <button onclick="excluirQuestaoProva('${q.id}', '${provaId}')" class="text-rose-400 hover:text-rose-300 text-xs shrink-0 cursor-pointer">Remover</button>
+        </div>
+      `).join('');
+    }
+
+    async function excluirQuestaoProva(questaoId, provaId) {
+      await _supabase.from('prova_questoes').delete().eq('id', questaoId);
+      await carregarQuestoesDaProvaAtiva(provaId);
+    }
+
+    // OCR DA FOTO NO NAVEGADOR (Tesseract.js - sem salvar imagem)
+    async function processarFotoQuestaoOCR(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const statusBox = document.getElementById('ocr-status-box');
+      statusBox.classList.remove('hidden');
+      statusBox.innerText = '⏳ Lendo texto da imagem no navegador (isso leva alguns segundos)...';
+
+      try {
+        const result = await Tesseract.recognize(file, 'por', {
+          logger: m => {
+            if (m.status === 'recognizing text') {
+              statusBox.innerText = `⏳ Reconhecendo texto: ${Math.round((m.progress || 0) * 100)}%`;
+            }
+          }
+        });
+
+        const textoBruto = (result?.data?.text || '').trim();
+        event.target.value = ''; // descarta o arquivo imediatamente
+
+        if (!textoBruto) {
+          statusBox.innerText = '⚠️ Não foi possível identificar texto nítido na foto. Tente aproximar mais a câmera.';
+          return;
+        }
+
+        // Separa enunciado e alternativas A) B) C) D) automaticamente
+        const linhas = textoBruto.split('\n').map(l => l.trim()).filter(Boolean);
+        const enunciadoLinhas = [];
+        const alternativasDetectadas = [];
+
+        linhas.forEach(linha => {
+          const matchAlt = linha.match(/^[\(\[]?([A-Da-d])[\)\.\-\]]\s*(.+)$/);
+          if (matchAlt) {
+            alternativasDetectadas.push(matchAlt[2].trim());
+          } else {
+            enunciadoLinhas.push(linha);
+          }
+        });
+
+        document.getElementById('q-enunciado').value = enunciadoLinhas.join(' ');
+
+        if (alternativasDetectadas.length >= 2) {
+          document.getElementById('q-tipo').value = 'multipla';
+          renderizarCamposTipoQuestao();
+          alternativasDetectadas.slice(0, 4).forEach((alt, i) => {
+            const inp = document.getElementById(`q-alt-${i}`);
+            if (inp) inp.value = alt;
+          });
+          statusBox.innerText = `✅ Texto extraído! Enunciado e ${Math.min(4, alternativasDetectadas.length)} alternativas preenchidos (marque a correta abaixo).`;
+        } else {
+          statusBox.innerText = '✅ Texto extraído para o enunciado! Revise o texto e escolha o formato da questão.';
+        }
+      } catch (err) {
+        statusBox.innerText = '❌ Erro ao ler imagem: ' + (err.message || 'falha no OCR');
+      }
+    }
+
+    // TRATAMENTO DE IMAGEM DA QUESTÃO (Link Internet / Google Drive / WebP Comprimido)
+    function normalizarLinkImagemQuestao(url) {
+      const limpo = (url || '').trim();
+      if (!limpo) return '';
+
+      // Converte link de compartilhamento do Google Drive para exibição direta
+      const matchDrive = limpo.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=)([a-zA-Z0-9_-]+)/);
+      if (matchDrive && matchDrive[1]) {
+        return `https://drive.google.com/thumbnail?id=${matchDrive[1]}&sz=w1000`;
+      }
+      return limpo;
+    }
+
+    function atualizarPreviewImagemQuestao(valor) {
+      const normalizado = normalizarLinkImagemQuestao(valor);
+      const box = document.getElementById('q-imagem-preview-box');
+      const img = document.getElementById('q-imagem-preview');
+      if (normalizado && (normalizado.startsWith('http') || normalizado.startsWith('data:image/'))) {
+        img.src = normalizado;
+        box.classList.remove('hidden');
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+
+    function limparImagemQuestao() {
+      document.getElementById('q-imagem-url').value = '';
+      document.getElementById('q-imagem-preview-box').classList.add('hidden');
+    }
+
+    function comprimirImagemQuestao(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        const img = new Image();
+        img.onload = function() {
+          const maxW = 640;
+          const scale = img.width > maxW ? (maxW / img.width) : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          const webpDataUrl = canvas.toDataURL('image/webp', 0.65);
+          document.getElementById('q-imagem-url').value = webpDataUrl;
+          atualizarPreviewImagemQuestao(webpDataUrl);
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    function renderizarCamposTipoQuestao() {
+      const tipo = document.getElementById('q-tipo')?.value || 'multipla';
+      const box = document.getElementById('campos-dinamicos-questao');
+      if (!box) return;
+
+      if (tipo === 'multipla') {
+        box.innerHTML = `
+          <div class="space-y-2 bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+            <label class="block text-xs font-bold text-emerald-400">Alternativas (selecione a bolinha da correta):</label>
+            ${['A', 'B', 'C', 'D'].map((letra, i) => `
+              <div class="flex items-center gap-2">
+                <input type="radio" name="q-correta" value="${i}" ${i === 0 ? 'checked' : ''} class="accent-emerald-500">
+                <span class="text-xs font-bold text-slate-400 w-4">${letra})</span>
+                <input type="text" id="q-alt-${i}" placeholder="Texto da alternativa ${letra}" class="flex-1 p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white" required>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (tipo === 'discursiva') {
+        box.innerHTML = `
+          <div class="space-y-2 bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+            <label class="block text-xs font-bold text-amber-400">Palavras-chave esperadas (separadas por vírgula — gera pré-nota automática):</label>
+            <input type="text" id="q-disc-chaves" placeholder="Ex: hardware, placa-mãe, processador, memória" class="w-full p-2.5 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white">
+            <label class="block text-xs text-slate-400">Resposta esperada (referência para o professor):</label>
+            <textarea id="q-disc-modelo" rows="2" placeholder="Opcional..." class="w-full p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white"></textarea>
+          </div>
+        `;
+      } else if (tipo === 'cruzadinha') {
+        box.innerHTML = `
+          <div class="space-y-2 bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+            <label class="block text-xs font-bold text-indigo-400">Palavras & Dicas da Cruzadinha (mínimo 2 palavras sem espaço):</label>
+            ${[0, 1, 2, 3].map(i => `
+              <div class="grid grid-cols-3 gap-2">
+                <input type="text" id="q-cruz-pal-${i}" placeholder="PALAVRA ${i + 1}" class="p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white uppercase" ${i < 2 ? 'required' : ''}>
+                <input type="text" id="q-cruz-dica-${i}" placeholder="Dica para a palavra ${i + 1}" class="col-span-2 p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white" ${i < 2 ? 'required' : ''}>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (tipo === 'vf') {
+        box.innerHTML = `
+          <div class="space-y-2 bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+            <label class="block text-xs font-bold text-cyan-400">Afirmações de Verdadeiro ou Falso:</label>
+            ${[0, 1, 2, 3].map(i => `
+              <div class="flex items-center gap-2">
+                <input type="text" id="q-vf-txt-${i}" placeholder="Afirmação ${i + 1}" class="flex-1 p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white" ${i < 2 ? 'required' : ''}>
+                <select id="q-vf-val-${i}" class="p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white">
+                  <option value="true">Verdadeiro (V)</option>
+                  <option value="false">Falso (F)</option>
+                </select>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (tipo === 'relacionar') {
+        box.innerHTML = `
+          <div class="space-y-2 bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+            <label class="block text-xs font-bold text-purple-400">Pares para Relacionar Colunas (Conceito ↔ Definição):</label>
+            ${[0, 1, 2, 3].map(i => `
+              <div class="grid grid-cols-2 gap-2">
+                <input type="text" id="q-rel-esq-${i}" placeholder="Coluna A (${i + 1})" class="p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white" ${i < 2 ? 'required' : ''}>
+                <input type="text" id="q-rel-dir-${i}" placeholder="Coluna B correspondente (${i + 1})" class="p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white" ${i < 2 ? 'required' : ''}>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+    }
+
+    async function salvarQuestaoNaProva(e) {
+      e.preventDefault();
+      const provaId = document.getElementById('prova-ativa-id').value;
+      if (!provaId) return alert('Primeiro crie ou selecione uma avaliação na coluna à esquerda.');
+
+      const provaObj = cacheProvas.find(p => String(p.id) === String(provaId));
+      const tipo = document.getElementById('q-tipo').value;
+      const peso = parseFloat(document.getElementById('q-peso').value || '1');
+      const enunciado = document.getElementById('q-enunciado').value.trim();
+      const imagem_url = normalizarLinkImagemQuestao(document.getElementById('q-imagem-url').value);
+
+      let dados_json = {};
+
+      if (tipo === 'multipla') {
+        const alternativas = [0, 1, 2, 3].map(i => document.getElementById(`q-alt-${i}`).value.trim());
+        const correta = parseInt(document.querySelector('input[name="q-correta"]:checked')?.value || '0', 10);
+        dados_json = { alternativas, correta };
+      } else if (tipo === 'discursiva') {
+        const chavesRaw = document.getElementById('q-disc-chaves').value;
+        const palavras_chave = chavesRaw.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+        const resposta_modelo = document.getElementById('q-disc-modelo').value.trim();
+        dados_json = { palavras_chave, resposta_modelo };
+      } else if (tipo === 'cruzadinha') {
+        const itens = [];
+        for (let i = 0; i < 4; i++) {
+          const pal = (document.getElementById(`q-cruz-pal-${i}`)?.value || '').trim().toUpperCase().replace(/[^A-ZÀ-Ú]/g, '');
+          const dica = (document.getElementById(`q-cruz-dica-${i}`)?.value || '').trim();
+          if (pal && dica) itens.push({ palavra: pal, dica });
+        }
+        if (itens.length < 2) return alert('Informe pelo menos 2 palavras e dicas para a cruzadinha.');
+        dados_json = { itens };
+      } else if (tipo === 'vf') {
+        const afirmacoes = [];
+        for (let i = 0; i < 4; i++) {
+          const texto = (document.getElementById(`q-vf-txt-${i}`)?.value || '').trim();
+          const correta = document.getElementById(`q-vf-val-${i}`)?.value === 'true';
+          if (texto) afirmacoes.push({ texto, correta });
+        }
+        dados_json = { afirmacoes };
+      } else if (tipo === 'relacionar') {
+        const pares = [];
+        for (let i = 0; i < 4; i++) {
+          const esquerda = (document.getElementById(`q-rel-esq-${i}`)?.value || '').trim();
+          const direita = (document.getElementById(`q-rel-dir-${i}`)?.value || '').trim();
+          if (esquerda && direita) pares.push({ esquerda, direita });
+        }
+        dados_json = { pares };
+      }
+
+      const { data: existentes } = await _supabase.from('prova_questoes').select('id').eq('prova_id', provaId);
+      const ordem = (existentes?.length || 0) + 1;
+
+      const { error } = await _supabase.from('prova_questoes').insert([{
+        prova_id: provaId,
+        disciplina_id: provaObj?.disciplina_id || null,
+        tipo,
+        enunciado,
+        imagem_url: imagem_url || null,
+        dados_json,
+        peso,
+        ordem
+      }]);
+
+      if (error) return alert('Erro ao salvar questão: ' + error.message);
+
+      document.getElementById('q-enunciado').value = '';
+      limparImagemQuestao();
+      renderizarCamposTipoQuestao();
+      await carregarQuestoesDaProvaAtiva(provaId);
+    }
+
+    // ==========================================
+    // RELATÓRIOS DE PROVAS (POR AVALIAÇÃO / MÉDIA / SOMA)
+    // ==========================================
+    function alternarModoRelatorioProvas() {
+      const modo = document.getElementById('rel-modo').value;
+      document.getElementById('box-rel-avaliacao').classList.toggle('hidden', modo !== 'avaliacao');
+      document.getElementById('box-rel-calculo').classList.toggle('hidden', modo !== 'periodo');
+      gerarRelatorioProvas();
+    }
+
+    function atualizarSelectProvasRelatorio() {
+      const periodo = document.getElementById('rel-periodo').value;
+      const filtradas = cacheProvas.filter(p => periodo === 'todos' || (p.periodo || '1º Bimestre') === periodo);
+      const sel = document.getElementById('rel-prova-id');
+      sel.innerHTML = filtradas.length === 0
+        ? `<option value="">Nenhuma avaliação neste período</option>`
+        : filtradas.map(p => `<option value="${p.id}">${p.titulo} (${p.periodo || '1º Bimestre'})</option>`).join('');
+      gerarRelatorioProvas();
+    }
+
+    async function gerarRelatorioProvas() {
+      const container = document.getElementById('tabela-relatorio-provas');
+      const modo = document.getElementById('rel-modo').value;
+      const turmaId = document.getElementById('rel-turma').value;
+      const periodo = document.getElementById('rel-periodo').value;
+
+      if (cacheAlunos.length === 0) {
+        const { data: al } = await _supabase.from('profiles').select('*').order('nome_completo');
+        cacheAlunos = al || [];
+      }
+
+      const alunosFiltrados = cacheAlunos.filter(a => turmaId === 'todas' || String(a.turma_id) === String(turmaId));
+      const turmaMap = {};
+      cacheTurmas.forEach(t => { turmaMap[String(t.id)] = t.nome; });
+
+      if (modo === 'avaliacao') {
+        const provaId = document.getElementById('rel-prova-id').value;
+        if (!provaId) {
+          container.innerHTML = `<p class="text-xs text-slate-500 text-center p-6">Selecione uma avaliação.</p>`;
+          return;
+        }
+
+        const { data: respostas } = await _supabase.from('prova_respostas').select('*').eq('prova_id', provaId);
+        const respMap = {};
+        (respostas || []).forEach(r => { respMap[String(r.aluno_id)] = r; });
+
+        cacheRelatorioLinhas = alunosFiltrados.map(a => {
+          const r = respMap[String(a.id)];
+          return {
+            aluno: a.nome_completo,
+            turma: turmaMap[String(a.turma_id)] || 'Sem Turma',
+            status: r ? (r.status === 'corrigida' ? 'Corrigida' : 'Enviada') : 'Não realizou',
+            infracoes: r ? `${r.alertas_aba || 0} (${r.tempo_fora_segundos || 0}s)` : '-',
+            nota: r ? Number(r.nota_final || 0).toFixed(2) : '0.00'
+          };
+        });
+
+        container.innerHTML = `
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-800 text-slate-400">
+                <th class="p-3">Aluno</th>
+                <th class="p-3">Turma</th>
+                <th class="p-3">Situação</th>
+                <th class="p-3">Infrações / Tempo Fora</th>
+                <th class="p-3">Nota Final</th>
+                <th class="p-3 text-right">Ações</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/60">
+              ${alunosFiltrados.map(a => {
+                const r = respMap[String(a.id)];
+                const infracaoBadge = r && r.alertas_aba > 0
+                  ? `<span class="bg-rose-950 text-rose-300 border border-rose-800 px-2 py-0.5 rounded font-bold">⚠️ ${r.alertas_aba}x (${r.tempo_fora_segundos || 0}s)</span>`
+                  : `<span class="text-slate-500">0</span>`;
+
+                return `
+                  <tr class="hover:bg-slate-950/60">
+                    <td class="p-3 font-bold text-white">${a.nome_completo}</td>
+                    <td class="p-3 text-slate-400">${turmaMap[String(a.turma_id)] || 'Sem Turma'}</td>
+                    <td class="p-3">${r ? `<span class="text-emerald-400 font-semibold">Entregue</span>` : `<span class="text-slate-500">Pendente</span>`}</td>
+                    <td class="p-3">${infracaoBadge}</td>
+                    <td class="p-3 font-extrabold text-emerald-400 text-sm">${r ? Number(r.nota_final || 0).toFixed(2) : '--'}</td>
+                    <td class="p-3 text-right">
+                      ${r ? `<button onclick="abrirModalCorrigirProva('${r.id}')" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1 rounded-lg font-bold cursor-pointer">Revisar / Ajustar Nota</button>` : '-'}
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        `;
+      } else {
+        // MODO CONSOLIDADO DO PERÍODO (MÉDIA OU SOMA)
+        const tipoCalculo = document.getElementById('rel-calculo-tipo').value; // 'media' | 'soma'
+        const provasPeriodo = cacheProvas.filter(p => periodo === 'todos' || (p.periodo || '1º Bimestre') === periodo);
+        const idsProvas = provasPeriodo.map(p => p.id);
+
+        if (idsProvas.length === 0) {
+          container.innerHTML = `<p class="text-xs text-slate-500 text-center p-6">Nenhuma avaliação encontrada para o período selecionado.</p>`;
+          return;
+        }
+
+        const { data: todasResps } = await _supabase.from('prova_respostas').select('*').in('prova_id', idsProvas);
+
+        cacheRelatorioLinhas = alunosFiltrados.map(a => {
+          const notasAluno = provasPeriodo.map(p => {
+            const r = (todasResps || []).find(item => String(item.aluno_id) === String(a.id) && String(item.prova_id) === String(p.id));
+            return r ? Number(r.nota_final || 0) : 0;
+          });
+          const soma = notasAluno.reduce((acc, v) => acc + v, 0);
+          const resultado = tipoCalculo === 'media' ? (soma / provasPeriodo.length) : soma;
+
+          return {
+            aluno: a.nome_completo,
+            turma: turmaMap[String(a.turma_id)] || 'Sem Turma',
+            avaliacoes: provasPeriodo.length,
+            resultado: resultado.toFixed(2)
+          };
+        });
+
+        container.innerHTML = `
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-800 text-slate-400">
+                <th class="p-3">Aluno</th>
+                <th class="p-3">Turma</th>
+                ${provasPeriodo.map(p => `<th class="p-3">${p.titulo}</th>`).join('')}
+                <th class="p-3 text-indigo-300 font-bold">${tipoCalculo === 'media' ? 'MÉDIA DO PERÍODO' : 'SOMA DO PERÍODO'}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/60">
+              ${alunosFiltrados.map(a => {
+                const notas = provasPeriodo.map(p => {
+                  const r = (todasResps || []).find(item => String(item.aluno_id) === String(a.id) && String(item.prova_id) === String(p.id));
+                  return r ? Number(r.nota_final || 0) : null;
+                });
+                const soma = notas.reduce((acc, v) => acc + (v || 0), 0);
+                const final = tipoCalculo === 'media' ? (soma / provasPeriodo.length) : soma;
+
+                return `
+                  <tr class="hover:bg-slate-950/60">
+                    <td class="p-3 font-bold text-white">${a.nome_completo}</td>
+                    <td class="p-3 text-slate-400">${turmaMap[String(a.turma_id)] || 'Sem Turma'}</td>
+                    ${notas.map(n => `<td class="p-3">${n !== null ? n.toFixed(2) : '<span class="text-slate-600">-</span>'}</td>`).join('')}
+                    <td class="p-3 font-extrabold text-emerald-400 text-sm">${final.toFixed(2)}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        `;
+      }
+    }
+
+    async function abrirModalCorrigirProva(respostaId) {
+      const { data: resp } = await _supabase
+        .from('prova_respostas')
+        .select('*, profiles(nome_completo), disciplina_provas(titulo)')
+        .eq('id', respostaId)
+        .single();
+
+      if (!resp) return;
+
+      const { data: questoes } = await _supabase
+        .from('prova_questoes')
+        .select('*')
+        .eq('prova_id', resp.prova_id)
+        .order('ordem');
+
+      document.getElementById('modal-corr-titulo').innerText = `${resp.profiles?.nome_completo || 'Aluno'} — ${resp.disciplina_provas?.titulo || 'Avaliação'}`;
+      document.getElementById('modal-corr-subtitulo').innerText = `Nota Automática: ${Number(resp.nota_automatica || 0).toFixed(2)} | Infrações: ${resp.alertas_aba || 0} (${resp.tempo_fora_segundos || 0}s fora da tela)`;
+
+      const logs = Array.isArray(resp.infracoes_log) ? resp.infracoes_log : [];
+      let html = '';
+
+      if (logs.length > 0) {
+        html += `<div class="bg-rose-950/50 border border-rose-800 p-3 rounded-xl space-y-1">
+          <div class="font-bold text-rose-300">⚠️ Registro de Infração de Foco:</div>
+          ${logs.map(l => `<div class="text-rose-200">• Motivo: <strong>${l.motivo || 'Saída da tela'}</strong> | Horário: ${l.horario || '--'} | Tempo fora: <strong>${l.duracao_segundos || 0}s</strong></div>`).join('')}
+        </div>`;
+      }
+
+      const respostasAluno = resp.respostas_json || {};
+      html += (questoes || []).map((q, i) => `
+        <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl space-y-1">
+          <div class="font-bold text-indigo-300">Q${i + 1} (${q.tipo} • Peso ${q.peso}): ${q.enunciado}</div>
+          <div class="text-slate-300">Resposta do aluno: <strong class="text-white">${JSON.stringify(respostasAluno[q.id] ?? 'Não respondeu')}</strong></div>
+        </div>
+      `).join('');
+
+      html += `
+        <div class="pt-3 border-t border-slate-800 flex items-center justify-between gap-3">
+          <label class="font-bold text-emerald-400">Nota Final Confirmada:</label>
+          <div class="flex items-center gap-2">
+            <input type="number" step="0.1" id="input-nota-final-ajuste" value="${Number(resp.nota_final || 0).toFixed(2)}" class="w-28 p-2 bg-slate-950 border border-emerald-500/40 rounded-lg text-white font-bold text-right">
+            <button onclick="salvarNotaFinalAjustada('${resp.id}')" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2 rounded-lg cursor-pointer">Salvar Nota</button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('modal-corr-corpo').innerHTML = html;
+      document.getElementById('modal-corrigir-prova').classList.remove('hidden');
+    }
+
+    async function salvarNotaFinalAjustada(respostaId) {
+      const novaNota = parseFloat(document.getElementById('input-nota-final-ajuste').value || '0');
+      await _supabase
+        .from('prova_respostas')
+        .update({ nota_final: novaNota, status: 'corrigida' })
+        .eq('id', respostaId);
+
+      document.getElementById('modal-corrigir-prova').classList.add('hidden');
+      gerarRelatorioProvas();
+    }
+
+    function exportarRelatorioProvasCSV() {
+      if (!cacheRelatorioLinhas || cacheRelatorioLinhas.length === 0) {
+        return alert('Gere um relatório primeiro.');
+      }
+      const colunas = Object.keys(cacheRelatorioLinhas[0]);
+      const csv = [
+        colunas.join(';'),
+        ...cacheRelatorioLinhas.map(row => colunas.map(c => `"${String(row[c] ?? '').replace(/"/g, '""')}"`).join(';'))
+      ].join('\n');
+
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `relatorio_provas_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+    }
+
+    // ==========================================
+    // VÍNCULOS TURMA X DISCIPLINA
+    // ==========================================
     async function vincularDisciplinaTurma(e) {
       e.preventDefault();
       const turma_id = document.getElementById('vinc-turma-id').value;
@@ -1204,17 +1997,14 @@
         return donoLocal && String(donoLocal.professor_id) === meuId;
       });
 
-      if (visiveis.length === 0) {
-        box.innerHTML = `<p class="text-slate-500 text-xs">Nenhum vínculo ativo para suas disciplinas.</p>`;
-        return;
-      }
-
-      box.innerHTML = visiveis.map(v => `
-        <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800 flex justify-between items-center">
-          <span><strong class="text-indigo-400">${v.turmas?.nome || '--'}</strong> → <strong class="text-emerald-400">${v.disciplinas?.nome || '--'}</strong></span>
-          <button onclick="removerVinculo('${v.id}')" class="text-rose-400 hover:text-rose-300 text-xs cursor-pointer">Remover</button>
-        </div>
-      `).join('');
+      box.innerHTML = visiveis.length === 0
+        ? `<p class="text-slate-500 text-xs">Nenhum vínculo ativo para suas disciplinas.</p>`
+        : visiveis.map(v => `
+            <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800 flex justify-between items-center">
+              <span><strong class="text-indigo-400">${v.turmas?.nome || '--'}</strong> → <strong class="text-emerald-400">${v.disciplinas?.nome || '--'}</strong></span>
+              <button onclick="removerVinculo('${v.id}')" class="text-rose-400 hover:text-rose-300 text-xs cursor-pointer">Remover</button>
+            </div>
+          `).join('');
     }
 
     async function removerVinculo(id) {
@@ -1227,11 +2017,9 @@
     // ==========================================
     async function criarTurma(e) {
       e.preventDefault();
-      if (professorLogado?.is_admin !== true) return alert('Apenas o administrador pode criar turmas.');
-
+      if (professorLogado?.is_admin !== true) return;
       const nome = document.getElementById('nova-turma-nome').value.trim();
       if (!nome) return;
-
       await _supabase.from('turmas').insert([{ nome }]);
       document.getElementById('nova-turma-nome').value = '';
       await carregarTurmasSelects();
@@ -1239,18 +2027,12 @@
     }
 
     async function excluirTurma(turmaId, nomeTurma) {
-      if (professorLogado?.is_admin !== true) return alert('Apenas o administrador pode excluir turmas.');
+      if (professorLogado?.is_admin !== true) return;
       if (!confirm(`Tem certeza que deseja excluir a turma "${nomeTurma}"?`)) return;
 
-      // Desvincula alunos da turma antes de apagar para evitar erro de chave estrangeira
       await _supabase.from('profiles').update({ turma_id: null }).eq('turma_id', turmaId);
       await _supabase.from('turma_disciplinas').delete().eq('turma_id', turmaId);
-      const { error } = await _supabase.from('turmas').delete().eq('id', turmaId);
-
-      if (error) {
-        alert('Erro ao excluir turma: ' + error.message);
-        return;
-      }
+      await _supabase.from('turmas').delete().eq('id', turmaId);
 
       await carregarTurmasSelects();
       await carregarGestaoUsuarios();
@@ -1272,27 +2054,19 @@
     async function carregarGestaoUsuarios() {
       const { data: turmas } = await _supabase.from('turmas').select('*').order('nome');
       cacheTurmas = turmas || [];
-
       if (professorLogado?.is_admin !== true) return;
 
       const { data: usuarios } = await _supabase.from('profiles').select('*').order('created_at', { ascending: false });
       cacheAlunos = usuarios || [];
 
       if (document.getElementById('lista-turmas-gestao')) {
-        if (cacheTurmas.length === 0) {
-          document.getElementById('lista-turmas-gestao').innerHTML = `<p class="text-slate-500 text-xs">Nenhuma turma cadastrada.</p>`;
-        } else {
-          document.getElementById('lista-turmas-gestao').innerHTML = cacheTurmas.map(t => `
-            <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800 flex items-center justify-between gap-2">
-              <span class="font-semibold text-white">${t.nome}</span>
-              <button onclick="excluirTurma('${t.id}', '${(t.nome || '').replace(/'/g, "\'")}')" class="bg-rose-950 hover:bg-rose-900 text-rose-300 border border-rose-800 px-2.5 py-1 rounded text-[11px] font-bold transition cursor-pointer">
-                Excluir
-              </button>
-            </div>
-          `).join('');
-        }
+        document.getElementById('lista-turmas-gestao').innerHTML = cacheTurmas.map(t => `
+          <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800 flex items-center justify-between gap-2">
+            <span class="font-semibold text-white">${t.nome}</span>
+            <button onclick="excluirTurma('${t.id}', '${(t.nome || '').replace(/'/g, "\\'")}')" class="bg-rose-950 hover:bg-rose-900 text-rose-300 border border-rose-800 px-2.5 py-1 rounded text-[11px] font-bold transition cursor-pointer">Excluir</button>
+          </div>
+        `).join('');
       }
-
       renderizarTabelaUsuariosGestao();
     }
 
@@ -1302,15 +2076,8 @@
 
       const termo = (document.getElementById('busca-gestao-aluno')?.value || '').toLowerCase().trim();
       const filtrados = cacheAlunos.filter(u =>
-        !termo ||
-        (u.nome_completo || '').toLowerCase().includes(termo) ||
-        (u.email || '').toLowerCase().includes(termo)
+        !termo || (u.nome_completo || '').toLowerCase().includes(termo) || (u.email || '').toLowerCase().includes(termo)
       );
-
-      if (filtrados.length === 0) {
-        box.innerHTML = `<p class="text-slate-500 text-xs p-4 text-center">Nenhum aluno encontrado.</p>`;
-        return;
-      }
 
       box.innerHTML = filtrados.map(u => `
         <div class="bg-slate-950 p-3.5 rounded-xl border border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -1327,24 +2094,10 @@
               <option value="">Sem Turma</option>
               ${cacheTurmas.map(t => `<option value="${t.id}" ${String(t.id) === String(u.turma_id) ? 'selected' : ''}>${t.nome}</option>`).join('')}
             </select>
-
-            ${u.status !== 'ativo' ? `
-              <button onclick="aprovarAluno('${u.id}')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1.5 rounded-lg font-bold transition cursor-pointer">
-                ✓ Aprovar
-              </button>
-            ` : ''}
-
-            <button onclick="abrirModalEditarAluno('${u.id}')" class="bg-indigo-600 hover:bg-indigo-500 text-white px-2.5 py-1.5 rounded-lg font-bold transition cursor-pointer" title="Editar Aluno">
-              ✏️ Editar
-            </button>
-
-            <button onclick="resetarSenhaAluno('${u.id}')" class="bg-amber-600 hover:bg-amber-500 text-white px-2.5 py-1.5 rounded-lg font-bold transition cursor-pointer" title="Resetar Senha">
-              🔑 Resetar Senha
-            </button>
-
-            <button onclick="excluirAluno('${u.id}')" class="bg-rose-950 hover:bg-rose-900 text-rose-300 border border-rose-800 px-2.5 py-1.5 rounded-lg font-bold transition cursor-pointer" title="Excluir Aluno">
-              🗑️ Excluir
-            </button>
+            ${u.status !== 'ativo' ? `<button onclick="aprovarAluno('${u.id}')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1.5 rounded-lg font-bold cursor-pointer">✓ Aprovar</button>` : ''}
+            <button onclick="abrirModalEditarAluno('${u.id}')" class="bg-indigo-600 hover:bg-indigo-500 text-white px-2.5 py-1.5 rounded-lg font-bold cursor-pointer">✏️ Editar</button>
+            <button onclick="resetarSenhaAluno('${u.id}')" class="bg-amber-600 hover:bg-amber-500 text-white px-2.5 py-1.5 rounded-lg font-bold cursor-pointer">🔑 Resetar Senha</button>
+            <button onclick="excluirAluno('${u.id}')" class="bg-rose-950 hover:bg-rose-900 text-rose-300 border border-rose-800 px-2.5 py-1.5 rounded-lg font-bold cursor-pointer">🗑️ Excluir</button>
           </div>
         </div>
       `).join('');
@@ -1372,8 +2125,7 @@
       document.getElementById('edit-aluno-apelido').value = aluno.apelido || '';
       document.getElementById('edit-aluno-status').value = aluno.status || 'ativo';
 
-      const selectTurma = document.getElementById('edit-aluno-turma');
-      selectTurma.innerHTML = `<option value="">Sem Turma</option>` +
+      document.getElementById('edit-aluno-turma').innerHTML = `<option value="">Sem Turma</option>` +
         cacheTurmas.map(t => `<option value="${t.id}" ${String(t.id) === String(aluno.turma_id) ? 'selected' : ''}>${t.nome}</option>`).join('');
 
       document.getElementById('modal-editar-aluno').classList.remove('hidden');
@@ -1394,16 +2146,7 @@
       const turma_id = document.getElementById('edit-aluno-turma').value || null;
       const status = document.getElementById('edit-aluno-status').value;
 
-      const { error } = await _supabase
-        .from('profiles')
-        .update({ nome_completo, email, apelido, turma_id, status })
-        .eq('id', id);
-
-      if (error) {
-        alert('Erro ao salvar alterações do aluno: ' + error.message);
-        return;
-      }
-
+      await _supabase.from('profiles').update({ nome_completo, email, apelido, turma_id, status }).eq('id', id);
       fecharModalEditarAluno();
       carregarGestaoUsuarios();
       alert('Dados do aluno atualizados!');
@@ -1413,42 +2156,19 @@
       if (professorLogado?.is_admin !== true) return;
       const aluno = cacheAlunos.find(a => String(a.id) === String(id));
       if (!aluno) return;
-
-      if (!aluno.email) {
-        return alert('Este aluno não possui e-mail cadastrado para redefinição de senha.');
-      }
-
-      if (!confirm(`Enviar e-mail de redefinição de senha para ${aluno.nome_completo} (${aluno.email})?`)) return;
-
-      const { error } = await _supabase.auth.resetPasswordForEmail(aluno.email, {
-        redirectTo: window.location.origin + '/portal-do-aluno/index.html'
-      });
-
-      if (error) {
-        alert('Erro ao enviar link de reset de senha: ' + error.message);
-      } else {
-        alert(`Link de redefinição de senha enviado para ${aluno.email}!`);
-      }
+      const nova = prompt(`Digite a nova senha para ${aluno.nome_completo}:`, '1234');
+      if (!nova) return;
+      await _supabase.from('profiles').update({ senha_acesso: nova }).eq('id', id);
+      alert(`Senha de ${aluno.nome_completo} redefinida para: ${nova}`);
     }
 
     async function excluirAluno(id) {
       if (professorLogado?.is_admin !== true) return;
-      const aluno = cacheAlunos.find(a => String(a.id) === String(id));
-      const nome = aluno?.nome_completo || 'este aluno';
-
-      if (!confirm(`Tem certeza que deseja EXCLUIR permanentemente ${nome} e seu histórico?`)) return;
-
+      if (!confirm('Excluir permanentemente este aluno e seu histórico?')) return;
       await _supabase.from('se_progresso').delete().eq('aluno_id', id);
-      await _supabase.from('se_respostas').delete().eq('aluno_id', id);
-      const { error } = await _supabase.from('profiles').delete().eq('id', id);
-
-      if (error) {
-        alert('Erro ao excluir aluno: ' + error.message);
-        return;
-      }
-
+      await _supabase.from('prova_respostas').delete().eq('aluno_id', id);
+      await _supabase.from('profiles').delete().eq('id', id);
       carregarGestaoUsuarios();
-      alert('Aluno excluído com sucesso.');
     }
   </script>
 </body>
