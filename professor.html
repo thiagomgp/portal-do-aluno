@@ -279,14 +279,20 @@
               </div>
             </div>
 
-            <!-- Coluna 2 e 3: Editor de Questões com OCR de Foto -->
+           <!-- Coluna 2 e 3: Editor de Questões com OCR de Foto -->
             <div class="lg:col-span-2 bg-slate-900 border border-indigo-500/30 p-6 rounded-2xl shadow-xl space-y-5">
               <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-4">
                 <div>
-                  <h2 class="text-base font-bold text-indigo-400">2. Adicionar Questões na Prova</h2>
+                  <h2 class="text-base font-bold text-indigo-400" id="titulo-editor-questao">2. Adicionar Questões na Prova</h2>
                   <p class="text-xs text-slate-400" id="prova-selecionada-label">Selecione ou crie uma avaliação ao lado para inserir questões.</p>
                 </div>
-                <input type="hidden" id="prova-ativa-id">
+                <div class="flex items-center gap-2">
+                  <button type="button" id="btn-cancelar-edicao-questao" onclick="cancelarEdicaoQuestao()" class="hidden bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer">
+                    ✕ Cancelar Edição
+                  </button>
+                  <input type="hidden" id="prova-ativa-id">
+                  <input type="hidden" id="questao-editando-id">
+                </div>
               </div>
 
               <!-- BLOCO OCR: TIRAR FOTO DA QUESTÃO -> TEXTO PURO (SEM SALVAR FOTO) -->
@@ -296,7 +302,7 @@
                     <span class="text-xs font-bold text-indigo-300 flex items-center gap-1.5">
                       <i class="fa-solid fa-camera"></i> Reconhecer Questão por Foto (OCR Gratuito)
                     </span>
-                    <span class="text-[11px] text-slate-400 block">A foto é lida no seu navegador e descartada imediatamente — apenas o texto vai para o banco.</span>
+                    <span class="text-[11px] text-slate-400 block">Escolha o formato da questão abaixo antes ou deixe o OCR detectar automaticamente.</span>
                   </div>
                   <label class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3.5 py-2 rounded-lg text-xs cursor-pointer transition flex items-center gap-1.5">
                     <i class="fa-solid fa-image"></i> Tirar Foto / Escolher Imagem
@@ -311,7 +317,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div class="sm:col-span-2">
                     <label class="block text-xs text-slate-400 mb-1">Formato da Questão:</label>
-                    <select id="q-tipo" onchange="renderizarCamposTipoQuestao()" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white font-semibold">
+                    <select id="q-tipo" onchange="marcarTipoEscolhidoManualmente(); renderizarCamposTipoQuestao();" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white font-semibold">
                       <option value="multipla">Múltipla Escolha (A, B, C, D)</option>
                       <option value="discursiva">Discursiva (Texto + Palavras-chave)</option>
                       <option value="cruzadinha">Cruzadinha Interativa (Palavras + Dicas)</option>
@@ -349,7 +355,7 @@
                 <!-- CAMPOS DINÂMICOS POR TIPO DE QUESTÃO -->
                 <div id="campos-dinamicos-questao" class="space-y-3"></div>
 
-                <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 rounded-xl text-xs transition cursor-pointer">
+                <button type="submit" id="btn-salvar-questao-prova" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 rounded-xl text-xs transition cursor-pointer">
                   💾 Salvar Questão na Avaliação
                 </button>
               </form>
@@ -1435,6 +1441,13 @@
       await carregarQuestoesDaProvaAtiva(prova.id);
     }
 
+    let cacheQuestoesProvaAtiva = [];
+    let tipoQuestaoTravadoManual = false;
+
+    function marcarTipoEscolhidoManualmente() {
+      tipoQuestaoTravadoManual = true;
+    }
+
     async function carregarQuestoesDaProvaAtiva(provaId) {
       const box = document.getElementById('lista-questoes-prova-ativa');
       const { data: questoes } = await _supabase
@@ -1443,7 +1456,9 @@
         .eq('prova_id', provaId)
         .order('ordem', { ascending: true });
 
-      if (!questoes || questoes.length === 0) {
+      cacheQuestoesProvaAtiva = questoes || [];
+
+      if (cacheQuestoesProvaAtiva.length === 0) {
         box.innerHTML = `<p class="text-slate-500">Nenhuma questão cadastrada nesta avaliação ainda.</p>`;
         return;
       }
@@ -1456,28 +1471,100 @@
         relacionar: 'Relacionar Colunas'
       };
 
-      box.innerHTML = questoes.map((q, idx) => `
+      box.innerHTML = cacheQuestoesProvaAtiva.map((q, idx) => `
         <div class="bg-slate-950 border border-slate-800 p-3 rounded-xl flex items-start justify-between gap-3">
           <div class="space-y-1">
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
               <span class="text-[10px] font-bold bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded">Q${idx + 1} • ${nomesTipos[q.tipo] || q.tipo}</span>
               <span class="text-[10px] text-emerald-400 font-bold">Peso: ${q.peso}</span>
               ${q.imagem_url ? `<span class="text-[10px] text-cyan-400">🖼️ Com imagem</span>` : ''}
             </div>
-            <p class="text-slate-200 leading-relaxed">${q.enunciado}</p>
+            <p class="text-slate-200 leading-relaxed whitespace-pre-line">${q.enunciado}</p>
           </div>
-          <button onclick="excluirQuestaoProva('${q.id}', '${provaId}')" class="text-rose-400 hover:text-rose-300 text-xs shrink-0 cursor-pointer">Remover</button>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="editarQuestaoSalva('${q.id}')" class="bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/40 px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer">✏️ Editar</button>
+            <button type="button" onclick="excluirQuestaoProva('${q.id}', '${provaId}')" class="text-rose-400 hover:text-rose-300 text-xs px-2 py-1 cursor-pointer">Remover</button>
+          </div>
         </div>
       `).join('');
     }
 
+    function editarQuestaoSalva(questaoId) {
+      const q = cacheQuestoesProvaAtiva.find(item => String(item.id) === String(questaoId));
+      if (!q) return;
+
+      tipoQuestaoTravadoManual = true;
+      document.getElementById('questao-editando-id').value = q.id;
+      document.getElementById('titulo-editor-questao').innerText = '✏️ Editando Questão Salva';
+      document.getElementById('btn-cancelar-edicao-questao').classList.remove('hidden');
+      document.getElementById('btn-salvar-questao-prova').innerText = '💾 Atualizar Questão';
+      document.getElementById('btn-salvar-questao-prova').className = 'w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl text-xs transition cursor-pointer';
+
+      document.getElementById('q-tipo').value = q.tipo;
+      document.getElementById('q-peso').value = q.peso;
+      document.getElementById('q-enunciado').value = q.enunciado || '';
+      document.getElementById('q-imagem-url').value = q.imagem_url || '';
+      atualizarPreviewImagemQuestao(q.imagem_url || '');
+
+      renderizarCamposTipoQuestao();
+      const dados = q.dados_json || {};
+
+      if (q.tipo === 'multipla') {
+        (dados.alternativas || []).forEach((alt, i) => {
+          const inp = document.getElementById(`q-alt-${i}`);
+          if (inp) inp.value = alt;
+        });
+        const radio = document.querySelector(`input[name="q-correta"][value="${dados.correta ?? 0}"]`);
+        if (radio) radio.checked = true;
+      } else if (q.tipo === 'discursiva') {
+        if (document.getElementById('q-disc-chaves')) {
+          document.getElementById('q-disc-chaves').value = (dados.palavras_chave || []).join(', ');
+        }
+        if (document.getElementById('q-disc-modelo')) {
+          document.getElementById('q-disc-modelo').value = dados.resposta_modelo || '';
+        }
+      } else if (q.tipo === 'cruzadinha') {
+        (dados.itens || []).forEach((it, i) => {
+          if (document.getElementById(`q-cruz-pal-${i}`)) document.getElementById(`q-cruz-pal-${i}`).value = it.palavra || '';
+          if (document.getElementById(`q-cruz-dica-${i}`)) document.getElementById(`q-cruz-dica-${i}`).value = it.dica || '';
+        });
+      } else if (q.tipo === 'vf') {
+        (dados.afirmacoes || []).forEach((af, i) => {
+          if (document.getElementById(`q-vf-txt-${i}`)) document.getElementById(`q-vf-txt-${i}`).value = af.texto || '';
+          if (document.getElementById(`q-vf-val-${i}`)) document.getElementById(`q-vf-val-${i}`).value = af.correta ? 'true' : 'false';
+        });
+      } else if (q.tipo === 'relacionar') {
+        (dados.pares || []).forEach((p, i) => {
+          if (document.getElementById(`q-rel-esq-${i}`)) document.getElementById(`q-rel-esq-${i}`).value = p.esquerda || '';
+          if (document.getElementById(`q-rel-dir-${i}`)) document.getElementById(`q-rel-dir-${i}`).value = p.direita || '';
+        });
+      }
+
+      document.getElementById('titulo-editor-questao').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function cancelarEdicaoQuestao() {
+      tipoQuestaoTravadoManual = false;
+      document.getElementById('questao-editando-id').value = '';
+      document.getElementById('titulo-editor-questao').innerText = '2. Adicionar Questões na Prova';
+      document.getElementById('btn-cancelar-edicao-questao').classList.add('hidden');
+      document.getElementById('btn-salvar-questao-prova').innerText = '💾 Salvar Questão na Avaliação';
+      document.getElementById('btn-salvar-questao-prova').className = 'w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 rounded-xl text-xs transition cursor-pointer';
+      document.getElementById('q-enunciado').value = '';
+      limparImagemQuestao();
+      renderizarCamposTipoQuestao();
+    }
+
     async function excluirQuestaoProva(questaoId, provaId) {
+      if (!confirm('Remover esta questão da avaliação?')) return;
       await _supabase.from('prova_questoes').delete().eq('id', questaoId);
+      if (document.getElementById('questao-editando-id').value === questaoId) {
+        cancelarEdicaoQuestao();
+      }
       await carregarQuestoesDaProvaAtiva(provaId);
     }
 
-    // OCR DA FOTO NO NAVEGADOR (Tesseract.js - sem salvar imagem)
-    // Pré-processa a foto em alta nitidez/contraste na memória antes do OCR
+    // Pré-processamento da imagem antes do OCR
     function prepararImagemParaOCR(file) {
       return new Promise((resolve) => {
         const reader = new FileReader();
@@ -1489,8 +1576,6 @@
             canvas.width = Math.round(img.width * escala);
             canvas.height = Math.round(img.height * escala);
             const ctx = canvas.getContext('2d');
-
-            // Aumenta contraste e converte para escala de cinza
             ctx.filter = 'grayscale(100%) contrast(145%) brightness(105%)';
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
             resolve(canvas.toDataURL('image/png'));
@@ -1501,66 +1586,213 @@
       });
     }
 
-    // Separa inteligentemente enunciado e alternativas a partir de qualquer texto OCR
-    function separarEnunciadoEAlternativasOCR(textoBruto) {
-      // Quebra alternativas que ficaram na mesma linha (ex: "A) Mouse   B) Teclado")
-      let textoNormalizado = textoBruto
-        .replace(/\r/g, '\n')
-        .replace(/\s+([\(\[]?[B-Eb-e][\)\.\-\]]\s+)/g, '\n$1')
-        .replace(/\s+(\(\s*\)\s+)/g, '\n$1');
+    // Atualiza o seletor "Última linha do enunciado" conforme o texto da caixa OCR
+    function atualizarSeletorUltimaLinhaOCR() {
+      const areaBruta = document.getElementById('ocr-texto-bruto');
+      const sel = document.getElementById('ocr-ultima-linha-enunciado');
+      if (!areaBruta || !sel) return;
 
+      const valorAnterior = sel.value;
+      const linhas = areaBruta.value.split('\n').map(l => l.trim()).filter(Boolean);
+
+      sel.innerHTML = linhas.map((linha, idx) => {
+        const resumo = linha.length > 42 ? linha.slice(0, 42) + '...' : linha;
+        return `<option value="${idx + 1}">Linha ${idx + 1}: ${resumo}</option>`;
+      }).join('');
+
+      if (valorAnterior && Number(valorAnterior) <= linhas.length) {
+        sel.value = valorAnterior;
+      }
+    }
+
+    // Divide usando a última linha escolhida pelo professor para o enunciado
+    function dividirPorUltimaLinhaEnunciadoOCR() {
+      const areaBruta = document.getElementById('ocr-texto-bruto');
+      const sel = document.getElementById('ocr-ultima-linha-enunciado');
+      if (!areaBruta || !sel) return;
+
+      const linhas = areaBruta.value.split('\n').map(l => l.trim()).filter(Boolean);
+      const qtdLinhasEnunciado = Math.max(1, parseInt(sel.value || '1', 10));
+
+      if (linhas.length <= qtdLinhasEnunciado && document.getElementById('q-tipo').value !== 'discursiva') {
+        return alert('Selecione uma linha anterior às alternativas para ser a última linha do enunciado.');
+      }
+
+      const enunciado = linhas.slice(0, qtdLinhasEnunciado).join(' ');
+      const restantes = linhas.slice(qtdLinhasEnunciado).map(l =>
+        l.replace(/^[\*•\-–—]?\s*[\(\[]?\s*[A-Ea-e0-9VvFf]?\s*[\)\.\-\]]\s*/, '').trim()
+      );
+
+      document.getElementById('q-enunciado').value = enunciado;
+      const tipoAtual = document.getElementById('q-tipo').value;
+
+      if (tipoAtual === 'vf') {
+        renderizarCamposTipoQuestao();
+        restantes.slice(0, 4).forEach((af, i) => {
+          const inp = document.getElementById(`q-vf-txt-${i}`);
+          if (inp) inp.value = af;
+        });
+      } else if (tipoAtual === 'discursiva') {
+        document.getElementById('q-enunciado').value = linhas.slice(0, qtdLinhasEnunciado).join('\n');
+        if (restantes.length > 0 && document.getElementById('q-disc-modelo')) {
+          document.getElementById('q-disc-modelo').value = restantes.join('\n');
+        }
+      } else {
+        document.getElementById('q-tipo').value = 'multipla';
+        renderizarCamposTipoQuestao();
+        restantes.slice(0, 4).forEach((alt, i) => {
+          const inp = document.getElementById(`q-alt-${i}`);
+          if (inp) inp.value = alt;
+        });
+      }
+    }
+
+    // Parser OCR que detecta formato e preenche automaticamente o Gabarito (Múltipla, V/F e Discursiva)
+    function aplicarTextoOCRNoFormulario(textoBruto, forcarDeteccaoTipo = false) {
+      const textoLimpo = (textoBruto || '').replace(/\r/g, '\n').trim();
+
+      // Separa bloco "Gabarito:" ou "Resposta:" no final do texto
+      const partesGabarito = textoLimpo.split(/\n\s*(?:gabarito|resposta(?:\s+esperada)?)\s*:?\s*/i);
+      const corpoQuestao = partesGabarito[0].trim();
+      const textoGabarito = (partesGabarito[1] || '').trim();
+
+      let tipoAlvo = document.getElementById('q-tipo').value;
+
+      if (!tipoQuestaoTravadoManual || forcarDeteccaoTipo) {
+        if (/(verdadeiro\s*ou\s*falso|\(v\).*\(f\)|marque\s*\(?\s*v\s*\)?|\*\s*\(\s*\))/i.test(corpoQuestao)) {
+          tipoAlvo = 'vf';
+        } else if (/(responda|explique|disserte|justifique|cite\s+dois|com\s+suas\s+palavras)/i.test(corpoQuestao)) {
+          tipoAlvo = 'discursiva';
+        } else {
+          tipoAlvo = 'multipla';
+        }
+        document.getElementById('q-tipo').value = tipoAlvo;
+        renderizarCamposTipoQuestao();
+      }
+
+      if (tipoAlvo === 'discursiva') {
+        const enunciadoDiscursiva = corpoQuestao
+          .split('\n')
+          .map(l => l.replace(/^\*\s*/, '').trim())
+          .filter(Boolean)
+          .join('\n');
+
+        document.getElementById('q-enunciado').value = enunciadoDiscursiva;
+        if (textoGabarito) {
+          if (document.getElementById('q-disc-modelo')) {
+            document.getElementById('q-disc-modelo').value = textoGabarito;
+          }
+          // Sugere palavras-chave relevantes automaticamente a partir do gabarito
+          if (document.getElementById('q-disc-chaves') && !document.getElementById('q-disc-chaves').value) {
+            const stopwords = new Set(['para', 'como', 'mais', 'sobre', 'entre', 'pelo', 'pela', 'isso', 'este', 'esta', 'sao', 'são', 'com', 'que', 'uma', 'uns', 'umas']);
+            const palavras = textoGabarito
+              .toLowerCase()
+              .replace(/[^a-zà-ú0-9\s-]/g, ' ')
+              .split(/\s+/)
+              .filter(p => p.length >= 5 && !stopwords.has(p));
+            const unicas = [...new Set(palavras)].slice(0, 6);
+            if (unicas.length > 0) {
+              document.getElementById('q-disc-chaves').value = unicas.join(', ');
+            }
+          }
+        }
+        return {
+          msg: textoGabarito ? 'Questão Discursiva e Gabarito detectados!' : 'Questão Discursiva preenchida!',
+          linhasEnunciado: enunciadoDiscursiva.split('\n').length
+        };
+      }
+
+      if (tipoAlvo === 'vf') {
+        const linhas = corpoQuestao.split('\n').map(l => l.trim()).filter(Boolean);
+        const enunciadoLinhas = [];
+        const afirmacoes = [];
+        let iniciouItens = false;
+        const regexItemVF = /^(?:[\*•\-–—]?\s*[\(\[]\s*[VvFfXx]?\s*[\)\]]|[\*•])\s*(.+)$/;
+
+        linhas.forEach((linha) => {
+          const match = linha.match(regexItemVF);
+          if (match) {
+            iniciouItens = true;
+            afirmacoes.push(match[1].trim());
+          } else if (iniciouItens && afirmacoes.length > 0 && afirmacoes.length <= 4) {
+            afirmacoes[afirmacoes.length - 1] += ' ' + linha;
+          } else {
+            enunciadoLinhas.push(linha.replace(/^\*\s*/, ''));
+          }
+        });
+
+        document.getElementById('q-enunciado').value = enunciadoLinhas.join(' ');
+        afirmacoes.slice(0, 4).forEach((af, i) => {
+          const inp = document.getElementById(`q-vf-txt-${i}`);
+          if (inp) inp.value = af;
+        });
+
+        // Detecta sequência de V e F no gabarito (ex: "V, F, V" ou "1-V 2-F")
+        let gabaritoVFDetectado = false;
+        if (textoGabarito) {
+          const seqVF = textoGabarito.toUpperCase().match(/\b[VF]\b/g);
+          if (seqVF && seqVF.length > 0) {
+            seqVF.slice(0, 4).forEach((letra, i) => {
+              const sel = document.getElementById(`q-vf-val-${i}`);
+              if (sel) {
+                sel.value = letra === 'V' ? 'true' : 'false';
+                gabaritoVFDetectado = true;
+              }
+            });
+          }
+        }
+
+        return {
+          msg: `Verdadeiro/Falso preenchido (${Math.min(4, afirmacoes.length)} afirmações${gabaritoVFDetectado ? ' + Gabarito V/F marcado!' : ''})`,
+          linhasEnunciado: Math.max(1, enunciadoLinhas.length)
+        };
+      }
+
+      // Múltipla Escolha
+      const textoNormalizado = corpoQuestao.replace(/\s+([\(\[]?[B-Eb-e][\)\.\-\]]\s+)/g, '\n$1');
       const linhas = textoNormalizado.split('\n').map(l => l.trim()).filter(Boolean);
       const enunciadoLinhas = [];
       const alternativasDetectadas = [];
       let iniciouAlternativas = false;
-
-      // Aceita: A), a), (A), [A], A., A-, O), 0), (), [ ], •
-      const regexMarcador = /^(?:[\(\[]?\s*([A-Ea-e0Oo])\s*[\)\.\-\]]|\(\s*\)|\[\s*\]|[•\-–—])\s*(.+)$/;
+      const regexAlt = /^[\*•]?\s*[\(\[]?\s*([A-Ea-e])\s*[\)\.\-\]]\s*(.+)$/;
 
       linhas.forEach((linha, idx) => {
-        const match = linha.match(regexMarcador);
-        // Evita confundir o número da questão na 1ª linha (ex: "1)" ou "01.") com alternativa
+        const match = linha.match(regexAlt);
         const isNumeroQuestao = idx === 0 && /^[0-9]+[\)\.\-]/.test(linha);
-
         if (match && !isNumeroQuestao) {
           iniciouAlternativas = true;
           alternativasDetectadas.push(match[2].trim());
-        } else if (iniciouAlternativas && alternativasDetectadas.length > 0 && alternativasDetectadas.length < 5) {
-          // Continuação de alternativa quebrada em duas linhas
+        } else if (iniciouAlternativas && alternativasDetectadas.length > 0 && alternativasDetectadas.length <= 4) {
           alternativasDetectadas[alternativasDetectadas.length - 1] += ' ' + linha;
         } else {
-          enunciadoLinhas.push(linha);
+          enunciadoLinhas.push(linha.replace(/^\*\s*/, ''));
         }
       });
 
       document.getElementById('q-enunciado').value = enunciadoLinhas.join(' ');
-
-      if (alternativasDetectadas.length >= 2) {
-        document.getElementById('q-tipo').value = 'multipla';
-        renderizarCamposTipoQuestao();
-        alternativasDetectadas.slice(0, 4).forEach((alt, i) => {
-          const inp = document.getElementById(`q-alt-${i}`);
-          if (inp) inp.value = alt;
-        });
-        return alternativasDetectadas.length;
-      }
-      return 0;
-    }
-
-    function separarPorLinhasManualOCR() {
-      const areaBruta = document.getElementById('ocr-texto-bruto');
-      if (!areaBruta) return;
-      const linhas = areaBruta.value.split('\n').map(l => l.trim()).filter(Boolean);
-      if (linhas.length < 2) {
-        return alert('Deixe o enunciado na 1ª linha e cada alternativa em uma linha separada.');
-      }
-      document.getElementById('q-enunciado').value = linhas[0];
-      document.getElementById('q-tipo').value = 'multipla';
-      renderizarCamposTipoQuestao();
-      linhas.slice(1, 5).forEach((alt, i) => {
+      alternativasDetectadas.slice(0, 4).forEach((alt, i) => {
         const inp = document.getElementById(`q-alt-${i}`);
-        if (inp) inp.value = alt.replace(/^[\(\[]?[A-Ea-e0-9][\)\.\-\]]\s*/, '');
+        if (inp) inp.value = alt;
       });
+
+      // Detecta letra da alternativa correta no gabarito (ex: "Gabarito: B" ou "Letra C")
+      let letraCorretaDetectada = '';
+      if (textoGabarito) {
+        const matchLetra = textoGabarito.toUpperCase().match(/(?:LETRA\s+|ALTERNATIVA\s+)?\b([A-D])\b/);
+        if (matchLetra) {
+          const idxCorreta = { A: 0, B: 1, C: 2, D: 3 }[matchLetra[1]];
+          const radio = document.querySelector(`input[name="q-correta"][value="${idxCorreta}"]`);
+          if (radio) {
+            radio.checked = true;
+            letraCorretaDetectada = matchLetra[1];
+          }
+        }
+      }
+
+      return {
+        msg: `Múltipla Escolha preenchida (${Math.min(4, alternativasDetectadas.length)} alternativas${letraCorretaDetectada ? ` + Gabarito ${letraCorretaDetectada} marcado!` : ''})`,
+        linhasEnunciado: Math.max(1, enunciadoLinhas.length)
+      };
     }
 
     async function processarFotoQuestaoOCR(event) {
@@ -1573,7 +1805,7 @@
 
       try {
         const imagemTratada = await prepararImagemParaOCR(file);
-        event.target.value = ''; // descarta o arquivo original da memória
+        event.target.value = '';
 
         const result = await Tesseract.recognize(imagemTratada, 'por', {
           logger: m => {
@@ -1585,157 +1817,41 @@
 
         const textoBruto = (result?.data?.text || '').trim();
         if (!textoBruto) {
-          statusBox.innerHTML = '⚠️ Não foi possível identificar texto nítido na foto. Tente aproximar mais a câmera.';
+          statusBox.innerHTML = '⚠️ Não foi possível identificar texto nítido na foto.';
           return;
         }
 
-        const qtdAlts = separarEnunciadoEAlternativasOCR(textoBruto);
+        const resultado = aplicarTextoOCRNoFormulario(textoBruto, false);
 
         statusBox.innerHTML = `
-          <div class="space-y-2">
-            <div class="font-bold text-emerald-300">
-              ${qtdAlts >= 2
-                ? `✅ Enunciado e ${Math.min(4, qtdAlts)} alternativas separados automaticamente!`
-                : '⚠️ Texto lido, mas as letras A/B/C/D não estavam claras na foto. Ajuste as quebras de linha abaixo e clique em "Dividir por Linhas":'}
-            </div>
-            <textarea id="ocr-texto-bruto" rows="4" class="w-full p-2 bg-slate-900 border border-slate-700 rounded-lg text-[11px] text-slate-200 font-mono">${textoBruto}</textarea>
-            <div class="flex flex-wrap gap-2">
-              <button type="button" onclick="separarEnunciadoEAlternativasOCR(document.getElementById('ocr-texto-bruto').value)" class="bg-indigo-600 hover:bg-indigo-500 text-white px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer">
-                🔄 Reprocessar Marcadores (A/B/C/D)
+          <div class="space-y-2.5">
+            <div class="font-bold text-emerald-300">✅ ${resultado.msg}</div>
+            <textarea id="ocr-texto-bruto" oninput="atualizarSeletorUltimaLinhaOCR()" rows="5" class="w-full p-2 bg-slate-900 border border-slate-700 rounded-lg text-[11px] text-slate-200 font-mono">${textoBruto}</textarea>
+            <div class="flex flex-wrap items-center gap-2 bg-slate-900/80 p-2 rounded-lg border border-slate-800">
+              <label class="text-[11px] text-slate-300 font-semibold">Última linha do enunciado:</label>
+              <select id="ocr-ultima-linha-enunciado" class="flex-1 min-w-[180px] p-1.5 bg-slate-950 border border-slate-700 rounded text-[11px] text-white"></select>
+              <button type="button" onclick="dividirPorUltimaLinhaEnunciadoOCR()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded text-[11px] font-bold cursor-pointer">
+                ⚡ Aplicar Divisão
               </button>
-              <button type="button" onclick="separarPorLinhasManualOCR()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer">
-                ⚡ Dividir por Linhas (Linha 1 = Enunciado, Demais = Alternativas)
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="aplicarTextoOCRNoFormulario(document.getElementById('ocr-texto-bruto').value, false)" class="bg-indigo-600 hover:bg-indigo-500 text-white px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer">
+                🔄 Reaplicar no Formato Atual
+              </button>
+              <button type="button" onclick="aplicarTextoOCRNoFormulario(document.getElementById('ocr-texto-bruto').value, true)" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer">
+                🤖 Auto-Detectar Formato
               </button>
             </div>
           </div>
         `;
+
+        atualizarSeletorUltimaLinhaOCR();
+        const sel = document.getElementById('ocr-ultima-linha-enunciado');
+        if (sel && resultado.linhasEnunciado <= sel.options.length) {
+          sel.value = String(resultado.linhasEnunciado);
+        }
       } catch (err) {
         statusBox.innerHTML = '❌ Erro ao ler imagem: ' + (err.message || 'falha no OCR');
-      }
-    }
-
-    // TRATAMENTO DE IMAGEM DA QUESTÃO (Link Internet / Google Drive / WebP Comprimido)
-    function normalizarLinkImagemQuestao(url) {
-      const limpo = (url || '').trim();
-      if (!limpo) return '';
-
-      // Converte link de compartilhamento do Google Drive para exibição direta
-      const matchDrive = limpo.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=)([a-zA-Z0-9_-]+)/);
-      if (matchDrive && matchDrive[1]) {
-        return `https://drive.google.com/thumbnail?id=${matchDrive[1]}&sz=w1000`;
-      }
-      return limpo;
-    }
-
-    function atualizarPreviewImagemQuestao(valor) {
-      const normalizado = normalizarLinkImagemQuestao(valor);
-      const box = document.getElementById('q-imagem-preview-box');
-      const img = document.getElementById('q-imagem-preview');
-      if (normalizado && (normalizado.startsWith('http') || normalizado.startsWith('data:image/'))) {
-        img.src = normalizado;
-        box.classList.remove('hidden');
-      } else {
-        box.classList.add('hidden');
-      }
-    }
-
-    function limparImagemQuestao() {
-      document.getElementById('q-imagem-url').value = '';
-      document.getElementById('q-imagem-preview-box').classList.add('hidden');
-    }
-
-    function comprimirImagemQuestao(event) {
-      const file = event.target.files?.[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = function(ev) {
-        const img = new Image();
-        img.onload = function() {
-          const maxW = 640;
-          const scale = img.width > maxW ? (maxW / img.width) : 1;
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.round(img.width * scale);
-          canvas.height = Math.round(img.height * scale);
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-          const webpDataUrl = canvas.toDataURL('image/webp', 0.65);
-          document.getElementById('q-imagem-url').value = webpDataUrl;
-          atualizarPreviewImagemQuestao(webpDataUrl);
-        };
-        img.src = ev.target.result;
-      };
-      reader.readAsDataURL(file);
-      event.target.value = '';
-    }
-
-    function renderizarCamposTipoQuestao() {
-      const tipo = document.getElementById('q-tipo')?.value || 'multipla';
-      const box = document.getElementById('campos-dinamicos-questao');
-      if (!box) return;
-
-      if (tipo === 'multipla') {
-        box.innerHTML = `
-          <div class="space-y-2 bg-slate-950 p-3.5 rounded-xl border border-slate-800">
-            <label class="block text-xs font-bold text-emerald-400">Alternativas (selecione a bolinha da correta):</label>
-            ${['A', 'B', 'C', 'D'].map((letra, i) => `
-              <div class="flex items-center gap-2">
-                <input type="radio" name="q-correta" value="${i}" ${i === 0 ? 'checked' : ''} class="accent-emerald-500">
-                <span class="text-xs font-bold text-slate-400 w-4">${letra})</span>
-                <input type="text" id="q-alt-${i}" placeholder="Texto da alternativa ${letra}" class="flex-1 p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white" required>
-              </div>
-            `).join('')}
-          </div>
-        `;
-      } else if (tipo === 'discursiva') {
-        box.innerHTML = `
-          <div class="space-y-2 bg-slate-950 p-3.5 rounded-xl border border-slate-800">
-            <label class="block text-xs font-bold text-amber-400">Palavras-chave esperadas (separadas por vírgula — gera pré-nota automática):</label>
-            <input type="text" id="q-disc-chaves" placeholder="Ex: hardware, placa-mãe, processador, memória" class="w-full p-2.5 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white">
-            <label class="block text-xs text-slate-400">Resposta esperada (referência para o professor):</label>
-            <textarea id="q-disc-modelo" rows="2" placeholder="Opcional..." class="w-full p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white"></textarea>
-          </div>
-        `;
-      } else if (tipo === 'cruzadinha') {
-        box.innerHTML = `
-          <div class="space-y-2 bg-slate-950 p-3.5 rounded-xl border border-slate-800">
-            <label class="block text-xs font-bold text-indigo-400">Palavras & Dicas da Cruzadinha (mínimo 2 palavras sem espaço):</label>
-            ${[0, 1, 2, 3].map(i => `
-              <div class="grid grid-cols-3 gap-2">
-                <input type="text" id="q-cruz-pal-${i}" placeholder="PALAVRA ${i + 1}" class="p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white uppercase" ${i < 2 ? 'required' : ''}>
-                <input type="text" id="q-cruz-dica-${i}" placeholder="Dica para a palavra ${i + 1}" class="col-span-2 p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white" ${i < 2 ? 'required' : ''}>
-              </div>
-            `).join('')}
-          </div>
-        `;
-      } else if (tipo === 'vf') {
-        box.innerHTML = `
-          <div class="space-y-2 bg-slate-950 p-3.5 rounded-xl border border-slate-800">
-            <label class="block text-xs font-bold text-cyan-400">Afirmações de Verdadeiro ou Falso:</label>
-            ${[0, 1, 2, 3].map(i => `
-              <div class="flex items-center gap-2">
-                <input type="text" id="q-vf-txt-${i}" placeholder="Afirmação ${i + 1}" class="flex-1 p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white" ${i < 2 ? 'required' : ''}>
-                <select id="q-vf-val-${i}" class="p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white">
-                  <option value="true">Verdadeiro (V)</option>
-                  <option value="false">Falso (F)</option>
-                </select>
-              </div>
-            `).join('')}
-          </div>
-        `;
-      } else if (tipo === 'relacionar') {
-        box.innerHTML = `
-          <div class="space-y-2 bg-slate-950 p-3.5 rounded-xl border border-slate-800">
-            <label class="block text-xs font-bold text-purple-400">Pares para Relacionar Colunas (Conceito ↔ Definição):</label>
-            ${[0, 1, 2, 3].map(i => `
-              <div class="grid grid-cols-2 gap-2">
-                <input type="text" id="q-rel-esq-${i}" placeholder="Coluna A (${i + 1})" class="p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white" ${i < 2 ? 'required' : ''}>
-                <input type="text" id="q-rel-dir-${i}" placeholder="Coluna B correspondente (${i + 1})" class="p-2 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white" ${i < 2 ? 'required' : ''}>
-              </div>
-            `).join('')}
-          </div>
-        `;
       }
     }
 
@@ -1744,6 +1860,7 @@
       const provaId = document.getElementById('prova-ativa-id').value;
       if (!provaId) return alert('Primeiro crie ou selecione uma avaliação na coluna à esquerda.');
 
+      const questaoEditandoId = document.getElementById('questao-editando-id').value;
       const provaObj = cacheProvas.find(p => String(p.id) === String(provaId));
       const tipo = document.getElementById('q-tipo').value;
       const peso = parseFloat(document.getElementById('q-peso').value || '1');
@@ -1777,6 +1894,7 @@
           const correta = document.getElementById(`q-vf-val-${i}`)?.value === 'true';
           if (texto) afirmacoes.push({ texto, correta });
         }
+        if (afirmacoes.length < 1) return alert('Preencha pelo menos 1 afirmação de Verdadeiro ou Falso.');
         dados_json = { afirmacoes };
       } else if (tipo === 'relacionar') {
         const pares = [];
@@ -1788,25 +1906,40 @@
         dados_json = { pares };
       }
 
-      const { data: existentes } = await _supabase.from('prova_questoes').select('id').eq('prova_id', provaId);
-      const ordem = (existentes?.length || 0) + 1;
+      if (questaoEditandoId) {
+        const { error } = await _supabase
+          .from('prova_questoes')
+          .update({
+            tipo,
+            enunciado,
+            imagem_url: imagem_url || null,
+            dados_json,
+            peso
+          })
+          .eq('id', questaoEditandoId);
 
-      const { error } = await _supabase.from('prova_questoes').insert([{
-        prova_id: provaId,
-        disciplina_id: provaObj?.disciplina_id || null,
-        tipo,
-        enunciado,
-        imagem_url: imagem_url || null,
-        dados_json,
-        peso,
-        ordem
-      }]);
+        if (error) return alert('Erro ao atualizar questão: ' + error.message);
+        cancelarEdicaoQuestao();
+      } else {
+        const ordem = cacheQuestoesProvaAtiva.length + 1;
+        const { error } = await _supabase.from('prova_questoes').insert([{
+          prova_id: provaId,
+          disciplina_id: provaObj?.disciplina_id || null,
+          tipo,
+          enunciado,
+          imagem_url: imagem_url || null,
+          dados_json,
+          peso,
+          ordem
+        }]);
 
-      if (error) return alert('Erro ao salvar questão: ' + error.message);
+        if (error) return alert('Erro ao salvar questão: ' + error.message);
+        tipoQuestaoTravadoManual = false;
+        document.getElementById('q-enunciado').value = '';
+        limparImagemQuestao();
+        renderizarCamposTipoQuestao();
+      }
 
-      document.getElementById('q-enunciado').value = '';
-      limparImagemQuestao();
-      renderizarCamposTipoQuestao();
       await carregarQuestoesDaProvaAtiva(provaId);
     }
 
