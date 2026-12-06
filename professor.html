@@ -2145,19 +2145,34 @@
  }
 
     // Pré-processamento da imagem antes do OCR
-    function prepararImagemParaOCR(file) {
+   function prepararImagemParaOCR(file) {
       return new Promise((resolve) => {
         const reader = new FileReader();
         reader.onload = (ev) => {
           const img = new Image();
           img.onload = () => {
-            const escala = img.width < 1200 ? 1.6 : 1.0;
+            // Limita largura máxima a 1400px (evita ruído de pixels de monitor em fotos de celular)
+            let w = img.width;
+            let h = img.height;
+            const maxW = 1400;
+            const minW = 900;
+            if (w > maxW) {
+              h = Math.round((h * maxW) / w);
+              w = maxW;
+            } else if (w < minW) {
+              h = Math.round((h * minW) / w);
+              w = minW;
+            }
+
             const canvas = document.createElement('canvas');
-            canvas.width = Math.round(img.width * escala);
-            canvas.height = Math.round(img.height * escala);
+            canvas.width = w;
+            canvas.height = h;
             const ctx = canvas.getContext('2d');
-            ctx.filter = 'grayscale(100%) contrast(145%) brightness(105%)';
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, w, h);
+            // Contraste moderado + leve suavização para eliminar listras da tela do monitor
+            ctx.filter = 'grayscale(100%) contrast(118%) brightness(108%)';
+            ctx.drawImage(img, 0, 0, w, h);
             resolve(canvas.toDataURL('image/png'));
           };
           img.src = ev.target.result;
