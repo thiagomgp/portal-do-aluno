@@ -225,6 +225,12 @@
                 </div>
               </div>
 
+              <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg text-xs transition cursor-pointer">+ Publicar / Atribuir na Disciplina</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
       
 
       <!-- ABA NOVA: PROVAS INTERATIVAS (OCR FOTO -> TEXTO) & RELATÓRIOS -->
@@ -1373,6 +1379,8 @@
       if (document.getElementById('mat-disc-id')) document.getElementById('mat-disc-id').innerHTML = opcoes;
       if (document.getElementById('vinc-disc-id')) document.getElementById('vinc-disc-id').innerHTML = opcoes;
       if (document.getElementById('prova-disc-id')) document.getElementById('prova-disc-id').innerHTML = opcoes;
+
+      await atualizarSelectProvasNaDisciplina();
     }
 
     async function excluirDisciplina(id) {
