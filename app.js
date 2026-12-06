@@ -441,6 +441,137 @@ async function atualizarDadosPessoais() {
   atualizarCabecalhoUsuario();
   renderizarPerfil();
 }
+// =========================================================================
+// CARREGAMENTO AUTOMÁTICO DA PASTA "jogos/" DO GITHUB + RECEPTOR DE XP
+// =========================================================================
+const GITHUB_USER = 'thiagomgp';
+const GITHUB_REPO = 'portal-do-aluno';
+const PASTA_JOGOS = 'jogos';
+
+async function carregarJogosAutomaticamente() {
+  const container = document.getElementById('lista-jogos-container'); // ajuste para o ID da sua grade de jogos no index.html
+  if (!container) return;
+
+  container.innerHTML = `<p class="text-xs text-slate-400 col-span-full text-center py-6">Buscando jogos na pasta /${PASTA_JOGOS}...</p>`;
+
+  try {
+    const resp = await fetch(`https://api.github.com/repos/${GITHUB_USER}/${GITHUB_REPO}/contents/${PASTA_JOGOS}`);
+    if (!resp.ok) throw new Error('Pasta jogos não encontrada no repositório.');
+
+    const arquivos = await resp.json();
+    const htmls = arquivos.filter(f => f.type === 'file' && f.name.endsWith('.html'));
+
+    if (htmls.length === 0) {
+      container.innerHTML = `<p class="text-xs text-slate-400 col-span-full text-center py-6">Nenhum jogo adicionado na pasta /${PASTA_JOGOS} ainda.</p>`;
+      return;
+    }
+
+    container.innerHTML = htmls.map(arq => {
+      const tituloBonito = arq.name
+        .replace(/\.html$/i, '')
+        .replace(/[-_]+/g, ' ')
+        .replace(/\b\w/g, l => l.toUpperCase());
+
+      const icone = arq.name.toLowerCase().includes('palavra') ? '📚'
+        : arq.name.toLowerCase().includes('encurralado') ? '🌀'
+        : '🎮';
+
+      return `
+        <div onclick="abrirJogoNoPortal('${PASTA_JOGOS}/${arq.name}', '${tituloBonito}')"
+          class="cursor-pointer bg-slate-900 border border-indigo-500/30 hover:border-emerald-400 rounded-2xl p-5 shadow-lg transition flex flex-col justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-2xl">
+              ${icone}
+            </div>
+            <div>
+              <h3 class="font-bold text-white text-base">${tituloBonito}</h3>
+              <span class="text-[11px] text-emerald-400 font-semibold">+XP por fase concluída</span>
+            </div>
+          </div>
+          <button type="button" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2.5 rounded-xl text-xs transition">
+            ▶ Jogar Agora
+          </button>
+        </div>
+      `;
+    }).join('');
+  } catch (err) {
+    container.innerHTML = `<p class="text-xs text-rose-400 col-span-full text-center py-6">Erro ao carregar jogos: ${err.message}</p>`;
+  }
+}
+
+function abrirJogoNoPortal(caminhoArquivo, titulo) {
+  // Reaproveita o modal/iframe de atividades ou abre um overlay fullscreen com o jogo
+  let modal = document.getElementById('modal-jogo-ativo');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'modal-jogo-ativo';
+    modal.className = 'fixed inset-0 z-50 bg-slate-950 flex flex-col';
+    modal.innerHTML = `
+      <div class="bg-slate-900 border-b border-slate-800 px-4 py-2.5 flex items-center justify-between">
+        <span id="modal-jogo-titulo" class="font-bold text-sm text-indigo-300"></span>
+        <button onclick="fecharJogoNoPortal()" class="bg-rose-600 hover:bg-rose-500 text-white font-bold px-3 py-1 rounded-lg text-xs">
+          ✕ Sair do Jogo
+        </button>
+      </div>
+      <iframe id="iframe-jogo-ativo" class="w-full flex-1 border-0 bg-slate-950" allowfullscreen></iframe>
+    `;
+    document.body.appendChild(modal);
+  }
+
+  document.getElementById('modal-jogo-titulo').textContent = `🎮 ${titulo}`;
+  document.getElementById('iframe-jogo-ativo').src = caminhoArquivo;
+  modal.classList.remove('hidden');
+}
+
+function fecharJogoNoPortal() {
+  const modal = document.getElementById('modal-jogo-ativo');
+  if (modal) {
+    document.getElementById('iframe-jogo-ativo').src = 'about:blank';
+    modal.classList.add('hidden');
+  }
+}
+
+// Escuta os eventos de XP enviados pelos jogos dentro do iframe
+window.addEventListener('message', async (event) => {
+  const dados = event.data;
+  if (!dados || dados.tipo !== 'JOGO_XP') return;
+
+  const xpGanho = Number(dados.xp || 10);
+  const jogoId = String(dados.jogoId || 'jogo');
+
+  // 1. Atualiza o XP local/visual do aluno imediatamente
+  if (typeof adicionarXPAluno === 'function') {
+    await adicionarXPAluno(xpGanho, dados.detalhe || `Jogo: ${jogoId}`);
+  } else {
+    // Fallback direto no Supabase caso seu app.js use a tabela se_progresso / profiles
+    const alunoId = localStorage.getItem('aluno_id') || sessionStorage.getItem('aluno_id');
+    if (alunoId && typeof _supabase !== 'undefined') {
+      const { data: prog } = await _supabase
+        .from('se_progresso')
+        .select('*')
+        .eq('aluno_id', alunoId)
+        .eq('modulo_id', `jogo_${jogoId}`)
+        .maybeSingle();
+
+      const etapasNovas = (prog?.etapa_atual || 0) + 1;
+      await _supabase.from('se_progresso').upsert([{
+        aluno_id: alunoId,
+        modulo_id: `jogo_${jogoId}`,
+        status: 'concluido',
+        etapa_atual: etapasNovas,
+        total_etapas: etapasNovas,
+        updated_at: new Date().toISOString()
+      }], { onConflict: 'aluno_id,modulo_id' });
+    }
+  }
+
+  // Toast discreto de XP ganho no topo da tela
+  const toast = document.createElement('div');
+  toast.className = 'fixed bottom-5 right-5 z-[60] bg-emerald-600 text-white font-extrabold text-xs px-4 py-2.5 rounded-xl shadow-2xl border border-emerald-300 animate-bounce';
+  toast.textContent = `⭐ +${xpGanho} XP! ${dados.detalhe || ''}`;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 3000);
+});
 
 // INICIALIZAÇÃO
 document.addEventListener('DOMContentLoaded', () => {
