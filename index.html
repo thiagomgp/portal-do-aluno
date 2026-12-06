@@ -976,38 +976,132 @@
     }
 
     // ==========================================
-    // JOGOS, AUTH, MURAL E AULAS GITHUB
+    // JOGOS AUTOMÁTICOS DA PASTA "jogos/" DO GITHUB + XP
     // ==========================================
     async function carregarJogosPortal() {
       const container = document.getElementById('lista-jogos-portal');
       if (!container) return;
 
-      const { data: jogos, error } = await _supabase.from('jogos').select('*');
-      if (error || !jogos || jogos.length === 0) {
-        container.innerHTML = `<div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-xs">Nenhum jogo disponível no momento.</div>`;
-        return;
+      container.innerHTML = `<div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-400 text-xs">Buscando jogos na pasta /jogos...</div>`;
+
+      try {
+        const resp = await fetch('https://api.github.com/repos/thiagomgp/portal-do-aluno/contents/jogos');
+        if (!resp.ok) throw new Error('Pasta jogos não encontrada no repositório.');
+
+        const arquivos = await resp.json();
+        const htmls = arquivos.filter(f => f.type === 'file' && f.name.endsWith('.html'));
+
+        if (htmls.length === 0) {
+          container.innerHTML = `<div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-xs">Nenhum jogo disponível no momento.</div>`;
+          return;
+        }
+
+        container.innerHTML = htmls.map(arq => {
+          const tituloBonito = decodeURIComponent(arq.name.replace(/\.html$/i, ''))
+            .replace(/[-_]+/g, ' ')
+            .replace(/\b\w/g, l => l.toUpperCase());
+
+          const icone = arq.name.toLowerCase().includes('palavra') ? '📚'
+            : arq.name.toLowerCase().includes('encurralado') ? '🌀'
+            : '🎮';
+
+          return `
+            <div onclick="abrirJogoNoPortal('jogos/${arq.name}', '${tituloBonito.replace(/'/g, "\\'")}')"
+              class="cursor-pointer bg-slate-900 border border-slate-800 hover:border-amber-500/50 p-5 rounded-2xl shadow-lg flex flex-col justify-between space-y-4 transition">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-2xl shrink-0">
+                  ${icone}
+                </div>
+                <div>
+                  <span class="text-[10px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded border border-amber-500/20">+XP por fase</span>
+                  <h3 class="font-bold text-white text-base mt-1">${tituloBonito}</h3>
+                </div>
+              </div>
+              <button type="button" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2.5 rounded-xl text-xs transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-play"></i> Jogar Agora
+              </button>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        container.innerHTML = `<div class="col-span-full bg-slate-900 border border-rose-500/30 rounded-2xl p-6 text-center text-rose-400 text-xs">Erro ao carregar jogos: ${err.message}</div>`;
+      }
+    }
+
+    function abrirJogoNoPortal(caminhoArquivo, titulo) {
+      if (!activeStudent) return exibirModalAutenticacao();
+
+      let modal = document.getElementById('modal-jogo-ativo');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'modal-jogo-ativo';
+        modal.className = 'fixed inset-0 z-50 bg-slate-950 flex flex-col';
+        modal.innerHTML = `
+          <div class="bg-slate-900 border-b border-slate-800 px-4 py-2.5 flex items-center justify-between">
+            <span id="modal-jogo-titulo" class="font-bold text-sm text-amber-400"></span>
+            <button onclick="fecharJogoNoPortal()" class="bg-rose-600 hover:bg-rose-500 text-white font-bold px-3 py-1 rounded-lg text-xs cursor-pointer">
+              ✕ Sair do Jogo
+            </button>
+          </div>
+          <iframe id="iframe-jogo-ativo" class="w-full flex-1 border-0 bg-slate-950" allowfullscreen></iframe>
+        `;
+        document.body.appendChild(modal);
       }
 
-      container.innerHTML = jogos.map(j => `
-        <div class="bg-slate-900 border border-slate-800 hover:border-amber-500/50 p-5 rounded-2xl shadow-lg flex flex-col justify-between space-y-4">
-          <div>
-            <span class="text-[10px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-400 px-2.5 py-1 rounded border border-amber-500/20">Jogo Interativo</span>
-            <h3 class="font-bold text-white text-base mt-3">${j.titulo}</h3>
-            <p class="text-xs text-slate-400 mt-1">${j.descricao || ''}</p>
-          </div>
-          <button onclick="abrirJogoComSessao('${j.url_jogo}')" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2.5 rounded-xl text-xs transition flex items-center justify-center gap-2">
-            <i class="fa-solid fa-play"></i> Jogar Agora
-          </button>
-        </div>
-      `).join('');
+      sessionStorage.setItem('active_student', JSON.stringify(activeStudent));
+      const params = new URLSearchParams({
+        id: activeStudent.id || '',
+        nome: activeStudent.nome || 'Aluno',
+        turma: activeStudent.turma || ''
+      });
+
+      document.getElementById('modal-jogo-titulo').textContent = `🎮 ${titulo}`;
+      document.getElementById('iframe-jogo-ativo').src = `${caminhoArquivo}?${params.toString()}`;
+      modal.classList.remove('hidden');
     }
 
-    function abrirJogoComSessao(urlJogo) {
-      if (!activeStudent || !urlJogo) return;
-      sessionStorage.setItem('active_student', JSON.stringify(activeStudent));
-      const separador = urlJogo.includes('?') ? '&' : '?';
-      window.location.href = `${urlJogo}${separador}id=${encodeURIComponent(activeStudent.id)}&nome=${encodeURIComponent(activeStudent.nome)}&turma=${encodeURIComponent(activeStudent.turma || 'Professor')}`;
+    function fecharJogoNoPortal() {
+      const modal = document.getElementById('modal-jogo-ativo');
+      if (modal) {
+        document.getElementById('iframe-jogo-ativo').src = 'about:blank';
+        modal.classList.add('hidden');
+      }
     }
+
+    // Escuta os eventos de XP enviados pelos jogos dentro do iframe e grava no Supabase
+    window.addEventListener('message', async (event) => {
+      const dados = event.data;
+      if (!dados || dados.tipo !== 'JOGO_XP') return;
+
+      const xpGanho = Number(dados.xp || 10);
+      const jogoId = String(dados.jogoId || 'jogo');
+
+      if (activeStudent && activeStudent.id && !isModoProfessor) {
+        const moduloKey = `jogo_${jogoId}`;
+        const { data: prog } = await _supabase
+          .from('se_progresso')
+          .select('*')
+          .eq('aluno_id', activeStudent.id)
+          .eq('modulo_id', moduloKey)
+          .maybeSingle();
+
+        const etapasNovas = (prog?.etapa_atual || 0) + 1;
+        await _supabase.from('se_progresso').upsert([{
+          aluno_id: activeStudent.id,
+          modulo_id: moduloKey,
+          status: 'concluido',
+          etapa_atual: etapasNovas,
+          total_etapas: etapasNovas,
+          updated_at: new Date().toISOString()
+        }], { onConflict: 'aluno_id,modulo_id' });
+      }
+
+      const toast = document.createElement('div');
+      toast.className = 'fixed bottom-5 right-5 z-[60] bg-emerald-600 text-white font-extrabold text-xs px-4 py-2.5 rounded-xl shadow-2xl border border-emerald-300 animate-bounce';
+      toast.textContent = `⭐ +${xpGanho} XP! ${dados.detalhe || ''}`;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    });
 
     function exibirModalAutenticacao() {
       activeStudent = null;
