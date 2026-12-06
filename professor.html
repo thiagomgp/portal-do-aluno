@@ -402,18 +402,18 @@
           </div>
 
           <form id="form-banco-questao" onsubmit="salvarQuestaoNoBanco(event)" class="space-y-3">
-            <!-- BLOCO OCR: TIRAR FOTO DA QUESTÃO -> BANCO DE QUESTÕES -->
+           <!-- BLOCO OCR: TIRAR FOTO DA QUESTÃO -> BANCO DE QUESTÕES -->
             <div class="bg-slate-950 border border-dashed border-amber-500/40 rounded-xl p-3.5 space-y-2.5">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span class="text-xs font-bold text-amber-300 flex items-center gap-1.5">
-                    <i class="fa-solid fa-camera"></i> Digitalizar Questão por Foto (OCR)
+                    <i class="fa-solid fa-camera"></i> Digitalizar Questões por Foto (OCR)
                   </span>
-                  <span class="text-[11px] text-slate-400 block">Lê enunciado e alternativas direto da foto.</span>
+                  <span class="text-[11px] text-slate-400 block">Suporta 1 ou várias questões na foto (ou múltiplas imagens).</span>
                 </div>
                 <label class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-3 py-1.5 rounded-lg text-xs cursor-pointer transition flex items-center gap-1.5">
-                  <i class="fa-solid fa-image"></i> Tirar Foto / Imagem
-                  <input type="file" id="ocr-foto-banco-input" accept="image/*" capture="environment" onchange="processarFotoBancoOCR(event)" class="hidden">
+                  <i class="fa-solid fa-image"></i> Tirar Foto / Imagens
+                  <input type="file" id="ocr-foto-banco-input" accept="image/*" multiple onchange="processarFotoBancoOCR(event)" class="hidden">
                 </label>
               </div>
               <div id="ocr-banco-status" class="hidden text-xs text-amber-200 bg-slate-900 border border-amber-500/30 p-2.5 rounded-lg"></div>
@@ -1390,96 +1390,249 @@
     }
 
     // ==========================================
-    // OCR DIRETO NO BANCO DE QUESTÕES
+    // OCR DIRETO NO BANCO DE QUESTÕES (1 OU MÚLTIPLAS QUESTÕES)
     // ==========================================
-    async function processarFotoBancoOCR(event) {
-      const file = event.target.files?.[0];
-      if (!file) return;
+    let cacheLoteQuestoesOCR = [];
 
-      const statusBox = document.getElementById('ocr-banco-status');
-      statusBox.classList.remove('hidden');
-      statusBox.innerHTML = '⏳ Lendo texto da imagem...';
+    function limparMatematicaOCR(texto) {
+      return (texto || '')
+        .replace(/([a-zA-Z0-9])?\s*[vV✓]\s*\/\s*([0-9a-zA-Z\.\*\+\-\^\(\)]+)/g, (_, idx, radicando) => {
+          const prefixo = idx ? `${idx}√` : '√';
+          return `${prefixo}(${radicando})`;
+        })
+        .replace(/=\s*\/\s*([0-9a-zA-Z\.\*\+\-\^\(\)]+)/g, '= √($1)')
+        .replace(/√\s*([0-9a-zA-Z\.\*\+\-\^]+)/g, '√($1)')
+        .replace(/\s+[~_—–]+\s+/g, ' ')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+    }
 
-      try {
-        const imagemTratada = await prepararImagemParaOCR(file);
-        event.target.value = '';
+    function extrairQuestoesDoTextoOCR(textoBruto) {
+      const textoLimpo = (textoBruto || '').replace(/\r/g, '\n').trim();
+      if (!textoLimpo) return [];
 
-        const result = await Tesseract.recognize(imagemTratada, 'por', {
-          logger: m => {
-            if (m.status === 'recognizing text') {
-              statusBox.innerHTML = `⏳ Reconhecendo texto: ${Math.round((m.progress || 0) * 100)}%`;
-            }
+      const marcadorInicio = /\n(?=(?:quest[ãa]o\s*\d+|\d{1,2}\s*[\)\.\-]))/i;
+      const blocos = textoLimpo.split(marcadorInicio).map(b => b.trim()).filter(Boolean);
+
+      const questoesExtraidas = [];
+
+      blocos.forEach(bloco => {
+        const partesGab = bloco.split(/\n\s*(?:gabarito|resposta(?:\s+esperada)?)\s*:?\s*/i);
+        const corpo = partesGab[0].trim();
+        const gabarito = (partesGab[1] || '').trim();
+
+        const textoNorm = corpo.replace(/\s+([\(\[]?[B-Eb-e][\)\.\-\]]\s+)/g, '\n$1');
+        const linhas = textoNorm.split('\n').map(l => l.trim()).filter(Boolean);
+        const enunciadoLinhas = [];
+        const alts = [];
+        let iniciouAlts = false;
+        const regexAlt = /^[\*•]?\s*[\(\[]?\s*([A-Ea-e])\s*[\)\.\-\]]\s*(.+)$/;
+
+        linhas.forEach((linha, idx) => {
+          if (idx === 0 && /^quest[ãa]o\s*\d+\s*[:\.\-]?\s*$/i.test(linha)) return;
+          if (idx === 0) {
+            linha = linha.replace(/^(?:quest[ãa]o\s*\d+\s*[:\.\-]?\s*|\d{1,2}\s*[\)\.\-]\s*)/i, '');
+          }
+
+          const m = linha.match(regexAlt);
+          if (m) {
+            iniciouAlts = true;
+            alts.push(limparMatematicaOCR(m[2]));
+          } else if (iniciouAlts && alts.length > 0 && alts.length <= 4) {
+            if (alts.length === 4 || /^(ver resposta|publicidade)/i.test(linha)) return;
+            alts[alts.length - 1] += ' ' + limparMatematicaOCR(linha);
+          } else if (!iniciouAlts && linha) {
+            enunciadoLinhas.push(linha.replace(/^\*\s*/, ''));
           }
         });
 
-        const textoBruto = (result?.data?.text || '').trim();
-        if (!textoBruto) {
-          statusBox.innerHTML = '⚠️ Não foi possível identificar texto nítido na foto.';
+        const enunciado = limparMatematicaOCR(enunciadoLinhas.join(' '));
+        if (!enunciado) return;
+
+        let correta = 0;
+        if (gabarito) {
+          const mLetra = gabarito.toUpperCase().match(/\b([A-D])\b/);
+          if (mLetra) correta = { A: 0, B: 1, C: 2, D: 3 }[mLetra[1]] ?? 0;
+        }
+
+        if (alts.length >= 2) {
+          const alts4 = [0, 1, 2, 3].map(i => alts[i] || '');
+          questoesExtraidas.push({
+            tipo: 'multipla',
+            enunciado,
+            dados_json: { alternativas: alts4, correta }
+          });
+        } else {
+          questoesExtraidas.push({
+            tipo: 'discursiva',
+            enunciado,
+            dados_json: {
+              palavras_chave: [],
+              resposta_modelo: limparMatematicaOCR(gabarito),
+              subperguntas: []
+            }
+          });
+        }
+      });
+
+      return questoesExtraidas;
+    }
+
+    async function processarFotoBancoOCR(event) {
+      const files = Array.from(event.target.files || []);
+      if (files.length === 0) return;
+
+      const statusBox = document.getElementById('ocr-banco-status');
+      statusBox.classList.remove('hidden');
+
+      let textoAcumulado = '';
+
+      try {
+        for (let idx = 0; idx < files.length; idx++) {
+          const file = files[idx];
+          statusBox.innerHTML = `⏳ Processando imagem ${idx + 1} de ${files.length}...`;
+          const imagemTratada = await prepararImagemParaOCR(file);
+
+          const result = await Tesseract.recognize(imagemTratada, 'por', {
+            logger: m => {
+              if (m.status === 'recognizing text') {
+                statusBox.innerHTML = `⏳ Imagem ${idx + 1}/${files.length} — Reconhecendo texto: ${Math.round((m.progress || 0) * 100)}%`;
+              }
+            }
+          });
+
+          const txt = (result?.data?.text || '').trim();
+          if (txt) {
+            const prefixo = files.length > 1 && !/^(?:quest[ãa]o\s*\d+|\d+[\)\.\-])/i.test(txt)
+              ? `\nQuestão ${idx + 1}\n`
+              : '\n';
+            textoAcumulado += prefixo + txt + '\n';
+          }
+        }
+
+        event.target.value = '';
+        textoAcumulado = textoAcumulado.trim();
+
+        if (!textoAcumulado) {
+          statusBox.innerHTML = '⚠️ Não foi possível identificar texto nítido nas imagens.';
           return;
         }
 
-        aplicarTextoOCRNoBanco(textoBruto);
-        statusBox.innerHTML = `
-          <div class="space-y-2">
-            <div class="font-bold text-emerald-400">✅ Texto extraído para o Banco! Revise abaixo se necessário:</div>
-            <textarea id="ocr-banco-texto-bruto" rows="4" class="w-full p-2 bg-slate-950 border border-slate-700 rounded text-[11px] text-slate-200 font-mono">${textoBruto}</textarea>
-            <button type="button" onclick="aplicarTextoOCRNoBanco(document.getElementById('ocr-banco-texto-bruto').value)" class="bg-amber-500 text-slate-950 px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer">
-              🔄 Reaplicar Texto nos Campos
-            </button>
-          </div>
-        `;
+        aplicarTextoOCRNoBanco(textoAcumulado);
       } catch (err) {
         statusBox.innerHTML = '❌ Erro no OCR: ' + (err.message || 'falha ao processar imagem');
       }
     }
 
+    function inserirSimboloEnunciadoBanco(simbolo) {
+      const campo = document.getElementById('banco-enunciado');
+      if (!campo) return;
+      const inicio = campo.selectionStart ?? campo.value.length;
+      const fim = campo.selectionEnd ?? campo.value.length;
+      campo.value = campo.value.slice(0, inicio) + simbolo + campo.value.slice(fim);
+      campo.focus();
+      campo.setSelectionRange(inicio + simbolo.length, inicio + simbolo.length);
+    }
+
+    function preencherFormularioComQuestaoOCR(q) {
+      if (!q) return;
+      document.getElementById('banco-enunciado').value = q.enunciado;
+      document.getElementById('banco-tipo').value = q.tipo;
+      renderizarCamposTipoBanco(q.dados_json || {});
+    }
+
     function aplicarTextoOCRNoBanco(textoBruto) {
-      const textoLimpo = (textoBruto || '').replace(/\r/g, '\n').trim();
-      const partesGab = textoLimpo.split(/\n\s*(?:gabarito|resposta(?:\s+esperada)?)\s*:?\s*/i);
-      const corpo = partesGab[0].trim();
-      const gabarito = (partesGab[1] || '').trim();
+      const statusBox = document.getElementById('ocr-banco-status');
+      const questoes = extrairQuestoesDoTextoOCR(textoBruto);
+      cacheLoteQuestoesOCR = questoes;
 
-      const textoNorm = corpo.replace(/\s+([\(\[]?[B-Eb-e][\)\.\-\]]\s+)/g, '\n$1');
-      const linhas = textoNorm.split('\n').map(l => l.trim()).filter(Boolean);
-      const enunciadoLinhas = [];
-      const alts = [];
-      let iniciouAlts = false;
-      const regexAlt = /^[\*•]?\s*[\(\[]?\s*([A-Ea-e])\s*[\)\.\-\]]\s*(.+)$/;
+      const simbolosRapidos = ['√', '∛', 'ˣ√', '²', '³', '⁴', '⁵', '⁸', '·', '÷', '±', '≠', '≤', '≥', 'π'];
+      const barraSimbolos = `
+        <div class="flex flex-wrap gap-1">
+          ${simbolosRapidos.map(s => `
+            <button type="button" onclick="inserirSimboloEnunciadoBanco('${s}')" class="bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-white font-bold px-2 py-1 rounded text-xs cursor-pointer transition">
+              ${s}
+            </button>
+          `).join('')}
+        </div>
+      `;
 
-      linhas.forEach((linha, idx) => {
-        const m = linha.match(regexAlt);
-        const isNum = idx === 0 && /^[0-9]+[\)\.\-]/.test(linha);
-        if (m && !isNum) {
-          iniciouAlts = true;
-          alts.push(m[2].trim());
-        } else if (iniciouAlts && alts.length > 0 && alts.length <= 4) {
-          alts[alts.length - 1] += ' ' + linha;
-        } else {
-          enunciadoLinhas.push(linha.replace(/^\*\s*/, ''));
-        }
-      });
-
-      document.getElementById('banco-enunciado').value = enunciadoLinhas.join(' ');
-
-      if (alts.length >= 2) {
-        document.getElementById('banco-tipo').value = 'multipla';
-        renderizarCamposTipoBanco();
-        alts.slice(0, 4).forEach((alt, i) => {
-          const inp = document.getElementById(`banco-alt-${i}`);
-          if (inp) inp.value = alt;
-        });
-        if (gabarito) {
-          const mLetra = gabarito.toUpperCase().match(/\b([A-D])\b/);
-          if (mLetra) {
-            const idx = { A: 0, B: 1, C: 2, D: 3 }[mLetra[1]];
-            const rad = document.querySelector(`input[name="banco-correta"][value="${idx}"]`);
-            if (rad) rad.checked = true;
-          }
-        }
-      } else {
-        document.getElementById('banco-tipo').value = 'discursiva';
-        renderizarCamposTipoBanco({ resposta_modelo: gabarito });
+      if (questoes.length > 0) {
+        preencherFormularioComQuestaoOCR(questoes[0]);
       }
+
+      if (questoes.length <= 1) {
+        statusBox.innerHTML = `
+          <div class="space-y-2">
+            <div class="font-bold text-emerald-400">✅ 1 questão extraída! Use os símbolos abaixo se precisar ajustar fórmulas:</div>
+            ${barraSimbolos}
+            <textarea id="ocr-banco-texto-bruto" rows="3" class="w-full p-2 bg-slate-950 border border-slate-700 rounded text-[11px] text-slate-300 font-mono">${textoBruto}</textarea>
+            <button type="button" onclick="aplicarTextoOCRNoBanco(document.getElementById('ocr-banco-texto-bruto').value)" class="bg-amber-500 hover:bg-amber-400 text-slate-950 px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer">
+              🔄 Reaplicar Texto nos Campos
+            </button>
+          </div>
+        `;
+      } else {
+        statusBox.innerHTML = `
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="font-bold text-emerald-400">✅ ${questoes.length} questões identificadas!</span>
+              <button type="button" onclick="salvarLoteOCRNoBanco()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1.5 rounded-lg text-[11px] cursor-pointer shadow">
+                💾 Salvar Todas (${questoes.length}) no Banco
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-400">Clique em uma questão abaixo para revisá-la/adicionar URL de imagem no formulário, ou salve todas de uma vez:</p>
+            <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+              ${questoes.map((q, idx) => `
+                <div class="bg-slate-950 border border-slate-800 p-2 rounded-lg flex items-center justify-between gap-2">
+                  <div class="truncate text-[11px] text-slate-200">
+                    <strong class="text-amber-400">Q${idx + 1} (${q.tipo === 'multipla' ? 'Múltipla' : 'Discursiva'}):</strong> ${q.enunciado}
+                  </div>
+                  <button type="button" onclick="preencherFormularioComQuestaoOCR(cacheLoteQuestoesOCR[${idx}])" class="shrink-0 bg-slate-800 hover:bg-indigo-600 text-white px-2 py-1 rounded text-[10px] font-bold cursor-pointer">
+                    Editar no Form
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+            ${barraSimbolos}
+            <details class="text-[11px]">
+              <summary class="cursor-pointer text-slate-400 hover:text-white">Ver / editar texto bruto extraído</summary>
+              <textarea id="ocr-banco-texto-bruto" rows="4" class="w-full mt-1.5 p-2 bg-slate-950 border border-slate-700 rounded text-[11px] text-slate-300 font-mono">${textoBruto}</textarea>
+              <button type="button" onclick="aplicarTextoOCRNoBanco(document.getElementById('ocr-banco-texto-bruto').value)" class="mt-1 bg-amber-500 hover:bg-amber-400 text-slate-950 px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer">
+                🔄 Reprocessar Texto
+              </button>
+            </details>
+          </div>
+        `;
+      }
+    }
+
+    async function salvarLoteOCRNoBanco() {
+      if (!cacheLoteQuestoesOCR || cacheLoteQuestoesOCR.length === 0) return;
+
+      const disciplina_id = document.getElementById('banco-disciplina').value || null;
+      const dificuldade = document.getElementById('banco-dificuldade').value || 'Média';
+      const assunto = document.getElementById('banco-assunto').value.trim();
+
+      const registros = cacheLoteQuestoesOCR.map(q => ({
+        professor_id: professorLogado.id,
+        disciplina_id,
+        dificuldade,
+        assunto,
+        tipo: q.tipo,
+        enunciado: q.enunciado,
+        imagem_url: null,
+        dados_json: q.dados_json
+      }));
+
+      const { error } = await _supabase.from('banco_questoes').insert(registros);
+      if (error) return alert('Erro ao salvar lote no banco: ' + error.message);
+
+      alert(`✅ ${registros.length} questões salvas no Banco de Questões!`);
+      cacheLoteQuestoesOCR = [];
+      document.getElementById('ocr-banco-status').classList.add('hidden');
+      resetarFormBanco();
+      await carregarBancoQuestoes();
     }
 
     // ==========================================
@@ -2171,7 +2324,7 @@
             ctx.fillStyle = '#FFFFFF';
             ctx.fillRect(0, 0, w, h);
             // Contraste moderado + leve suavização para eliminar listras da tela do monitor
-            ctx.filter = 'grayscale(100%) contrast(118%) brightness(108%)';
+            ctx.filter = 'grayscale(100%) blur(0.6px) contrast(135%) brightness(108%)';
             ctx.drawImage(img, 0, 0, w, h);
             resolve(canvas.toDataURL('image/png'));
           };
