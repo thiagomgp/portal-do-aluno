@@ -1396,10 +1396,12 @@
 
     function limparMatematicaOCR(texto) {
       return (texto || '')
-        .replace(/([a-zA-Z0-9])?\s*[vV✓]\s*\/\s*([0-9a-zA-Z\.\*\+\-\^\(\)]+)/g, (_, idx, radicando) => {
+        // Converte padrões como "v/144", "16v/28", "x/24" em radicais legíveis
+        .replace(/([a-zA-Z0-9]{1,3})?\s*[vV✓]\s*\/\s*([0-9a-zA-Z\.\*\+\-\^\(\)]+)/g, (_, idx, radicando) => {
           const prefixo = idx ? `${idx}√` : '√';
           return `${prefixo}(${radicando})`;
         })
+        .replace(/\b([0-9]{1,2}|[xXyYnN])\/([0-9a-zA-Z\^]+)\b/g, '$1√($2)')
         .replace(/=\s*\/\s*([0-9a-zA-Z\.\*\+\-\^\(\)]+)/g, '= √($1)')
         .replace(/√\s*([0-9a-zA-Z\.\*\+\-\^]+)/g, '√($1)')
         .replace(/\s+[~_—–]+\s+/g, ' ')
@@ -1411,18 +1413,29 @@
       const textoLimpo = (textoBruto || '').replace(/\r/g, '\n').trim();
       if (!textoLimpo) return [];
 
+      // Remove apenas textos de botões/rodapés, PRESERVANDO "Resposta correta: ..."
+      const textoSemBotoes = textoLimpo
+        .replace(/^\s*(?:esconder resposta|ver resposta|publicidade|perguntar ao lume.*)\s*$/gim, '')
+        .split(/\n\s*(?:observando o expoente|coment[áa]rios|resolu[çc][ãa]o comentada)\b/i)[0]
+        .trim();
+
       const marcadorInicio = /\n(?=(?:quest[ãa]o\s*\d+|\d{1,2}\s*[\)\.\-]))/i;
-      const blocos = textoLimpo.split(marcadorInicio).map(b => b.trim()).filter(Boolean);
+      const blocos = textoSemBotoes.split(marcadorInicio).map(b => b.trim()).filter(Boolean);
 
       const questoesExtraidas = [];
 
       blocos.forEach(bloco => {
-        const partesGab = bloco.split(/\n\s*(?:gabarito|resposta(?:\s+esperada)?)\s*:?\s*/i);
+        // Separa o corpo da questão do "Resposta correta: c) 8."
+        const partesGab = bloco.split(/\n\s*(?:gabarito|resposta(?:\s+correta|\s+esperada)?)\s*:?\s*/i);
         const corpo = partesGab[0].trim();
         const gabarito = (partesGab[1] || '').trim();
 
-        const textoNorm = corpo.replace(/\s+([\(\[]?[B-Eb-e][\)\.\-\]]\s+)/g, '\n$1');
-        const linhas = textoNorm.split('\n').map(l => l.trim()).filter(Boolean);
+        // Corrige "aJ4" -> "a) 4" e garante quebra de linha entre alternativas
+        let corpoCorrigido = corpo
+          .replace(/(^|\n|\s)([a-eA-E])[\)\]J1l\|]\s*([0-9a-zA-Z√\(])/g, '$1$2) $3')
+          .replace(/\s+([\(\[]?[B-Eb-e][\)\.\-\]]\s+)/g, '\n$1');
+
+        const linhas = corpoCorrigido.split('\n').map(l => l.trim()).filter(Boolean);
         const enunciadoLinhas = [];
         const alts = [];
         let iniciouAlts = false;
@@ -1439,7 +1452,7 @@
             iniciouAlts = true;
             alts.push(limparMatematicaOCR(m[2]));
           } else if (iniciouAlts && alts.length > 0 && alts.length <= 4) {
-            if (alts.length === 4 || /^(ver resposta|publicidade)/i.test(linha)) return;
+            if (alts.length === 4) return;
             alts[alts.length - 1] += ' ' + limparMatematicaOCR(linha);
           } else if (!iniciouAlts && linha) {
             enunciadoLinhas.push(linha.replace(/^\*\s*/, ''));
@@ -1451,7 +1464,7 @@
 
         let correta = 0;
         if (gabarito) {
-          const mLetra = gabarito.toUpperCase().match(/\b([A-D])\b/);
+          const mLetra = gabarito.toUpperCase().match(/\b([A-D])[\)\.\-\s]?/);
           if (mLetra) correta = { A: 0, B: 1, C: 2, D: 3 }[mLetra[1]] ?? 0;
         }
 
@@ -1546,7 +1559,7 @@
       const questoes = extrairQuestoesDoTextoOCR(textoBruto);
       cacheLoteQuestoesOCR = questoes;
 
-      const simbolosRapidos = ['√', '∛', 'ˣ√', '²', '³', '⁴', '⁵', '⁸', '·', '÷', '±', '≠', '≤', '≥', 'π'];
+      const simbolosRapidos = ['√', '∛', 'ˣ√', '¹', '²', '³', '⁴', '⁵', '⁶', '⁸', '·', '÷', '±', '≠', '≤', '≥', 'π'];
       const barraSimbolos = `
         <div class="flex flex-wrap gap-1">
           ${simbolosRapidos.map(s => `
