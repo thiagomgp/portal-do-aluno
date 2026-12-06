@@ -1523,6 +1523,11 @@
         if (document.getElementById('q-disc-modelo')) {
           document.getElementById('q-disc-modelo').value = dados.resposta_modelo || '';
         }
+        (dados.subperguntas || []).forEach((sub, i) => {
+          if (document.getElementById(`q-disc-sub-perg-${i}`)) document.getElementById(`q-disc-sub-perg-${i}`).value = sub.pergunta || '';
+          if (document.getElementById(`q-disc-sub-resp-${i}`)) document.getElementById(`q-disc-sub-resp-${i}`).value = sub.resposta_modelo || '';
+          if (document.getElementById(`q-disc-sub-chaves-${i}`)) document.getElementById(`q-disc-sub-chaves-${i}`).value = (sub.palavras_chave || []).join(', ');
+        });
       } else if (q.tipo === 'cruzadinha') {
         (dados.itens || []).forEach((it, i) => {
           if (document.getElementById(`q-cruz-pal-${i}`)) document.getElementById(`q-cruz-pal-${i}`).value = it.palavra || '';
@@ -1671,34 +1676,37 @@
       }
 
       if (tipoAlvo === 'discursiva') {
-        const enunciadoDiscursiva = corpoQuestao
-          .split('\n')
-          .map(l => l.replace(/^\*\s*/, '').trim())
-          .filter(Boolean)
-          .join('\n');
+        const linhas = corpoQuestao.split('\n').map(l => l.replace(/^\*\s*/, '').trim()).filter(Boolean);
+        const enunciadoBase = [];
+        const subperguntas = [];
+        const regexSub = /^[\(\[]?([a-dA-D])[\)\.\-\]]\s*(.+)$/;
 
-        document.getElementById('q-enunciado').value = enunciadoDiscursiva;
-        if (textoGabarito) {
-          if (document.getElementById('q-disc-modelo')) {
-            document.getElementById('q-disc-modelo').value = textoGabarito;
+        linhas.forEach((linha, idx) => {
+          const m = linha.match(regexSub);
+          const isNumQuestao = idx === 0 && /^[0-9]+[\)\.\-]/.test(linha);
+          if (m && !isNumQuestao) {
+            subperguntas.push(m[2].trim());
+          } else if (subperguntas.length > 0 && subperguntas.length <= 4) {
+            subperguntas[subperguntas.length - 1] += ' ' + linha;
+          } else {
+            enunciadoBase.push(linha);
           }
-          // Sugere palavras-chave relevantes automaticamente a partir do gabarito
-          if (document.getElementById('q-disc-chaves') && !document.getElementById('q-disc-chaves').value) {
-            const stopwords = new Set(['para', 'como', 'mais', 'sobre', 'entre', 'pelo', 'pela', 'isso', 'este', 'esta', 'sao', 'são', 'com', 'que', 'uma', 'uns', 'umas']);
-            const palavras = textoGabarito
-              .toLowerCase()
-              .replace(/[^a-zà-ú0-9\s-]/g, ' ')
-              .split(/\s+/)
-              .filter(p => p.length >= 5 && !stopwords.has(p));
-            const unicas = [...new Set(palavras)].slice(0, 6);
-            if (unicas.length > 0) {
-              document.getElementById('q-disc-chaves').value = unicas.join(', ');
-            }
-          }
+        });
+
+        document.getElementById('q-enunciado').value = enunciadoBase.join('\n');
+        subperguntas.slice(0, 4).forEach((sp, i) => {
+          const inp = document.getElementById(`q-disc-sub-perg-${i}`);
+          if (inp) inp.value = sp;
+        });
+
+        if (textoGabarito && document.getElementById('q-disc-modelo')) {
+          document.getElementById('q-disc-modelo').value = textoGabarito;
         }
         return {
-          msg: textoGabarito ? 'Questão Discursiva e Gabarito detectados!' : 'Questão Discursiva preenchida!',
-          linhasEnunciado: enunciadoDiscursiva.split('\n').length
+          msg: subperguntas.length > 0
+            ? `Discursiva preenchida com ${subperguntas.length} subperguntas (a, b...)!`
+            : 'Questão Discursiva preenchida!',
+          linhasEnunciado: Math.max(1, enunciadoBase.length)
         };
       }
 
@@ -1874,10 +1882,35 @@
         const correta = parseInt(document.querySelector('input[name="q-correta"]:checked')?.value || '0', 10);
         dados_json = { alternativas, correta };
       } else if (tipo === 'discursiva') {
-        const chavesRaw = document.getElementById('q-disc-chaves').value;
-        const palavras_chave = chavesRaw.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
-        const resposta_modelo = document.getElementById('q-disc-modelo').value.trim();
-        dados_json = { palavras_chave, resposta_modelo };
+        const subperguntas = [];
+        const todasChaves = [];
+        const todosModelos = [];
+
+        for (let i = 0; i < 4; i++) {
+          const perg = (document.getElementById(`q-disc-sub-perg-${i}`)?.value || '').trim();
+          const respSub = (document.getElementById(`q-disc-sub-resp-${i}`)?.value || '').trim();
+          const chavesSub = (document.getElementById(`q-disc-sub-chaves-${i}`)?.value || '')
+            .split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+
+          if (perg) {
+            subperguntas.push({
+              letra: ['a', 'b', 'c', 'd'][i],
+              pergunta: perg,
+              resposta_modelo: respSub,
+              palavras_chave: chavesSub
+            });
+            todasChaves.push(...chavesSub);
+            if (respSub) todosModelos.push(`${['a', 'b', 'c', 'd'][i]}) ${respSub}`);
+          }
+        }
+
+        const chavesGerais = (document.getElementById('q-disc-chaves')?.value || '')
+          .split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+        const modeloGeral = (document.getElementById('q-disc-modelo')?.value || '').trim();
+
+        const palavras_chave = [...new Set([...todasChaves, ...chavesGerais])];
+        const resposta_modelo = modeloGeral || todosModelos.join('\n');
+        dados_json = { palavras_chave, resposta_modelo, subperguntas };
       } else if (tipo === 'cruzadinha') {
         const itens = [];
         for (let i = 0; i < 4; i++) {
