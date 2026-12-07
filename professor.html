@@ -462,13 +462,7 @@
             </div>
 
             <div id="banco-campos-dinamicos" class="space-y-2.5"></div>
-
-            <button type="submit" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-3 rounded-xl text-xs transition cursor-pointer">
-              💾 Salvar no Banco de Questões
-            </button>
-          </form>
-        </div>
-        <!-- PRÉ-VISUALIZAÇÃO EM TEMPO REAL (VISÃO DO ALUNO) -->
+            <!-- PRÉ-VISUALIZAÇÃO EM TEMPO REAL (VISÃO DO ALUNO) -->
             <div class="bg-slate-950 border border-cyan-500/40 rounded-xl p-4 space-y-3">
               <div class="flex items-center justify-between border-b border-slate-800 pb-2">
                 <span class="text-xs font-bold text-cyan-400 flex items-center gap-1.5">
@@ -482,6 +476,13 @@
                 <p class="text-slate-500 italic">Preencha o enunciado ou digitalize uma foto para visualizar aqui.</p>
               </div>
             </div>
+
+            <button type="submit" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-3 rounded-xl text-xs transition cursor-pointer">
+              💾 Salvar no Banco de Questões
+            </button>
+          </form>
+        </div>
+        
 
         <div class="lg:col-span-7 bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
@@ -1424,6 +1425,85 @@
     }
 
     function extrairQuestoesDoTextoOCR(textoBruto) {
+      const textoLimpo = (textoBruto || '').replace(/\r/g, '\n').trim();
+      if (!textoLimpo) return [];
+
+      // Corta botões/rodapés de sites como "Esconder Resposta", "Ver Resposta", "Publicidade"
+      const textoSemBotoes = textoLimpo
+        .split(/\n\s*(?:esconder resposta|ver resposta|publicidade|perguntar ao lume|observando o expoente|coment[áa]rios|resolu[çc][ãa]o comentada)\b/i)[0]
+        .trim();
+
+      const marcadorInicio = /\n(?=(?:quest[ãa]o\s*\d+|\d{1,2}\s*[\)\.\-]))/i;
+      const blocos = textoSemBotoes.split(marcadorInicio).map(b => b.trim()).filter(Boolean);
+
+      const questoesExtraidas = [];
+
+      blocos.forEach(bloco => {
+        const partesGab = textoLimpo.match(/(?:gabarito|resposta(?:\s+correta|\s+esperada)?)\s*:?\s*([^\n]+)/i);
+        const gabarito = partesGab ? partesGab[1].trim() : '';
+
+        const corpo = bloco.split(/\n\s*(?:gabarito|resposta(?:\s+correta|\s+esperada)?)\s*:?\s*/i)[0].trim();
+
+        // Corrige falhas comuns de OCR nas letras (ex: "aJ4" -> "a) 4", "dy 12" -> "d) 12", "e) 16")
+        let corpoCorrigido = corpo
+          .replace(/(^|\n|\s)([a-eA-E])[\)\]J1l\|yY]\s*([0-9a-zA-Z√\(])/g, '$1$2) $3')
+          .replace(/\s+([\(\[]?[B-Eb-e][\)\.\-\]]\s+)/g, '\n$1');
+
+        const linhas = corpoCorrigido.split('\n').map(l => l.trim()).filter(Boolean);
+        const enunciadoLinhas = [];
+        const alts = [];
+        let iniciouAlts = false;
+        const regexAlt = /^[\*•]?\s*[\(\[]?\s*([A-Ea-e])\s*[\)\.\-\]]\s*(.+)$/;
+
+        linhas.forEach((linha, idx) => {
+          if (idx === 0 && /^quest[ãa]o\s*\d+\s*[:\.\-]?\s*$/i.test(linha)) return;
+          if (idx === 0) {
+            linha = linha.replace(/^(?:quest[ãa]o\s*\d+\s*[:\.\-]?\s*|\d{1,2}\s*[\)\.\-]\s*)/i, '');
+          }
+
+          const m = linha.match(regexAlt);
+          if (m) {
+            iniciouAlts = true;
+            alts.push(limparMatematicaOCR(m[2]));
+          } else if (iniciouAlts && alts.length > 0 && alts.length < 5) {
+            alts[alts.length - 1] += ' ' + limparMatematicaOCR(linha);
+          } else if (!iniciouAlts && linha) {
+            enunciadoLinhas.push(linha.replace(/^\*\s*/, ''));
+          }
+        });
+
+        const enunciado = limparMatematicaOCR(enunciadoLinhas.join(' '));
+        if (!enunciado) return;
+
+        let correta = 0;
+        if (gabarito) {
+          const mLetra = gabarito.toUpperCase().match(/\b([A-E])[\)\.\-\s]?/);
+          if (mLetra) correta = { A: 0, B: 1, C: 2, D: 3, E: 4 }[mLetra[1]] ?? 0;
+        }
+
+        if (alts.length >= 2) {
+          const totalAlts = Math.max(5, alts.length);
+          const altsCompletas = Array.from({ length: totalAlts }, (_, i) => alts[i] || '');
+          questoesExtraidas.push({
+            tipo: 'multipla',
+            enunciado,
+            dados_json: { alternativas: altsCompletas, correta }
+          });
+        } else {
+          questoesExtraidas.push({
+            tipo: 'discursiva',
+            enunciado,
+            dados_json: {
+              palavras_chave: [],
+              resposta_modelo: limparMatematicaOCR(gabarito),
+              subperguntas: []
+            }
+          });
+        }
+      });
+
+      return questoesExtraidas;
+    }
 
     let ultimaImagemOCRDataUrl = '';
     let ultimoCampoFocadoBanco = 'banco-enunciado';
@@ -1485,17 +1565,21 @@
     function anexarFotoOCRNaQuestao() {
       if (!ultimaImagemOCRDataUrl) return;
       document.getElementById('banco-imagem').value = ultimaImagemOCRDataUrl;
-      alert('🖼️ Imagem anexada à questão! O aluno verá a imagem original na avaliação.');
+      atualizarPreviewQuestaoAluno();
+      alert('🖼️ Imagem anexada à questão! Confira na pré-visualização abaixo.');
     }
 
     function usarLetrasNasAlternativasBanco() {
       anexarFotoOCRNaQuestao();
-      ['A', 'B', 'C', 'D'].forEach((letra, idx) => {
-        const input = document.getElementById(`banco-alt-${idx}`);
-        if (input) input.value = `Alternativa ${letra} (ver imagem)`;
+      const inputs = document.querySelectorAll('[id^="banco-alt-"]');
+      const letras = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+      inputs.forEach((input, idx) => {
+        input.value = `Alternativa ${letras[idx] || (idx + 1)} (ver imagem)`;
       });
+      atualizarPreviewQuestaoAluno();
     }
-      function atualizarPreviewQuestaoAluno() {
+
+    function atualizarPreviewQuestaoAluno() {
       const box = document.getElementById('preview-questao-aluno-box');
       if (!box) return;
 
@@ -1510,10 +1594,12 @@
 
       let opcoesHtml = '';
       if (tipo === 'multipla') {
-        const letras = ['A', 'B', 'C', 'D'];
+        const letras = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+        const inputs = Array.from(document.querySelectorAll('[id^="banco-alt-"]'));
         const corr = parseInt(document.querySelector('input[name="banco-correta"]:checked')?.value || '0', 10);
-        opcoesHtml = `<div class="space-y-1.5 pt-1">` + letras.map((L, i) => {
-          const txt = document.getElementById(`banco-alt-${i}`)?.value || `Alternativa ${L}`;
+        opcoesHtml = `<div class="space-y-1.5 pt-1">` + inputs.map((inp, i) => {
+          const L = letras[i] || (i + 1);
+          const txt = inp.value || `Alternativa ${L}`;
           const isCorr = corr === i;
           return `
             <div class="p-2 rounded-lg border ${isCorr ? 'bg-emerald-950/30 border-emerald-500/40 text-emerald-200' : 'bg-slate-900 border-slate-800 text-slate-200'} flex items-center gap-2">
@@ -1523,6 +1609,23 @@
             </div>
           `;
         }).join('') + `</div>`;
+      } else if (tipo === 'vf') {
+        const inputs = Array.from(document.querySelectorAll('[id^="banco-vf-txt-"]'));
+        const itens = inputs.map((inp, i) => {
+          const val = document.getElementById(`banco-vf-val-${i}`)?.value === 'true';
+          return { txt: inp.value.trim(), val };
+        }).filter(it => it.txt);
+
+        if (itens.length > 0) {
+          opcoesHtml = `<div class="space-y-1.5 pt-1">` + itens.map((it, idx) => `
+            <div class="p-2 rounded-lg border border-slate-800 bg-slate-900 flex items-center justify-between gap-2 text-slate-200">
+              <span><strong>${idx + 1}.</strong> ${it.txt}</span>
+              <span class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded ${it.val ? 'bg-emerald-950 text-emerald-300 border border-emerald-700' : 'bg-rose-950 text-rose-300 border border-rose-700'}">
+                Gab: ${it.val ? 'V' : 'F'}
+              </span>
+            </div>
+          `).join('') + `</div>`;
+        }
       }
 
       box.innerHTML = `
@@ -1773,32 +1876,59 @@
     if (sub === 'banco') carregarBancoQuestoes();
   }
 
+  const LETRAS_ALTERNATIVAS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+
   function renderizarCamposTipoBanco(dados = {}) {
     const tipo = document.getElementById('banco-tipo')?.value || 'multipla';
     const box = document.getElementById('banco-campos-dinamicos');
     if (!box) return;
 
     if (tipo === 'multipla') {
-      const alts = dados.alternativas || ['', '', '', ''];
+      const alts = Array.isArray(dados.alternativas) && dados.alternativas.length > 0
+        ? dados.alternativas
+        : ['', '', '', '', ''];
       const corr = Number(dados.correta ?? 0);
-      box.innerHTML = ['A', 'B', 'C', 'D'].map((L, i) => `
-        <div class="flex items-center gap-2">
-          <input type="radio" name="banco-correta" value="${i}" ${corr === i ? 'checked' : ''} class="accent-amber-500">
-          <span class="text-xs font-bold text-amber-300 w-4">${L})</span>
-          <input type="text" id="banco-alt-${i}" value="${(alts[i] || '').replace(/"/g, '&quot;')}" placeholder="Alternativa ${L}" required class="flex-1 p-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
+
+      box.innerHTML = `
+        <div class="space-y-2" id="lista-banco-alts">
+          ${alts.map((val, i) => `
+            <div class="flex items-center gap-2 banco-alt-row">
+              <input type="radio" name="banco-correta" value="${i}" ${corr === i ? 'checked' : ''} class="accent-amber-500 cursor-pointer">
+              <span class="text-xs font-bold text-amber-300 w-4 banco-alt-letra">${LETRAS_ALTERNATIVAS[i] || (i + 1)})</span>
+              <input type="text" id="banco-alt-${i}" value="${(val || '').replace(/"/g, '&quot;')}" placeholder="Alternativa ${LETRAS_ALTERNATIVAS[i] || (i + 1)}" required class="flex-1 p-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
+              ${alts.length > 2 ? `<button type="button" onclick="removerLinhaAlternativaBanco(this)" class="text-rose-400 hover:text-rose-300 px-1.5 text-xs cursor-pointer" title="Remover alternativa">✕</button>` : ''}
+            </div>
+          `).join('')}
         </div>
-      `).join('');
+        ${alts.length < LETRAS_ALTERNATIVAS.length ? `
+          <button type="button" onclick="adicionarLinhaAlternativaBanco()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold px-2.5 py-1 rounded-lg cursor-pointer">
+            + Adicionar Alternativa (${LETRAS_ALTERNATIVAS[alts.length]})
+          </button>
+        ` : ''}
+      `;
     } else if (tipo === 'vf') {
-      const afs = dados.afirmacoes || [{ texto: '', correta: true }, { texto: '', correta: false }];
-      box.innerHTML = [0, 1, 2, 3].map(i => `
-        <div class="flex gap-2">
-          <input type="text" id="banco-vf-txt-${i}" value="${(afs[i]?.texto || '').replace(/"/g, '&quot;')}" placeholder="Afirmação ${i + 1}" class="flex-1 p-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
-          <select id="banco-vf-val-${i}" class="p-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
-            <option value="true" ${afs[i]?.correta !== false ? 'selected' : ''}>V</option>
-            <option value="false" ${afs[i]?.correta === false ? 'selected' : ''}>F</option>
-          </select>
+      const afs = Array.isArray(dados.afirmacoes) && dados.afirmacoes.length > 0
+        ? dados.afirmacoes
+        : [{ texto: '', correta: true }, { texto: '', correta: false }, { texto: '', correta: true }, { texto: '', correta: false }];
+
+      box.innerHTML = `
+        <div class="space-y-2" id="lista-banco-vf">
+          ${afs.map((af, i) => `
+            <div class="flex items-center gap-2 banco-vf-row">
+              <span class="text-[11px] font-bold text-slate-400 w-5 banco-vf-num">${i + 1}.</span>
+              <input type="text" id="banco-vf-txt-${i}" value="${(af?.texto || '').replace(/"/g, '&quot;')}" placeholder="Afirmação ${i + 1}" class="flex-1 p-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
+              <select id="banco-vf-val-${i}" class="p-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white font-bold">
+                <option value="true" ${af?.correta !== false ? 'selected' : ''}>V</option>
+                <option value="false" ${af?.correta === false ? 'selected' : ''}>F</option>
+              </select>
+              ${afs.length > 1 ? `<button type="button" onclick="removerLinhaVFBanco(this)" class="text-rose-400 hover:text-rose-300 px-1.5 text-xs cursor-pointer" title="Remover linha">✕</button>` : ''}
+            </div>
+          `).join('')}
         </div>
-      `).join('');
+        <button type="button" onclick="adicionarLinhaVFBanco()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold px-2.5 py-1 rounded-lg cursor-pointer">
+          + Adicionar Afirmação (V/F)
+        </button>
+      `;
     } else if (tipo === 'cruzadinha') {
       const itens = dados.itens || [];
       box.innerHTML = [0, 1, 2, 3].map(i => `
@@ -1821,6 +1951,57 @@
         <textarea id="banco-disc-modelo" rows="2" placeholder="Resposta modelo / gabarito..." class="w-full p-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">${dados.resposta_modelo || ''}</textarea>
       `;
     }
+    atualizarPreviewQuestaoAluno();
+  }
+
+  function capturarEstadoAtualMultiplaBanco() {
+    const inputs = Array.from(document.querySelectorAll('[id^="banco-alt-"]'));
+    const corr = parseInt(document.querySelector('input[name="banco-correta"]:checked')?.value || '0', 10);
+    return { alternativas: inputs.map(inp => inp.value), correta: corr };
+  }
+
+  function adicionarLinhaAlternativaBanco() {
+    const estado = capturarEstadoAtualMultiplaBanco();
+    if (estado.alternativas.length >= LETRAS_ALTERNATIVAS.length) return;
+    estado.alternativas.push('');
+    renderizarCamposTipoBanco(estado);
+  }
+
+  function removerLinhaAlternativaBanco(btn) {
+    const row = btn.closest('.banco-alt-row');
+    const rows = Array.from(document.querySelectorAll('.banco-alt-row'));
+    const idxRemover = rows.indexOf(row);
+    const estado = capturarEstadoAtualMultiplaBanco();
+    if (estado.alternativas.length <= 2) return;
+    estado.alternativas.splice(idxRemover, 1);
+    if (estado.correta >= estado.alternativas.length) estado.correta = 0;
+    renderizarCamposTipoBanco(estado);
+  }
+
+  function capturarEstadoAtualVFBanco() {
+    const inputs = Array.from(document.querySelectorAll('[id^="banco-vf-txt-"]'));
+    return {
+      afirmacoes: inputs.map((inp, i) => ({
+        texto: inp.value,
+        correta: document.getElementById(`banco-vf-val-${i}`)?.value === 'true'
+      }))
+    };
+  }
+
+  function adicionarLinhaVFBanco() {
+    const estado = capturarEstadoAtualVFBanco();
+    estado.afirmacoes.push({ texto: '', correta: true });
+    renderizarCamposTipoBanco(estado);
+  }
+
+  function removerLinhaVFBanco(btn) {
+    const row = btn.closest('.banco-vf-row');
+    const rows = Array.from(document.querySelectorAll('.banco-vf-row'));
+    const idxRemover = rows.indexOf(row);
+    const estado = capturarEstadoAtualVFBanco();
+    if (estado.afirmacoes.length <= 1) return;
+    estado.afirmacoes.splice(idxRemover, 1);
+    renderizarCamposTipoBanco(estado);
   }
 
   async function carregarBancoQuestoes() {
@@ -1854,15 +2035,19 @@
     let dados_json = {};
 
     if (tipo === 'multipla') {
+      const inputsAlts = Array.from(document.querySelectorAll('[id^="banco-alt-"]'));
+      const alternativas = inputsAlts.map(inp => inp.value.trim()).filter(Boolean);
+      const corrSelecionada = parseInt(document.querySelector('input[name="banco-correta"]:checked')?.value || '0', 10);
       dados_json = {
-        alternativas: [0, 1, 2, 3].map(i => document.getElementById(`banco-alt-${i}`).value.trim()),
-        correta: parseInt(document.querySelector('input[name="banco-correta"]:checked')?.value || '0', 10)
+        alternativas,
+        correta: corrSelecionada < alternativas.length ? corrSelecionada : 0
       };
     } else if (tipo === 'vf') {
+      const inputsVF = Array.from(document.querySelectorAll('[id^="banco-vf-txt-"]'));
       dados_json = {
-        afirmacoes: [0, 1, 2, 3].map(i => ({
-          texto: document.getElementById(`banco-vf-txt-${i}`).value.trim(),
-          correta: document.getElementById(`banco-vf-val-${i}`).value === 'true'
+        afirmacoes: inputsVF.map((inp, i) => ({
+          texto: inp.value.trim(),
+          correta: document.getElementById(`banco-vf-val-${i}`)?.value === 'true'
         })).filter(a => a.texto)
       };
     } else if (tipo === 'cruzadinha') {
