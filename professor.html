@@ -456,8 +456,19 @@
               <textarea id="banco-enunciado" rows="3" required placeholder="Digite o enunciado da questão..." class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white"></textarea>
             </div>
 
-            <div>
-              <label class="block text-xs text-slate-400 mb-1">URL da Imagem (Opcional):</label>
+            
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label class="block text-xs text-slate-400">URL da Imagem (Opcional):</label>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="abrirModalRecorteImagem()" class="text-[11px] bg-cyan-600 hover:bg-cyan-500 text-white font-bold px-2.5 py-0.5 rounded cursor-pointer transition">
+                    ✂️ Recortar / Ajustar
+                  </button>
+                  <button type="button" onclick="document.getElementById('banco-imagem').value=''; atualizarPreviewQuestaoAluno();" class="text-[11px] bg-slate-800 hover:bg-rose-900 text-slate-300 hover:text-rose-200 px-2 py-0.5 rounded cursor-pointer transition">
+                    🗑️ Remover
+                  </button>
+                </div>
+              </div>
               <input type="text" id="banco-imagem" placeholder="https://... ou link do Google Drive" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white">
             </div>
 
@@ -794,6 +805,36 @@
       </div>
     </div>
     <div id="lista-modal-banco" class="space-y-2.5 max-h-[55vh] overflow-y-auto pr-1 text-xs"></div>
+  </div>
+</div>
+  <!-- MODAL RECORTAR / AJUSTAR IMAGEM DA QUESTÃO -->
+<div id="modal-recortar-imagem" class="fixed inset-0 bg-slate-950/95 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+  <div class="bg-slate-900 border border-cyan-500/40 rounded-2xl max-w-3xl w-full p-5 shadow-2xl space-y-4">
+    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+      <div>
+        <h3 class="text-base font-bold text-cyan-400">✂️ Recortar e Ajustar Imagem da Questão</h3>
+        <p class="text-xs text-slate-400">Clique e arraste sobre a imagem para selecionar apenas a área que o aluno deve ver.</p>
+      </div>
+      <button type="button" onclick="fecharModalRecorteImagem()" class="text-slate-400 hover:text-white text-xs bg-slate-800 px-2.5 py-1 rounded-lg cursor-pointer">✕</button>
+    </div>
+
+    <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-center overflow-auto max-h-[62vh]">
+      <canvas id="canvas-recorte-imagem" class="max-w-full cursor-crosshair rounded border border-slate-700 touch-none"></canvas>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+      <button type="button" onclick="resetarSelecaoRecorte()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer">
+        ↺ Selecionar Tudo
+      </button>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="confirmarRecorteImagem(false)" class="bg-cyan-600 hover:bg-cyan-500 text-white font-bold px-4 py-2 rounded-lg text-xs cursor-pointer">
+          ✓ Aplicar Corte na Imagem
+        </button>
+        <button type="button" onclick="confirmarRecorteImagem(true)" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2 rounded-lg text-xs cursor-pointer">
+          ✓ Cortar e Refazer OCR
+        </button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -1567,6 +1608,167 @@
       document.getElementById('banco-imagem').value = ultimaImagemOCRDataUrl;
       atualizarPreviewQuestaoAluno();
       alert('🖼️ Imagem anexada à questão! Confira na pré-visualização abaixo.');
+    }
+    // ==========================================
+    // FERRAMENTA DE RECORTE (CROP) DE IMAGEM
+    // ==========================================
+    let imgOriginalParaRecorte = null;
+    let selRecorte = { x: 0, y: 0, w: 0, h: 0 };
+    let arrastandoRecorte = false;
+    let inicioArrastoRecorte = { x: 0, y: 0 };
+
+    function abrirModalRecorteImagem() {
+      const fonte = normalizarLinkImagemQuestao(document.getElementById('banco-imagem')?.value || '') || ultimaImagemOCRDataUrl;
+      if (!fonte) {
+        return alert('Envie uma foto no OCR ou cole o link de uma imagem primeiro.');
+      }
+
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        imgOriginalParaRecorte = img;
+        const canvas = document.getElementById('canvas-recorte-imagem');
+        const maxW = 760;
+        const escala = img.width > maxW ? (maxW / img.width) : 1;
+        canvas.width = Math.round(img.width * escala);
+        canvas.height = Math.round(img.height * escala);
+
+        selRecorte = { x: 0, y: 0, w: canvas.width, h: canvas.height };
+        document.getElementById('modal-recortar-imagem').classList.remove('hidden');
+        desenharCanvasRecorte();
+        registrarEventosCanvasRecorte(canvas);
+      };
+      img.onerror = () => alert('Não foi possível carregar esta imagem para recorte (verifique se o link permite acesso externo ou envie a foto diretamente).');
+      img.src = fonte;
+    }
+
+    function fecharModalRecorteImagem() {
+      document.getElementById('modal-recortar-imagem').classList.add('hidden');
+    }
+
+    function resetarSelecaoRecorte() {
+      const canvas = document.getElementById('canvas-recorte-imagem');
+      if (!canvas) return;
+      selRecorte = { x: 0, y: 0, w: canvas.width, h: canvas.height };
+      desenharCanvasRecorte();
+    }
+
+    function desenharCanvasRecorte() {
+      const canvas = document.getElementById('canvas-recorte-imagem');
+      if (!canvas || !imgOriginalParaRecorte) return;
+      const ctx = canvas.getContext('2d');
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(imgOriginalParaRecorte, 0, 0, canvas.width, canvas.height);
+
+      // Escurece a área fora da seleção
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.65)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Mostra a área selecionada nítida
+      if (selRecorte.w > 4 && selRecorte.h > 4) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(selRecorte.x, selRecorte.y, selRecorte.w, selRecorte.h);
+        ctx.clip();
+        ctx.drawImage(imgOriginalParaRecorte, 0, 0, canvas.width, canvas.height);
+        ctx.restore();
+
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.strokeRect(selRecorte.x, selRecorte.y, selRecorte.w, selRecorte.h);
+        ctx.setLineDash([]);
+      }
+    }
+
+    function obterPosicaoCanvas(canvas, evt) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+      const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      return {
+        x: Math.max(0, Math.min(canvas.width, (clientX - rect.left) * scaleX)),
+        y: Math.max(0, Math.min(canvas.height, (clientY - rect.top) * scaleY))
+      };
+    }
+
+    function registrarEventosCanvasRecorte(canvas) {
+      if (canvas.dataset.eventosRegistrados) return;
+      canvas.dataset.eventosRegistrados = '1';
+
+      const iniciar = (e) => {
+        e.preventDefault();
+        arrastandoRecorte = true;
+        inicioArrastoRecorte = obterPosicaoCanvas(canvas, e);
+        selRecorte = { x: inicioArrastoRecorte.x, y: inicioArrastoRecorte.y, w: 0, h: 0 };
+      };
+
+      const mover = (e) => {
+        if (!arrastandoRecorte) return;
+        e.preventDefault();
+        const atual = obterPosicaoCanvas(canvas, e);
+        selRecorte = {
+          x: Math.min(inicioArrastoRecorte.x, atual.x),
+          y: Math.min(inicioArrastoRecorte.y, atual.y),
+          w: Math.abs(atual.x - inicioArrastoRecorte.x),
+          h: Math.abs(atual.y - inicioArrastoRecorte.y)
+        };
+        desenharCanvasRecorte();
+      };
+
+      const finalizar = () => {
+        arrastandoRecorte = false;
+        if (selRecorte.w < 10 || selRecorte.h < 10) {
+          resetarSelecaoRecorte();
+        }
+      };
+
+      canvas.addEventListener('mousedown', iniciar);
+      canvas.addEventListener('mousemove', mover);
+      window.addEventListener('mouseup', finalizar);
+
+      canvas.addEventListener('touchstart', iniciar, { passive: false });
+      canvas.addEventListener('touchmove', mover, { passive: false });
+      window.addEventListener('touchend', finalizar);
+    }
+
+    async function confirmarRecorteImagem(refazerOCR = false) {
+      const canvas = document.getElementById('canvas-recorte-imagem');
+      if (!canvas || !imgOriginalParaRecorte) return;
+
+      const fatorX = imgOriginalParaRecorte.width / canvas.width;
+      const fatorY = imgOriginalParaRecorte.height / canvas.height;
+
+      const sx = Math.round(selRecorte.x * fatorX);
+      const sy = Math.round(selRecorte.y * fatorY);
+      const sw = Math.max(10, Math.round(selRecorte.w * fatorX));
+      const sh = Math.max(10, Math.round(selRecorte.h * fatorY));
+
+      const out = document.createElement('canvas');
+      out.width = sw;
+      out.height = sh;
+      out.getContext('2d').drawImage(imgOriginalParaRecorte, sx, sy, sw, sh, 0, 0, sw, sh);
+
+      const novaWebp = out.toDataURL('image/webp', 0.82);
+      ultimaImagemOCRDataUrl = novaWebp;
+      document.getElementById('banco-imagem').value = novaWebp;
+      atualizarPreviewQuestaoAluno();
+      fecharModalRecorteImagem();
+
+      if (refazerOCR) {
+        const statusBox = document.getElementById('ocr-banco-status');
+        statusBox.classList.remove('hidden');
+        statusBox.innerHTML = '⏳ Refazendo leitura OCR apenas na área recortada...';
+        out.toBlob(async (blob) => {
+          if (!blob) return;
+          const { ocrDataUrl } = await prepararImagemParaOCR(blob);
+          const result = await Tesseract.recognize(ocrDataUrl, 'por');
+          const txt = (result?.data?.text || '').trim();
+          if (txt) aplicarTextoOCRNoBanco(txt);
+        }, 'image/png');
+      }
     }
 
     function usarLetrasNasAlternativasBanco() {
