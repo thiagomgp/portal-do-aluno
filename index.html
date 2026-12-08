@@ -272,6 +272,53 @@
     </div>
   </div>
 
+  <!-- OVERLAY DE EXECUÇÃO: ATIVIDADE MONITORADA (TEXTO LIVRE OU GOOGLE APPS) -->
+  <div id="tela-atividade-foco" class="fixed inset-0 bg-slate-950 z-50 hidden flex flex-col">
+    <div class="bg-slate-900 border-b border-indigo-500/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <span class="text-[10px] font-bold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded">Modo Foco Monitorado</span>
+        <h3 id="foco-aluno-titulo" class="text-base font-bold text-white mt-0.5">--</h3>
+      </div>
+      <div class="flex items-center gap-3 text-xs">
+        <span id="foco-status-saidas" class="bg-slate-950 border border-slate-700 px-3 py-1.5 rounded-lg text-slate-300 font-semibold">
+          Saídas da tela: <strong id="foco-contador-saidas" class="text-emerald-400">0</strong>
+        </span>
+        <button type="button" onclick="concluirAtividadeFoco()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2 rounded-lg cursor-pointer shadow">
+          ✓ Concluir e Entregar
+        </button>
+      </div>
+    </div>
+
+    <div class="bg-slate-900/70 border-b border-slate-800 px-4 py-2.5 text-xs text-slate-300">
+      <strong class="text-indigo-400">Instruções:</strong> <span id="foco-aluno-instrucoes">--</span>
+    </div>
+
+    <!-- MODO 1: EDITOR DE TEXTO LIVRE (SEM CORRETOR/AUTOCOMPLETAR NO CELULAR) -->
+    <div id="foco-area-texto" class="hidden flex-1 flex flex-col p-4 max-w-4xl w-full mx-auto space-y-2">
+      <div class="flex justify-between text-[11px] text-slate-400">
+        <span>Escreva seu texto abaixo (salvamento automático ativo)</span>
+        <span id="foco-contador-palavras" class="font-bold text-indigo-300">0 palavras</span>
+      </div>
+      <textarea
+        id="foco-textarea-resposta"
+        autocorrect="off"
+        autocapitalize="off"
+        autocomplete="off"
+        spellcheck="false"
+        data-gramm="false"
+        data-gramm_editor="false"
+        data-enable-grammarly="false"
+        placeholder="Comece a digitar sua produção de texto aqui..."
+        class="flex-1 w-full bg-slate-900 border border-slate-800 focus:border-indigo-500 rounded-xl p-5 text-sm text-slate-100 leading-relaxed resize-none focus:outline-none select-text"
+      ></textarea>
+    </div>
+
+    <!-- MODO 2: GOOGLE DOCS / SHEETS EMBUTIDO -->
+    <div id="foco-area-google" class="hidden flex-1 w-full bg-white">
+      <iframe id="foco-iframe-google" src="about:blank" class="w-full h-full border-0" allow="clipboard-read; clipboard-write"></iframe>
+    </div>
+  </div>
+
   <!-- MODAL EMBUTIDO DE AUTENTICAÇÃO -->
   <div id="modal-auth-container" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-6">
@@ -1029,6 +1076,155 @@
     }
 
     // ==========================================
+    // EXECUÇÃO DE ATIVIDADE MONITORADA (TEXTO LIVRE & GOOGLE APPS)
+    // ==========================================
+    let atividadeFocoAtual = null;
+    let entregaFocoAtualId = null;
+    let saidasTelaFoco = 0;
+    let tempoForaFocoSegs = 0;
+    let logsSaidasFoco = [];
+    let inicioSaidaFoco = null;
+    let timerSalvamentoFoco = null;
+
+    async function iniciarAtividadeFocoAluno(atividade, alunoId) {
+      atividadeFocoAtual = atividade;
+      saidasTelaFoco = 0;
+      tempoForaFocoSegs = 0;
+      logsSaidasFoco = [];
+      inicioSaidaFoco = null;
+
+      document.getElementById('foco-aluno-titulo').innerText = atividade.titulo;
+      document.getElementById('foco-aluno-instrucoes').innerText = atividade.instrucoes || '';
+      document.getElementById('foco-contador-saidas').innerText = '0';
+
+      const isTexto = atividade.tipo === 'texto';
+      document.getElementById('foco-area-texto').classList.toggle('hidden', !isTexto);
+      document.getElementById('foco-area-google').classList.toggle('hidden', isTexto);
+
+      const { data: existente } = await _supabase
+        .from('atividade_foco_entregas')
+        .select('*')
+        .eq('atividade_id', atividade.id)
+        .eq('aluno_id', alunoId)
+        .maybeSingle();
+
+      if (existente) {
+        entregaFocoAtualId = existente.id;
+        saidasTelaFoco = existente.saidas_tela || 0;
+        tempoForaFocoSegs = existente.tempo_fora_segundos || 0;
+        logsSaidasFoco = Array.isArray(existente.logs_saidas) ? existente.logs_saidas : [];
+        document.getElementById('foco-contador-saidas').innerText = saidasTelaFoco;
+        if (isTexto) document.getElementById('foco-textarea-resposta').value = existente.texto_resposta || '';
+      } else {
+        const { data: criada } = await _supabase
+          .from('atividade_foco_entregas')
+          .insert([{
+            atividade_id: atividade.id,
+            aluno_id: alunoId,
+            status: 'em_andamento',
+            iniciado_em: new Date().toISOString()
+          }])
+          .select()
+          .single();
+        entregaFocoAtualId = criada?.id;
+        if (isTexto) document.getElementById('foco-textarea-resposta').value = '';
+      }
+
+      if (isTexto) {
+        const ta = document.getElementById('foco-textarea-resposta');
+        atualizarContadorPalavrasFoco();
+
+        ta.onpaste = (ev) => {
+          if (atividade.bloquear_colar !== false) {
+            ev.preventDefault();
+            alert('⚠️ Colar texto externo está bloqueado pelo professor nesta atividade.');
+          }
+        };
+
+        // Bloqueia sugestões do corretor/teclado preditivo do celular
+        ta.onbeforeinput = (ev) => {
+          if (atividade.bloquear_colar !== false) {
+            const tiposBloqueados = ['insertReplacementText', 'insertFromPaste', 'insertFromDrop'];
+            if (tiposBloqueados.includes(ev.inputType)) {
+              ev.preventDefault();
+            }
+          }
+        };
+
+        ta.oninput = () => {
+          atualizarContadorPalavrasFoco();
+          clearTimeout(timerSalvamentoFoco);
+          timerSalvamentoFoco = setTimeout(() => enviarPulsoAtividadeFoco('em_andamento'), 2500);
+        };
+      } else {
+        document.getElementById('foco-iframe-google').src = atividade.url_externa;
+      }
+
+      const tela = document.getElementById('tela-atividade-foco');
+      tela.classList.remove('hidden');
+      if (tela.requestFullscreen) {
+        try { await tela.requestFullscreen(); } catch (e) {}
+      }
+    }
+
+    function atualizarContadorPalavrasFoco() {
+      const txt = document.getElementById('foco-textarea-resposta').value.trim();
+      const qtd = txt ? txt.split(/\s+/).length : 0;
+      document.getElementById('foco-contador-palavras').innerText = `${qtd} palavras`;
+      return qtd;
+    }
+
+    async function enviarPulsoAtividadeFoco(status = 'em_andamento') {
+      if (!entregaFocoAtualId || !atividadeFocoAtual) return;
+      const isTexto = atividadeFocoAtual.tipo === 'texto';
+      const texto_resposta = isTexto ? document.getElementById('foco-textarea-resposta').value : null;
+      const palavras_count = isTexto ? atualizarContadorPalavrasFoco() : 0;
+
+      const payload = {
+        status,
+        texto_resposta,
+        palavras_count,
+        saidas_tela: saidasTelaFoco,
+        tempo_fora_segundos: tempoForaFocoSegs,
+        logs_saidas: logsSaidasFoco,
+        updated_at: new Date().toISOString()
+      };
+      if (status === 'concluido') payload.concluido_em = new Date().toISOString();
+
+      await _supabase.from('atividade_foco_entregas').update(payload).eq('id', entregaFocoAtualId);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!atividadeFocoAtual || document.getElementById('tela-atividade-foco').classList.contains('hidden')) return;
+      if (document.hidden) {
+        saidasTelaFoco++;
+        inicioSaidaFoco = Date.now();
+        const el = document.getElementById('foco-contador-saidas');
+        el.innerText = saidasTelaFoco;
+        el.className = 'text-rose-400 font-extrabold';
+      } else if (inicioSaidaFoco) {
+        const duracao = Math.max(1, Math.round((Date.now() - inicioSaidaFoco) / 1000));
+        tempoForaFocoSegs += duracao;
+        logsSaidasFoco.push({ horario: new Date().toLocaleTimeString('pt-BR'), duracao_segundos: duracao });
+        inicioSaidaFoco = null;
+        enviarPulsoAtividadeFoco('em_andamento');
+      }
+    });
+
+    async function concluirAtividadeFoco() {
+      if (!confirm('Deseja concluir e entregar esta atividade agora?')) return;
+      await enviarPulsoAtividadeFoco('concluido');
+      atividadeFocoAtual = null;
+      entregaFocoAtualId = null;
+      document.getElementById('foco-iframe-google').src = 'about:blank';
+      document.getElementById('tela-atividade-foco').classList.add('hidden');
+      if (document.fullscreenElement) {
+        try { await document.exitFullscreen(); } catch (e) {}
+      }
+      alert('✅ Atividade entregue com sucesso!');
+    }
+
+    // ==========================================
     // JOGOS AUTOMÁTICOS DA PASTA "jogos/" DO GITHUB + XP
     // ==========================================
     async function carregarJogosPortal() {
@@ -1391,8 +1587,9 @@
       document.getElementById('sub-conteudo-aulas')?.classList.toggle('hidden', subAba !== 'aulas');
       document.getElementById('sub-conteudo-materiais')?.classList.toggle('hidden', subAba !== 'materiais');
       document.getElementById('sub-conteudo-provas')?.classList.toggle('hidden', subAba !== 'provas');
+      document.getElementById('sub-conteudo-foco')?.classList.toggle('hidden', subAba !== 'foco');
 
-      ['aulas', 'materiais', 'provas'].forEach(item => {
+      ['aulas', 'materiais', 'provas', 'foco'].forEach(item => {
         const btn = document.getElementById(`btn-sub-${item}`);
         if (btn) {
           btn.className = item === subAba
