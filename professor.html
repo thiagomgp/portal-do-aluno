@@ -1589,7 +1589,10 @@
 
     function extrairQuestoesDoTextoOCR(textoBruto) {
       const textoLimpo = (textoBruto || '').replace(/\r/g, '\n').trim();
-      if (!textoLimpo) return [];
+      blocos.forEach(bloco => {
+        // ALTERADO: busca o gabarito apenas dentro de 'bloco', não em 'textoLimpo'
+        const partesGab = bloco.match(/(?:gabarito|resposta(?:\s+correta|\s+esperada)?)\s*:?\s*([^\n]+)/i);
+        const gabarito = partesGab ? partesGab[1].trim() : '';
 
       // Corta botões/rodapés de sites como "Esconder Resposta", "Ver Resposta", "Publicidade"
       const textoSemBotoes = textoLimpo
@@ -3144,16 +3147,26 @@ function prepararImagemParaOCR(file) {
           let acertosPar = 0;
 
           const paresHtml = pares.map((p, idx) => {
-            const respPar = arrAluno[idx] || '';
-            const acertouPar = respPar.trim().toLowerCase() === (p.direita || '').trim().toLowerCase();
+            const indiceEscolhido = arrAluno[idx];
+            const respondido = indiceEscolhido !== undefined && indiceEscolhido !== null && indiceEscolhido !== '';
+            const acertouPar = respondido && Number(indiceEscolhido) === idx;
+            const textoEscolhido = respondido && pares[Number(indiceEscolhido)]
+              ? pares[Number(indiceEscolhido)].direita
+              : 'Não respondeu';
             if (acertouPar) acertosPar++;
 
             return `
               <div class="p-2 rounded-lg border ${acertouPar ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-200' : 'bg-rose-950/40 border-rose-500/40 text-rose-200'}">
-                <strong>${p.esquerda}</strong> → Aluno: <strong>${respPar || 'Não respondeu'}</strong> ${acertouPar ? '✓' : `✕ (Correto: ${p.direita})`}
+                <strong>${p.esquerda}</strong> → Aluno: <strong>${textoEscolhido}</strong> ${acertouPar ? '✓' : `✕ (Correto: ${p.direita})`}
               </div>
             `;
           }).join('');
+
+          const tudoCerto = pares.length > 0 && acertosPar === pares.length;
+          statusCard = tudoCerto ? 'bg-emerald-950/25 border-emerald-500/60' : 'bg-rose-950/25 border-rose-500/60';
+          badgeStatus = `<span class="${tudoCerto ? 'bg-emerald-600' : 'bg-rose-600'} text-white text-[10px] font-bold px-2 py-0.5 rounded">${acertosPar}/${pares.length} pares</span>`;
+          detalheHtml = `<div class="space-y-1.5 pt-1">${paresHtml}</div>`;
+        }
 
           const tudoCerto = pares.length > 0 && acertosPar === pares.length;
           statusCard = tudoCerto ? 'bg-emerald-950/25 border-emerald-500/60' : 'bg-rose-950/25 border-rose-500/60';
