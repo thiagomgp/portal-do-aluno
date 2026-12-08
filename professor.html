@@ -963,6 +963,7 @@
       'alunos': true,
       'disciplinas': true,
       'provas': true,
+      'atividades-foco': true,
       'turma-disciplinas': true,
       'gestao': false,
       'visao-aluno': true
@@ -1143,7 +1144,7 @@
       document.getElementById('card-gestao-turmas').classList.toggle('hidden', !isAdmin);
       document.getElementById('card-gestao-alunos').classList.toggle('hidden', !isAdmin);
 
-      const abasComuns = ['feed', 'alunos', 'disciplinas', 'provas', 'turma-disciplinas', 'gestao', 'visao-aluno'];
+      const abasComuns = ['feed', 'alunos', 'disciplinas', 'provas', 'atividades-foco', 'turma-disciplinas', 'gestao', 'visao-aluno'];
       let primeiraAbaPermitida = isAdmin ? 'feed' : null;
 
       abasComuns.forEach(aba => {
@@ -1187,7 +1188,7 @@
         return;
       }
 
-      const secoes = ['feed', 'alunos', 'disciplinas', 'provas', 'turma-disciplinas', 'gestao', 'visao-aluno', 'vincular-prof'];
+      const secoes = ['feed', 'alunos', 'disciplinas', 'provas', 'atividades-foco', 'turma-disciplinas', 'gestao', 'visao-aluno', 'vincular-prof'];
       secoes.forEach(s => {
         const el = document.getElementById(`sec-${s}`);
         if (el) el.classList.toggle('hidden', s !== aba);
@@ -1211,6 +1212,13 @@
       if (aba === 'disciplinas') carregarDisciplinasAdmin();
       if (aba === 'provas') {
         carregarDisciplinasAdmin().then(() => carregarProvasProfessor());
+      }
+      if (aba === 'atividades-foco') {
+        carregarDisciplinasAdmin().then(() => {
+          document.getElementById('foco-prof-disc').innerHTML = document.getElementById('prova-disc-id').innerHTML;
+          document.getElementById('foco-prof-turma').innerHTML = document.getElementById('vinc-turma-id').innerHTML;
+          carregarAtividadesFocoProfessor();
+        });
       }
       if (aba === 'turma-disciplinas') {
         carregarDisciplinasAdmin().then(() => carregarVinculosTurmaDisciplina());
@@ -3420,6 +3428,183 @@ function prepararImagemParaOCR(file) {
       await _supabase.from('prova_respostas').delete().eq('aluno_id', id);
       await _supabase.from('profiles').delete().eq('id', id);
       carregarGestaoUsuarios();
+    }
+
+    // ==========================================
+    // ATIVIDADES MONITORADAS (RADAR AO VIVO & LEITOR DE TEXTOS)
+    // ==========================================
+    let cacheAtividadesFocoProf = [];
+    let cacheEntregasRadar = [];
+    let entregaAbertaNoLeitorId = null;
+
+    async function criarAtividadeFocoProfessor(e) {
+      e.preventDefault();
+      const disciplina_id = document.getElementById('foco-prof-disc').value;
+      const turma_id = document.getElementById('foco-prof-turma').value;
+      const tipo = document.getElementById('foco-prof-tipo').value;
+      const titulo = document.getElementById('foco-prof-titulo').value.trim();
+      const url_externa = document.getElementById('foco-prof-url').value.trim();
+      const instrucoes = document.getElementById('foco-prof-instrucoes').value.trim();
+      const bloquear_colar = document.getElementById('foco-prof-bloquear-colar').checked;
+
+      if (tipo === 'google_apps' && !url_externa) {
+        return alert('Informe o link compartilhável do Google Docs ou Google Sheets.');
+      }
+
+      const { error } = await _supabase.from('atividades_foco').insert([{
+        professor_id: professorLogado.id,
+        disciplina_id,
+        turma_id,
+        tipo,
+        titulo,
+        instrucoes,
+        url_externa: tipo === 'google_apps' ? url_externa : null,
+        bloquear_colar,
+        ativa: true
+      }]);
+
+      if (error) return alert('Erro ao publicar atividade: ' + error.message);
+
+      document.getElementById('foco-prof-titulo').value = '';
+      document.getElementById('foco-prof-url').value = '';
+      document.getElementById('foco-prof-instrucoes').value = '';
+      alert('🚀 Atividade publicada para a turma!');
+      await carregarAtividadesFocoProfessor();
+    }
+
+    async function carregarAtividadesFocoProfessor() {
+      let query = _supabase.from('atividades_foco').select('*').order('created_at', { ascending: false });
+      if (professorLogado?.is_admin !== true) {
+        query = query.eq('professor_id', professorLogado.id);
+      }
+      const { data } = await query;
+      cacheAtividadesFocoProf = data || [];
+
+      const turmaMap = {};
+      cacheTurmas.forEach(t => { turmaMap[String(t.id)] = t.nome; });
+
+      const box = document.getElementById('lista-atividades-foco-prof');
+      if (!box) return;
+
+      box.innerHTML = cacheAtividadesFocoProf.length === 0
+        ? `<p class="text-slate-500">Nenhuma atividade monitorada criada ainda.</p>`
+        : cacheAtividadesFocoProf.map(a => `
+            <div onclick="abrirRadarAoVivoAtividade('${a.id}')" class="bg-slate-950 hover:border-indigo-500/60 border border-slate-800 p-3 rounded-xl cursor-pointer flex items-center justify-between gap-2">
+              <div>
+                <div class="font-bold text-white">${a.titulo}</div>
+                <div class="text-[10px] text-indigo-400">
+                  ${a.tipo === 'texto' ? '📝 Texto Livre' : '📊 Google Docs/Sheets'} • ${turmaMap[String(a.turma_id)] || 'Turma'}
+                </div>
+              </div>
+              <span class="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded font-bold">Monitorar</span>
+            </div>
+          `).join('');
+    }
+
+    async function abrirRadarAoVivoAtividade(atividadeId) {
+      const ativ = cacheAtividadesFocoProf.find(a => String(a.id) === String(atividadeId));
+      if (!ativ) return;
+
+      document.getElementById('radar-atividade-subtitulo').innerHTML =
+        `Monitorando: <strong class="text-white">${ativ.titulo}</strong> • <button type="button" onclick="abrirRadarAoVivoAtividade('${atividadeId}')" class="text-indigo-400 underline cursor-pointer">🔄 Atualizar agora</button>`;
+
+      const { data: entregas } = await _supabase
+        .from('atividade_foco_entregas')
+        .select('*')
+        .eq('atividade_id', atividadeId)
+        .order('updated_at', { ascending: false });
+
+      cacheEntregasRadar = entregas || [];
+
+      if (cacheAlunos.length === 0) {
+        const { data: al } = await _supabase.from('profiles').select('id, nome_completo, turma_id');
+        cacheAlunos = al || [];
+      }
+      const alunoMap = {};
+      cacheAlunos.forEach(a => { alunoMap[String(a.id)] = a.nome_completo; });
+
+      const box = document.getElementById('radar-alunos-lista');
+      if (cacheEntregasRadar.length === 0) {
+        box.innerHTML = `<p class="text-xs text-slate-500 text-center py-8">Nenhum aluno iniciou esta atividade ainda.</p>`;
+        return;
+      }
+
+      box.innerHTML = cacheEntregasRadar.map(ent => {
+        const nomeAluno = alunoMap[String(ent.aluno_id)] || 'Aluno';
+        const isConcluido = ent.status === 'concluido';
+        const statusBadge = isConcluido
+          ? `<span class="bg-emerald-950 text-emerald-300 border border-emerald-700 px-2 py-0.5 rounded text-[10px] font-bold">✓ Entregue</span>`
+          : `<span class="bg-amber-950 text-amber-300 border border-amber-700 px-2 py-0.5 rounded text-[10px] font-bold animate-pulse">✍️ Escrevendo...</span>`;
+
+        const saidasBadge = ent.saidas_tela > 0
+          ? `<span class="bg-rose-950 text-rose-300 border border-rose-800 px-2 py-0.5 rounded text-[10px] font-bold">⚠️ ${ent.saidas_tela} saída(s) (${ent.tempo_fora_segundos || 0}s fora)</span>`
+          : `<span class="text-[10px] text-slate-500">0 saídas</span>`;
+
+        return `
+          <div class="bg-slate-950 border border-slate-800 p-4 rounded-xl flex flex-wrap items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-bold text-white text-sm">${nomeAluno}</span>
+                ${statusBadge}
+                ${saidasBadge}
+              </div>
+              <div class="text-[11px] text-slate-400">
+                ${ativ.tipo === 'texto' ? `Palavras: <strong class="text-slate-200">${ent.palavras_count || 0}</strong>` : 'Atividade no Google Apps'}
+                ${ent.nota !== null && ent.nota !== undefined ? ` • Nota: <strong class="text-emerald-400">${Number(ent.nota).toFixed(1)}</strong>` : ''}
+              </div>
+            </div>
+            <button type="button" onclick="inspecionarEntregaAtividade('${ent.id}', '${nomeAluno.replace(/'/g, "\\'")}')" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3 py-2 rounded-lg text-xs cursor-pointer">
+              📖 Ler Texto / Avaliar
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function inspecionarEntregaAtividade(entregaId, nomeAluno) {
+      const ent = cacheEntregasRadar.find(e => String(e.id) === String(entregaId));
+      if (!ent) return;
+
+      entregaAbertaNoLeitorId = ent.id;
+      document.getElementById('leitor-aluno-nome').innerText = nomeAluno;
+      document.getElementById('leitor-aluno-meta').innerText =
+        `Iniciou: ${ent.iniciado_em ? new Date(ent.iniciado_em).toLocaleTimeString('pt-BR') : '--'} • Saídas da tela: ${ent.saidas_tela || 0} (${ent.tempo_fora_segundos || 0}s fora)`;
+      document.getElementById('leitor-contagem-palavras').innerText = `${ent.palavras_count || 0} palavras`;
+      document.getElementById('leitor-texto-conteudo').innerText = ent.texto_resposta || '(Nenhum texto digitado ou atividade realizada diretamente no Google Docs/Sheets)';
+      document.getElementById('leitor-nota-input').value = ent.nota ?? '';
+      document.getElementById('leitor-feedback-input').value = ent.feedback_professor || '';
+
+      const boxSaidas = document.getElementById('leitor-alerta-saidas');
+      const logs = Array.isArray(ent.logs_saidas) ? ent.logs_saidas : [];
+      if (logs.length > 0) {
+        boxSaidas.classList.remove('hidden');
+        boxSaidas.innerHTML = `<div class="font-bold">⚠️ Histórico de Saídas da Tela Cheia:</div>` +
+          logs.map(l => `<div>• Saiu às <strong>${l.horario}</strong> (${l.duracao_segundos}s fora)</div>`).join('');
+      } else {
+        boxSaidas.classList.add('hidden');
+      }
+
+      document.getElementById('modal-ler-texto-aluno').classList.remove('hidden');
+    }
+
+    async function salvarAvaliacaoTextoAluno() {
+      if (!entregaAbertaNoLeitorId) return;
+      const notaVal = document.getElementById('leitor-nota-input').value;
+      const feedback = document.getElementById('leitor-feedback-input').value.trim();
+
+      const { error } = await _supabase
+        .from('atividade_foco_entregas')
+        .update({
+          nota: notaVal !== '' ? parseFloat(notaVal) : null,
+          feedback_professor: feedback
+        })
+        .eq('id', entregaAbertaNoLeitorId);
+
+      if (error) return alert('Erro ao salvar nota: ' + error.message);
+
+      document.getElementById('modal-ler-texto-aluno').classList.add('hidden');
+      const ativId = cacheEntregasRadar.find(e => String(e.id) === String(entregaAbertaNoLeitorId))?.atividade_id;
+      if (ativId) abrirRadarAoVivoAtividade(ativId);
     }
   </script>
 </body>
