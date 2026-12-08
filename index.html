@@ -674,7 +674,18 @@
           `).join('')
         : `<div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">Nenhum material cadastrado para esta disciplina.</div>`;
 
-      const { data: provas } = await _supabase.from('disciplina_provas').select('*').eq('disciplina_id', disciplinaId).order('created_at', { ascending: false });
+      const [{ data: provasRaw }, { data: vinculosTurma }] = await Promise.all([
+        _supabase.from('disciplina_provas').select('*').eq('disciplina_id', disciplinaId).order('created_at', { ascending: false }),
+        _supabase.from('turma_provas').select('turma_id, prova_id')
+      ]);
+
+      const mapaVinculos = vinculosTurma || [];
+      const provas = (provasRaw || []).filter(p => {
+        if (isModoProfessor) return true;
+        const restricoes = mapaVinculos.filter(v => String(v.prova_id) === String(p.id));
+        if (restricoes.length === 0) return true;
+        return activeStudent && restricoes.some(v => String(v.turma_id) === String(activeStudent.turma_id));
+      });
       let entregasMap = {};
       if (activeStudent && activeStudent.id && !isModoProfessor) {
         const { data: entregas } = await _supabase.from('prova_respostas').select('*').eq('aluno_id', activeStudent.id);
@@ -828,7 +839,7 @@
     }
 
     function registrarInfracaoFoco(motivo) {
-      if (!provaEmAndamento || provaFinalizada) return;
+      if (!provaEmAndamento || provaFinalizada || window.ignorandoBlurTransicao) return;
       if (inicioInfracaoAtual !== null) return; // já está contabilizando a saída atual
 
       infracoesCount++;
@@ -885,12 +896,13 @@
       }
 
       document.getElementById('bloqueio-infracao-foco').classList.add('hidden');
+      window.ignorandoBlurTransicao = true;
       try {
         if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
           await document.documentElement.requestFullscreen();
         }
       } catch (e) {}
-    }
+      setTimeout(() => { window.ignorandoBlurTransicao = false; }, 700);
 
     async function salvarLogParcialInfracao() {
       if (!activeStudent || !provaEmAndamento || isModoProfessor) return;
