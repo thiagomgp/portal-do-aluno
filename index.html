@@ -118,6 +118,7 @@
             <button id="btn-sub-aulas" onclick="selecionarSubAbaDisciplina('aulas')" class="px-3 py-1.5 bg-emerald-500 text-slate-950 font-bold rounded-lg text-xs transition">Aulas</button>
             <button id="btn-sub-materiais" onclick="selecionarSubAbaDisciplina('materiais')" class="px-3 py-1.5 bg-slate-800 text-slate-400 hover:text-white rounded-lg text-xs transition">Materiais</button>
             <button id="btn-sub-provas" onclick="selecionarSubAbaDisciplina('provas')" class="px-3 py-1.5 bg-slate-800 text-slate-400 hover:text-white rounded-lg text-xs transition">Provas</button>
+            <button id="btn-sub-foco" onclick="selecionarSubAbaDisciplina('foco')" class="px-3 py-1.5 bg-slate-800 text-slate-400 hover:text-white rounded-lg text-xs transition">Atividades</button>
           </div>
         </div>
 
@@ -134,6 +135,11 @@
         <div id="sub-conteudo-provas" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">
             Nenhuma avaliação pendente cadastrada.
+          </div>
+        </div>
+        <div id="sub-conteudo-foco" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">
+            Nenhuma atividade monitorada disponível.
           </div>
         </div>
       </div>
@@ -661,6 +667,32 @@
         }).join('');
       } else {
         boxProvas.innerHTML = `<div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">Nenhuma avaliação pendente cadastrada.</div>`;
+      }
+      const boxFoco = document.getElementById('sub-conteudo-foco');
+      if (boxFoco) {
+        let queryFoco = _supabase.from('atividades_foco').select('*').eq('disciplina_id', disciplinaId).eq('ativa', true).order('created_at', { ascending: false });
+        if (!isModoProfessor && activeStudent?.turma_id) {
+          queryFoco = queryFoco.eq('turma_id', activeStudent.turma_id);
+        }
+        const { data: ativsFoco } = await queryFoco;
+        window._cacheAtivsFoco = ativsFoco || [];
+
+        boxFoco.innerHTML = (!ativsFoco || ativsFoco.length === 0)
+          ? `<div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">Nenhuma atividade monitorada disponível.</div>`
+          : ativsFoco.map((at, i) => `
+              <div class="bg-slate-900 border border-indigo-500/30 p-5 rounded-2xl flex flex-col justify-between gap-4">
+                <div>
+                  <span class="text-[10px] font-bold uppercase bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 px-2.5 py-0.5 rounded">
+                    ${at.tipo === 'texto' ? '📝 Texto Livre' : '📊 Planilha / Doc Google'}
+                  </span>
+                  <h4 class="font-bold text-white text-base mt-2">${at.titulo}</h4>
+                  <p class="text-xs text-slate-400 mt-1 line-clamp-2">${at.instrucoes || ''}</p>
+                </div>
+                <button onclick="iniciarAtividadeFocoAluno(window._cacheAtivsFoco[${i}], '${activeStudent.id}')" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold py-2.5 rounded-xl text-xs transition cursor-pointer">
+                  Iniciar Atividade em Tela Cheia →
+                </button>
+              </div>
+            `).join('');
       }
     }
 
