@@ -1329,13 +1329,16 @@
       }
     }
 
-    // Escuta os eventos de XP enviados pelos jogos dentro do iframe e grava no Supabase
+    // Escuta os eventos de XP enviados pelos jogos dentro do iframe e grava apenas se superar o recorde anterior
     window.addEventListener('message', async (event) => {
       const dados = event.data;
       if (!dados || dados.tipo !== 'JOGO_XP') return;
 
-      const xpGanho = Number(dados.xp || 10);
       const jogoId = String(dados.jogoId || 'jogo');
+      // Aceita tanto 'pontuacao'/'fase' (novo formato) quanto 'xp' (formato antigo dos jogos)
+      const pontuacaoAtual = Number(dados.pontuacao ?? dados.fase ?? dados.xp ?? 0);
+
+      if (pontuacaoAtual <= 0) return;
 
       if (activeStudent && activeStudent.id && !isModoProfessor) {
         const moduloKey = `jogo_${jogoId}`;
@@ -1346,24 +1349,38 @@
           .eq('modulo_id', moduloKey)
           .maybeSingle();
 
-        const etapasNovas = (prog?.etapa_atual || 0) + 1;
+        const recordeAnterior = Number(prog?.etapa_atual || 0);
+
+        // Se NÃO superou o recorde anterior, avisa o aluno e não altera o banco nem o XP
+        if (pontuacaoAtual <= recordeAnterior) {
+          const toastAviso = document.createElement('div');
+          toastAviso.className = 'fixed bottom-5 right-5 z-[60] bg-slate-800 text-amber-300 font-bold text-xs px-4 py-2.5 rounded-xl shadow-2xl border border-amber-500/40';
+          toastAviso.textContent = `🏆 Pontuação: ${pontuacaoAtual} (Seu recorde é ${recordeAnterior}. Supere para ganhar mais XP!)`;
+          document.body.appendChild(toastAviso);
+          setTimeout(() => toastAviso.remove(), 3500);
+          return;
+        }
+
+        // Superou o recorde! Atualiza etapa_atual com o novo recorde
+        const diferenca = pontuacaoAtual - recordeAnterior;
         await _supabase.from('se_progresso').upsert([{
           aluno_id: activeStudent.id,
           modulo_id: moduloKey,
           status: 'concluido',
-          etapa_atual: etapasNovas,
-          total_etapas: etapasNovas,
+          etapa_atual: pontuacaoAtual,
+          total_etapas: pontuacaoAtual,
           updated_at: new Date().toISOString()
         }], { onConflict: 'aluno_id,modulo_id' });
 
+        // Recalcula o XP automaticamente com base no novo recorde
         await carregarExperienciaAluno();
-      }
 
-      const toast = document.createElement('div');
-      toast.className = 'fixed bottom-5 right-5 z-[60] bg-emerald-600 text-white font-extrabold text-xs px-4 py-2.5 rounded-xl shadow-2xl border border-emerald-300 animate-bounce';
-      toast.textContent = `⭐ +${xpGanho} XP! ${dados.detalhe || ''}`;
-      document.body.appendChild(toast);
-      setTimeout(() => toast.remove(), 3000);
+        const toast = document.createElement('div');
+        toast.className = 'fixed bottom-5 right-5 z-[60] bg-emerald-600 text-white font-extrabold text-xs px-4 py-2.5 rounded-xl shadow-2xl border border-emerald-300 animate-bounce';
+        toast.textContent = `🎉 Novo Recorde (${pontuacaoAtual})! +${diferenca} etapa(s) de XP conquistadas!`;
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 3500);
+      }
     });
 
     function exibirModalAutenticacao() {
