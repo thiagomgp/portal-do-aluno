@@ -1,0 +1,2017 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sudoku Inteligente — POO & Tutor Passo a Passo</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Tone.js para efeitos sonoros suaves -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #090d16;
+            color: #f8fafc;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Tabuleiro 9x9 com divisão clássica dos blocos 3x3 */
+        .sudoku-grid {
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            grid-template-rows: repeat(9, 1fr);
+            width: 100%;
+            max-width: 540px;
+            aspect-ratio: 1 / 1;
+            background-color: #1e293b;
+            border: 3px solid #38bdf8;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.75), 0 0 25px rgba(56, 189, 248, 0.15);
+        }
+
+        .sudoku-cell {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #0f172a;
+            border-right: 1px solid #1e293b;
+            border-bottom: 1px solid #1e293b;
+            cursor: pointer;
+            transition: background-color 0.12s ease, transform 0.1s ease;
+        }
+
+        /* Bordas grossas dos quadrantes 3x3 */
+        .sudoku-cell[data-col="2"],
+        .sudoku-cell[data-col="5"] {
+            border-right: 2.5px solid #475569;
+        }
+
+        .sudoku-cell[data-row="2"],
+        .sudoku-cell[data-row="5"] {
+            border-bottom: 2.5px solid #475569;
+        }
+
+        .sudoku-cell[data-col="8"] { border-right: none; }
+        .sudoku-cell[data-row="8"] { border-bottom: none; }
+
+        /* Estados visuais da célula */
+        .cell-related {
+            background-color: #162238 !important;
+        }
+
+        .cell-same-number {
+            background: radial-gradient(circle, rgba(56, 189, 248, 0.42) 0%, rgba(14, 165, 233, 0.25) 100%) !important;
+            box-shadow: inset 0 0 0 2px #38bdf8, 0 0 12px rgba(56, 189, 248, 0.35) !important;
+            z-index: 8;
+        }
+
+        .cell-same-number .cell-value {
+            color: #ffffff !important;
+            text-shadow: 0 0 10px rgba(56, 189, 248, 0.9);
+            transform: scale(1.08);
+        }
+
+        .cell-selected {
+            background-color: rgba(250, 204, 21, 0.32) !important;
+            box-shadow: inset 0 0 0 2.5px #facc15, 0 0 14px rgba(250, 204, 21, 0.3) !important;
+            z-index: 10;
+        }
+
+        /* Destaques do Tutor Lógico */
+        .cell-tutor-focus {
+            background-color: rgba(16, 185, 129, 0.3) !important;
+            box-shadow: inset 0 0 0 2.5px #10b981 !important;
+            animation: pulseTutor 1.5s infinite;
+            z-index: 12;
+        }
+
+        .cell-tutor-reason {
+            background-color: rgba(168, 85, 247, 0.18) !important;
+        }
+
+        @keyframes pulseTutor {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+        }
+
+        /* Tipografia dos números */
+        .cell-value {
+            font-size: clamp(1.15rem, 3.6vw, 1.75rem);
+            font-weight: 800;
+            line-height: 1;
+        }
+
+        .val-given {
+            color: #f8fafc;
+        }
+
+        .val-user {
+            color: #38bdf8;
+        }
+
+        /* Grade interna 3x3 de anotações (Candidatos) */
+        .notes-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            width: 88%;
+            height: 88%;
+            pointer-events: none;
+        }
+
+        .note-item {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: clamp(0.5rem, 1.4vw, 0.68rem);
+            font-weight: 700;
+            color: #94a3b8;
+            line-height: 1;
+        }
+
+        .note-highlight {
+            color: #090d16 !important;
+            background-color: #38bdf8 !important;
+            box-shadow: 0 0 6px rgba(56, 189, 248, 0.8);
+            border-radius: 4px;
+            font-weight: 800;
+        }
+
+        /* Overlay de Jogo Pausado */
+        .board-paused-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(9, 13, 22, 0.96);
+            backdrop-filter: blur(8px);
+            z-index: 25;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+        }
+
+        /* Animação de tremor em erro */
+        @keyframes shakeCell {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-4px); }
+            75% { transform: translateX(4px); }
+        }
+        .shake-error {
+            animation: shakeCell 0.28s ease;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between bg-[#090d16] text-slate-100">
+
+    <!-- Cabeçalho -->
+    <header class="bg-slate-900/90 backdrop-blur border-b border-slate-800 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
+                    <i data-lucide="grid-3x3" class="w-6 h-6 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg sm:text-xl tracking-tight text-white">
+                        Sudoku
+                    </h1>
+                    <p class="text-xs text-slate-400 hidden sm:block">Dedução lógica e eliminação de candidatos</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Botão Trocar Modo (Solo / Online) -->
+                <button onclick="game.ui.openStartModeModal()" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-sm shadow-md shadow-emerald-600/20 transition cursor-pointer">
+                    <i data-lucide="trophy" class="w-4 h-4"></i>
+                    <span>Solo / Online</span>
+                </button>
+
+                <!-- Botão Regras & Técnicas -->
+                <button onclick="game.ui.openRulesModal()" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 font-medium text-sm transition cursor-pointer">
+                    <i data-lucide="book-open" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Regras & Técnicas</span>
+                </button>
+
+                <!-- Botão Som -->
+                <button onclick="game.toggleSound()" title="Alternar Som" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer">
+                    <i id="soundIcon" data-lucide="volume-2" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 max-w-2xl w-full mx-auto px-3 sm:px-6 py-4 flex flex-col items-center gap-4">
+
+        <!-- Painel da Sala Online Competitiva (visível apenas quando conectado) -->
+        <div id="onlineCompetitiveCard" class="hidden w-full max-w-[540px] bg-slate-900 border border-emerald-500/40 rounded-2xl p-4 shadow-xl space-y-3">
+            <div class="flex items-center justify-between">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                    <i data-lucide="swords" class="w-4 h-4"></i>
+                    Corrida Online
+                </h2>
+                <button onclick="game.leaveOnlineRoom()" class="text-[11px] text-slate-400 hover:text-rose-400 underline cursor-pointer">Sair</button>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+                <input type="text" id="activeRoomCodeDisplay" readonly class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono-code text-emerald-300 font-bold tracking-widest text-center text-xs">
+                <button onclick="game.copyRoomCode()" title="Copiar Código" class="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer">
+                    <i data-lucide="copy" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="space-y-1.5">
+                <span class="text-[11px] text-slate-400 font-semibold block">Ranking ao Vivo (Mesmo Tabuleiro):</span>
+                <div id="competitiveLeaderboard" class="space-y-1.5 max-h-[140px] overflow-y-auto pr-1">
+                    <!-- Lista de jogadores atualizada em tempo real -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabuleiro 9x9 e Teclado Numérico -->
+        <section class="flex flex-col items-center w-full">
+            
+            <!-- Placar Superior -->
+            <div class="w-full max-w-[540px] grid grid-cols-3 gap-2.5 mb-3">
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-center shadow">
+                    <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold block">Preenchidas</span>
+                    <span id="filledDisplay" class="text-lg sm:text-xl font-extrabold font-mono-code text-amber-400">0 / 81</span>
+                </div>
+
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-center shadow">
+                    <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold block">Modo</span>
+                    <span id="modeDisplay" class="text-sm sm:text-base font-extrabold text-emerald-400 mt-0.5 block">Solo</span>
+                </div>
+
+                <button onclick="game.togglePause()" title="Pausar / Retomar Partida" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl p-2.5 text-center shadow transition cursor-pointer flex flex-col items-center justify-center">
+                    <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold flex items-center gap-1">
+                        Tempo <i id="pauseIcon" data-lucide="pause" class="w-3 h-3 text-sky-400"></i>
+                    </span>
+                    <span id="timerDisplay" class="text-lg sm:text-xl font-extrabold font-mono-code text-sky-400">00:00</span>
+                </button>
+            </div>
+
+            <!-- Tabuleiro 9x9 com container relativo para Pausa -->
+            <div class="relative w-full max-w-[540px]">
+                <div id="sudokuBoard" class="sudoku-grid"></div>
+                <div id="pauseOverlay" class="board-paused-overlay hidden">
+                    <div class="w-14 h-14 rounded-2xl bg-sky-500/20 text-sky-400 flex items-center justify-center mb-3">
+                        <i data-lucide="pause-circle" class="w-8 h-8"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white">Jogo Pausado</h3>
+                    <p class="text-xs text-slate-400 mt-1 mb-4">O tabuleiro está oculto enquanto o cronômetro aguarda.</p>
+                    <button onclick="game.togglePause()" class="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm transition cursor-pointer flex items-center gap-2">
+                        <i data-lucide="play" class="w-4 h-4"></i>
+                        <span>Continuar Partida</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Teclado Numérico 1 a 9 (com contador de restantes e destaque ativo) -->
+            <div id="numpadContainer" class="w-full max-w-[540px] grid grid-cols-9 gap-1.5 sm:gap-2 mt-3.5">
+                <!-- Gerado via JS -->
+            </div>
+
+            <!-- Seletor de Dificuldade Compacto -->
+            <div class="w-full max-w-[540px] bg-slate-900 border border-slate-800 rounded-2xl p-3.5 shadow-xl mt-3.5">
+                <div class="flex items-center justify-between mb-2.5">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                        <i data-lucide="sliders" class="w-4 h-4 text-sky-400"></i>
+                        Dificuldade
+                    </h2>
+                    <span id="difficultyBadge" class="text-xs font-bold px-2 py-0.5 rounded-md bg-slate-800 text-sky-300 border border-slate-700">Iniciante</span>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2">
+                    <button onclick="game.newGame('easy')" id="btn-diff-easy" class="diff-btn py-2 rounded-xl text-xs font-bold border transition cursor-pointer bg-sky-500/20 border-sky-500 text-sky-300">Fácil</button>
+                    <button onclick="game.newGame('medium')" id="btn-diff-medium" class="diff-btn py-2 rounded-xl text-xs font-bold border border-slate-800 bg-slate-800/60 hover:bg-slate-800 text-slate-300 transition cursor-pointer">Médio</button>
+                    <button onclick="game.newGame('hard')" id="btn-diff-hard" class="diff-btn py-2 rounded-xl text-xs font-bold border border-slate-800 bg-slate-800/60 hover:bg-slate-800 text-slate-300 transition cursor-pointer">Difícil</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL 1: REGRAS E TÉCNICAS DE DEDUÇÃO -->
+    <div id="rulesModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center">
+                        <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-lg text-white">Regras e Técnicas do Sudoku</h3>
+                        <p class="text-xs text-slate-400">Nunca chute — use eliminação lógica!</p>
+                    </div>
+                </div>
+                <button onclick="game.ui.closeRulesModal()" class="p-2 rounded-xl hover:bg-slate-800 text-slate-400 hover:text-white transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 overflow-y-auto space-y-4 text-sm text-slate-300 leading-relaxed">
+                <div class="p-4 rounded-xl bg-sky-950/40 border border-sky-500/30">
+                    <h4 class="font-bold text-sky-300 mb-1">🎯 Regra Fundamental</h4>
+                    <p class="text-xs sm:text-sm">
+                        Preencha a grade <strong>9×9</strong> com números de <strong>1 a 9</strong> de modo que cada <strong>linha</strong>, cada <strong>coluna</strong> e cada <strong>bloco 3×3</strong> contenha todos os dígitos de 1 a 9 sem repetição.
+                    </p>
+                </div>
+
+                <div class="space-y-2.5">
+                    <h4 class="font-bold text-white text-sm">🧠 Técnicas que o Tutor Lógico ensina:</h4>
+                    
+                    <div class="p-3.5 rounded-xl bg-slate-800/70 border border-slate-700">
+                        <h5 class="font-bold text-emerald-300 text-xs sm:text-sm mb-1">1. Candidato Único (Naked Single)</h5>
+                        <p class="text-xs text-slate-300">
+                            Quando observamos uma célula vazia e eliminamos todos os números já presentes na sua linha, coluna e bloco 3×3, se sobrar <strong>apenas 1 número possível</strong>, ele obrigatoriamente pertence àquela célula!
+                        </p>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-slate-800/70 border border-slate-700">
+                        <h5 class="font-bold text-amber-300 text-xs sm:text-sm mb-1">2. Posição Única / Oculta (Hidden Single)</h5>
+                        <p class="text-xs text-slate-300">
+                            Mesmo que uma célula tenha vários candidatos, se dentro de uma <strong>linha, coluna ou bloco 3×3</strong> existir apenas <strong>uma única casa</strong> onde um determinado número (ex: o 7) pode entrar sem conflito, então ele deve ir ali!
+                        </p>
+                    </div>
+                </div>
+
+                <div class="p-4 rounded-xl bg-purple-950/30 border border-purple-500/30">
+                    <h4 class="font-bold text-purple-300 mb-1">🏗️ Arquitetura Orientada a Objetos (POO)</h4>
+                    <p class="text-xs text-slate-300">
+                        Este jogo foi estruturado com classes desacopladas: <code class="text-sky-300">Cell</code> (estado individual), <code class="text-sky-300">SudokuBoard</code> (regras de validação e geração), <code class="text-sky-300">SudokuTutor</code> (motor de dedução lógica) e <code class="text-sky-300">SudokuGame</code> (controlador de estado e eventos).
+                    </p>
+                </div>
+            </div>
+
+            <div class="px-6 py-3.5 border-t border-slate-800 bg-slate-900 flex justify-end">
+                <button onclick="game.ui.closeRulesModal()" class="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm transition cursor-pointer">
+                    Entendi, vamos jogar!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: FIM DE JOGO (VITÓRIA OU DERROTA POR ERROS) -->
+    <div id="endGameModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-sm w-full text-center shadow-2xl space-y-4">
+            <div id="endModalIcon" class="w-16 h-16 rounded-2xl bg-emerald-500/20 text-emerald-400 mx-auto flex items-center justify-center text-3xl shadow-lg">
+                🏆
+            </div>
+            <div>
+                <h3 id="endModalTitle" class="font-extrabold text-2xl text-white">Sudoku Resolvido!</h3>
+                <p id="endModalSubtitle" class="text-sm text-slate-300 mt-1">Excelente raciocínio lógico!</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 bg-slate-950/80 p-3.5 rounded-xl border border-slate-800 text-xs">
+                <div>
+                    <span class="text-slate-400 block">Tempo Total</span>
+                    <strong id="endModalTime" class="text-lg font-mono-code text-sky-400">00:00</strong>
+                </div>
+                <div>
+                    <span class="text-slate-400 block">Dificuldade</span>
+                    <strong id="endModalDiff" class="text-lg font-mono-code text-amber-400">Fácil</strong>
+                </div>
+            </div>
+
+            <div class="pt-2 flex gap-2.5">
+                <button onclick="game.ui.closeEndGameModal(); game.newGame(game.difficulty);" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-sm transition cursor-pointer">
+                    Jogar Nova Partida
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: ONLINE COMPETITIVO (MESMO TABULEIRO EM TEMPO REAL) -->
+    <div id="onlineModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+                        <i data-lucide="swords" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-lg text-white">Sudoku Online Competitivo</h3>
+                        <p class="text-xs text-slate-400">Mesmo tabuleiro para todos — vence quem acabar primeiro!</p>
+                    </div>
+                </div>
+                <button onclick="game.ui.closeOnlineModal()" class="p-2 rounded-xl hover:bg-slate-800 text-slate-400 hover:text-white transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="text-xs font-semibold text-slate-300 block mb-1.5">Seu Apelido na Corrida</label>
+                    <input type="text" id="playerNicknameInput" maxlength="16" placeholder="Ex: MestrePOO" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+                </div>
+
+                <!-- Criar Sala Competitiva -->
+                <div class="p-4 rounded-xl bg-slate-800/60 border border-slate-700 space-y-2.5">
+                    <h4 class="font-semibold text-sm text-white flex items-center gap-2">
+                        <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-400"></i>
+                        Criar Nova Corrida
+                    </h4>
+                    <p class="text-xs text-slate-400">Gera um tabuleiro na dificuldade atual (<strong id="modalCurrentDiffLabel" class="text-sky-300">Fácil</strong>) e cria um código para convidar amigos.</p>
+                    <button onclick="game.createOnlineRace()" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition cursor-pointer">
+                        Criar Sala e Iniciar
+                    </button>
+                </div>
+
+                <div class="relative flex items-center justify-center">
+                    <div class="border-t border-slate-800 w-full"></div>
+                    <span class="bg-slate-900 px-3 text-xs text-slate-500 uppercase font-bold">ou</span>
+                    <div class="border-t border-slate-800 w-full"></div>
+                </div>
+
+                <!-- Entrar em Sala Existente -->
+                <div class="p-4 rounded-xl bg-slate-800/60 border border-slate-700 space-y-2.5">
+                    <h4 class="font-semibold text-sm text-white flex items-center gap-2">
+                        <i data-lucide="log-in" class="w-4 h-4 text-sky-400"></i>
+                        Entrar com Código
+                    </h4>
+                    <div class="flex gap-2">
+                        <input type="text" id="joinRaceCodeInput" maxlength="6" placeholder="Ex: SDK942" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm font-mono-code uppercase tracking-widest text-white focus:outline-none focus:border-sky-500">
+                        <button onclick="game.joinOnlineRace()" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-sm transition cursor-pointer">
+                            Entrar
+                        </button>
+                    </div>
+                </div>
+
+                <p id="onlineRaceFeedback" class="text-xs text-center text-amber-400 hidden"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL INICIAL: ESCOLHER MODO (SOLO OU ONLINE) -->
+    <div id="startModeModal" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5 text-center">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 mx-auto flex items-center justify-center shadow-lg shadow-sky-500/20">
+                <i data-lucide="grid-3x3" class="w-8 h-8 text-white"></i>
+            </div>
+            <div>
+                <h2 class="text-2xl font-extrabold text-white">Sudoku</h2>
+                <p class="text-xs sm:text-sm text-slate-400 mt-1">Como você deseja jogar esta partida?</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
+                <button onclick="game.startSoloMode()" class="p-4 rounded-2xl bg-slate-800/80 hover:bg-sky-600/20 border border-slate-700 hover:border-sky-400 transition cursor-pointer flex flex-col gap-2">
+                    <div class="w-9 h-9 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center">
+                        <i data-lucide="user" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-white text-sm">Jogar Solo</h3>
+                        <p class="text-[11px] text-slate-400 mt-0.5 leading-snug">Treine no seu ritmo com tutor lógico e níveis de dificuldade.</p>
+                    </div>
+                </button>
+
+                <button onclick="game.ui.closeStartModeModal(); game.ui.openOnlineModal();" class="p-4 rounded-2xl bg-slate-800/80 hover:bg-emerald-600/20 border border-slate-700 hover:border-emerald-400 transition cursor-pointer flex flex-col gap-2">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+                        <i data-lucide="swords" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-white text-sm">Online Competitivo</h3>
+                        <p class="text-[11px] text-slate-400 mt-0.5 leading-snug">Mesmo tabuleiro para todos. Vence quem completar primeiro!</p>
+                    </div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast de Notificação -->
+    <div id="toastNotification" class="fixed bottom-5 right-5 z-50 hidden bg-slate-800 border border-slate-700 text-white px-4 py-3 rounded-xl shadow-2xl text-sm flex items-center gap-2.5">
+        <i data-lucide="info" class="w-4 h-4 text-sky-400"></i>
+        <span id="toastMessage">Mensagem</span>
+    </div>
+
+    <!-- Firebase SDK (para Modo Online Competitivo) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'sudoku-poo-competitive';
+
+        async function initFirebase() {
+            try {
+                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    const app = initializeApp(firebaseConfig);
+                    const auth = getAuth(app);
+                    const db = getFirestore(app);
+
+                    let user = null;
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        user = (await signInWithCustomToken(auth, __initial_auth_token)).user;
+                    } else {
+                        user = (await signInAnonymously(auth)).user;
+                    }
+                    window.firebaseReady = true;
+                    window.firebaseCtx = { db, user, appId, doc, setDoc, getDoc, updateDoc, onSnapshot };
+                }
+            } catch (err) {
+                console.warn("Firebase indisponível, fallback local ativo:", err);
+                window.firebaseReady = false;
+            }
+        }
+        initFirebase();
+    </script>
+
+    <script>
+        /**
+         * ============================================================================
+         * ARQUITETURA ORIENTADA A OBJETOS (POO) — SUDOKU INTELIGENTE
+         * ============================================================================
+         * 1. Cell         -> Encapsula dados e comportamento de uma casa (valor, fixo, erro, anotações).
+         * 2. SudokuBoard  -> Gerencia a matriz 9x9, gera tabuleiros válidos via backtracking e valida regras.
+         * 3. SudokuTutor  -> Analisa o tabuleiro atual para explicar técnicas humanas (Naked/Hidden Single).
+         * 4. SoundManager -> Encapsula efeitos sonoros sintetizados via Tone.js.
+         * 5. SudokuUI     -> Responsável pela renderização do DOM, destaques e painéis educativos.
+         * 6. SudokuGame   -> Controlador principal que orquestra tabuleiro, histórico, cronômetro e eventos.
+         */
+
+        // ----------------------------------------------------------------------------
+        // 1. CLASSE CELL (Representa cada unidade do tabuleiro)
+        // ----------------------------------------------------------------------------
+        class Cell {
+            constructor(row, col, value = 0, solution = 0, isGiven = false) {
+                this.row = row;
+                this.col = col;
+                this.value = value;
+                this.solution = solution;
+                this.isGiven = isGiven;
+            this.notes = new Set(); // Candidatos anotados a lápis (1..9)
+        }
+
+        get boxIndex() {
+            return Math.floor(this.row / 3) * 3 + Math.floor(this.col / 3);
+        }
+
+        get coordLabel() {
+            return `L${this.row + 1}C${this.col + 1}`;
+        }
+
+        isEmpty() {
+            return this.value === 0;
+        }
+
+        setValue(num) {
+            if (this.isGiven) return false;
+            this.value = num;
+            if (num !== 0) {
+                this.notes.clear();
+            }
+            return true;
+        }
+
+        toggleNote(num) {
+            if (this.isGiven || !this.isEmpty()) return false;
+            if (this.notes.has(num)) {
+                this.notes.delete(num);
+            } else {
+                this.notes.add(num);
+            }
+            return true;
+        }
+
+        clear() {
+            if (this.isGiven) return false;
+            this.value = 0;
+            this.notes.clear();
+            return true;
+        }
+
+        cloneState() {
+            return {
+                row: this.row,
+                col: this.col,
+                value: this.value,
+                notes: new Set(this.notes)
+            };
+        }
+
+        restoreState(snapshot) {
+            this.value = snapshot.value;
+            this.notes = new Set(snapshot.notes);
+        }
+    }
+
+        // ----------------------------------------------------------------------------
+        // 2. CLASSE SUDOKUBOARD (Geração procedural e regras matemáticas do 9x9)
+        // ----------------------------------------------------------------------------
+        class SudokuBoard {
+            constructor() {
+                this.grid = this._createEmptyGrid();
+            }
+
+            _createEmptyGrid() {
+                return Array.from({ length: 9 }, (_, r) =>
+                    Array.from({ length: 9 }, (_, c) => new Cell(r, c))
+                );
+            }
+
+            getCell(row, col) {
+                if (row < 0 || row > 8 || col < 0 || col > 8) return null;
+                return this.grid[row][col];
+            }
+
+            forEachCell(callback) {
+                for (let r = 0; r < 9; r++) {
+                    for (let c = 0; c < 9; c++) {
+                        callback(this.grid[r][c], r, c);
+                    }
+                }
+            }
+
+            // Verifica se colocar `num` em (row, col) respeita as 3 regras na grade atual
+            isValidPlacement(row, col, num) {
+                // 1. Linha e Coluna
+                for (let i = 0; i < 9; i++) {
+                    if (i !== col && this.grid[row][i].value === num) return false;
+                    if (i !== row && this.grid[i][col].value === num) return false;
+                }
+
+                // 2. Bloco 3x3
+                const startRow = Math.floor(row / 3) * 3;
+                const startCol = Math.floor(col / 3) * 3;
+                for (let r = startRow; r < startRow + 3; r++) {
+                    for (let c = startCol; c < startCol + 3; c++) {
+                        if ((r !== row || c !== col) && this.grid[r][c].value === num) {
+                            return false;
+                        }
+                    }
+                }
+                return true;
+            }
+
+            // Retorna o conjunto de números matematicamente válidos para uma célula vazia
+            getCandidatesFor(row, col) {
+                const cell = this.getCell(row, col);
+                if (!cell || !cell.isEmpty()) return [];
+                const candidates = [];
+                for (let num = 1; num <= 9; num++) {
+                    if (this.isValidPlacement(row, col, num)) {
+                        candidates.push(num);
+                    }
+                }
+                return candidates;
+            }
+
+            // Remove automaticamente a anotação `num` das células vizinhas (linha, coluna, bloco)
+            eliminatePeerNotes(row, col, num) {
+                const targetBox = Math.floor(row / 3) * 3 + Math.floor(col / 3);
+                this.forEachCell((cell) => {
+                    if (cell.row === row || cell.col === col || cell.boxIndex === targetBox) {
+                        cell.notes.delete(num);
+                    }
+                });
+            }
+
+            // Gera um novo quebra-cabeça completo e remove pistas conforme a dificuldade
+            generate(difficulty = 'easy') {
+                const rawSolution = Array.from({ length: 9 }, () => Array(9).fill(0));
+                this._fillDiagonalBoxes(rawSolution);
+                this._solveRawGrid(rawSolution);
+
+                // Quantidade de pistas iniciais por nível
+                const cluesMap = { easy: 44, medium: 35, hard: 28 };
+                const cluesToKeep = cluesMap[difficulty] || 40;
+                const cellsToRemove = 81 - cluesToKeep;
+
+                const puzzle = rawSolution.map(row => [...row]);
+                const positions = [];
+                for (let r = 0; r < 9; r++) {
+                    for (let c = 0; c < 9; c++) positions.push([r, c]);
+                }
+                this._shuffle(positions);
+
+                for (let i = 0; i < cellsToRemove; i++) {
+                    const [r, c] = positions[i];
+                    puzzle[r][c] = 0;
+                }
+
+                // Instancia os objetos Cell
+                this.grid = Array.from({ length: 9 }, (_, r) =>
+                    Array.from({ length: 9 }, (_, c) => {
+                        const val = puzzle[r][c];
+                        const sol = rawSolution[r][c];
+                        return new Cell(r, c, val, sol, val !== 0);
+                    })
+                );
+            }
+
+            _fillDiagonalBoxes(mat) {
+                for (let box = 0; box < 9; box += 3) {
+                    const nums = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+                    this._shuffle(nums);
+                    let idx = 0;
+                    for (let r = 0; r < 3; r++) {
+                        for (let c = 0; c < 3; c++) {
+                            mat[box + r][box + c] = nums[idx++];
+                        }
+                    }
+                }
+            }
+
+            _solveRawGrid(mat) {
+                for (let r = 0; r < 9; r++) {
+                    for (let c = 0; c < 9; c++) {
+                        if (mat[r][c] === 0) {
+                            const nums = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+                            this._shuffle(nums);
+                            for (const num of nums) {
+                                if (this._isSafeRaw(mat, r, c, num)) {
+                                    mat[r][c] = num;
+                                    if (this._solveRawGrid(mat)) return true;
+                                    mat[r][c] = 0;
+                                }
+                            }
+                            return false;
+                        }
+                    }
+                }
+                return true;
+            }
+
+            _isSafeRaw(mat, row, col, num) {
+                for (let i = 0; i < 9; i++) {
+                    if (mat[row][i] === num || mat[i][col] === num) return false;
+                }
+                const sr = Math.floor(row / 3) * 3;
+                const sc = Math.floor(col / 3) * 3;
+                for (let r = 0; r < 3; r++) {
+                    for (let c = 0; c < 3; c++) {
+                        if (mat[sr + r][sc + c] === num) return false;
+                    }
+                }
+                return true;
+            }
+
+            _shuffle(arr) {
+                for (let i = arr.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [arr[i], arr[j]] = [arr[j], arr[i]];
+                }
+            }
+
+            isSolved() {
+            let complete = true;
+            this.forEachCell((cell) => {
+                if (cell.value !== cell.solution) complete = false;
+            });
+            return complete;
+        }
+
+        isBoardFull() {
+            let full = true;
+            this.forEachCell((cell) => {
+                if (cell.isEmpty()) full = false;
+            });
+            return full;
+        }
+
+        countIncorrectCells() {
+            let errors = 0;
+            this.forEachCell((cell) => {
+                if (!cell.isGiven && cell.value !== cell.solution) {
+                    errors++;
+                }
+            });
+            return errors;
+        }
+
+        // Exporta e carrega matrizes para sincronização do modo Online Competitivo
+        exportPuzzlePayload() {
+                return this.grid.map(row =>
+                    row.map(c => ({ v: c.value, s: c.solution, g: c.isGiven }))
+                );
+            }
+
+            loadFromPuzzlePayload(matrix) {
+                this.grid = Array.from({ length: 9 }, (_, r) =>
+                    Array.from({ length: 9 }, (_, c) => {
+                        const item = matrix[r][c];
+                        return new Cell(r, c, item.v, item.s, item.g);
+                    })
+                );
+            }
+
+            countFilledCells() {
+                let filled = 0;
+                this.forEachCell((cell) => {
+                    if (!cell.isEmpty()) filled++;
+                });
+                return filled;
+            }
+
+            countRemainingForNumber(num) {
+                let placed = 0;
+                this.forEachCell((cell) => {
+                    if (cell.value === num) placed++;
+                });
+                return Math.max(0, 9 - placed);
+            }
+
+            getProgressPercentage() {
+                let filled = 0;
+                this.forEachCell((cell) => {
+                    if (!cell.isEmpty()) filled++;
+                });
+                return Math.round((filled / 81) * 100);
+            }
+        }
+
+        // ----------------------------------------------------------------------------
+    // 3. CLASSE SUDOKUTUTOR (Motor de Dedução Lógica Humana)
+    // ----------------------------------------------------------------------------
+    class SudokuTutor {
+        constructor(board) {
+            this.board = board;
+        }
+
+        findNextLogicalStep() {
+            // Técnica 1: Naked Single (Candidato Único na célula)
+            for (let r = 0; r < 9; r++) {
+                    for (let c = 0; c < 9; c++) {
+                        const cell = this.board.getCell(r, c);
+                        if (cell.isEmpty()) {
+                            const candidates = this.board.getCandidatesFor(r, c);
+                            if (candidates.length === 1) {
+                                const reasonCells = this._getScopeCells(r, c);
+                                return {
+                                    target: cell,
+                                    suggestedValue: candidates[0],
+                                    reasonCells,
+                                    technique: 'Candidato Único (Naked Single)',
+                                    explanation: `Observe a célula <strong>${cell.coordLabel}</strong>: todos os outros números de 1 a 9 já aparecem na sua linha, coluna ou bloco 3×3. Resta apenas o <strong>${candidates[0]}</strong>!`
+                                };
+                            }
+                        }
+                    }
+                }
+
+                // Técnica 2: Hidden Single em Blocos 3x3
+                for (let box = 0; box < 9; box++) {
+                    const boxCells = this._getBoxCells(box);
+                    for (let num = 1; num <= 9; num++) {
+                        if (boxCells.some(c => c.value === num)) continue;
+                        const possibleCells = boxCells.filter(c => c.isEmpty() && this.board.isValidPlacement(c.row, c.col, num));
+                        if (possibleCells.length === 1) {
+                            const target = possibleCells[0];
+                            return {
+                                target,
+                                suggestedValue: num,
+                                reasonCells: boxCells,
+                                technique: 'Posição Única no Bloco (Hidden Single)',
+                                explanation: `Dentro do <strong>Bloco ${box + 1}</strong>, o número <strong>${num}</strong> só pode ser colocado na célula <strong>${target.coordLabel}</strong>, pois as demais casas vazias do bloco já possuem ${num} em suas linhas ou colunas.`
+                            };
+                        }
+                    }
+                }
+
+                // Técnica 3: Hidden Single em Linhas e Colunas
+                for (let i = 0; i < 9; i++) {
+                    // Linhas
+                    const rowCells = Array.from({ length: 9 }, (_, c) => this.board.getCell(i, c));
+                    for (let num = 1; num <= 9; num++) {
+                        if (rowCells.some(c => c.value === num)) continue;
+                        const possible = rowCells.filter(c => c.isEmpty() && this.board.isValidPlacement(c.row, c.col, num));
+                        if (possible.length === 1) {
+                            const target = possible[0];
+                            return {
+                                target,
+                                suggestedValue: num,
+                                reasonCells: rowCells,
+                                technique: 'Posição Única na Linha',
+                                explanation: `Na <strong>Linha ${i + 1}</strong>, a única casa livre que aceita o número <strong>${num}</strong> sem conflito é a <strong>${target.coordLabel}</strong>.`
+                            };
+                        }
+                    }
+
+                    // Colunas
+                    const colCells = Array.from({ length: 9 }, (_, r) => this.board.getCell(r, i));
+                    for (let num = 1; num <= 9; num++) {
+                        if (colCells.some(c => c.value === num)) continue;
+                        const possible = colCells.filter(c => c.isEmpty() && this.board.isValidPlacement(c.row, c.col, num));
+                        if (possible.length === 1) {
+                            const target = possible[0];
+                            return {
+                                target,
+                                suggestedValue: num,
+                                reasonCells: colCells,
+                                technique: 'Posição Única na Coluna',
+                                explanation: `Na <strong>Coluna ${i + 1}</strong>, a única casa disponível onde o <strong>${num}</strong> não se repete é a <strong>${target.coordLabel}</strong>.`
+                            };
+                        }
+                    }
+                }
+
+                // Fallback educativo: aponta uma célula com menor número de candidatos (MRV - Minimum Remaining Values)
+                let bestCell = null;
+                let minCandidates = 10;
+                this.board.forEachCell((cell) => {
+                    if (cell.isEmpty()) {
+                        const cands = this.board.getCandidatesFor(cell.row, cell.col);
+                        if (cands.length < minCandidates) {
+                            minCandidates = cands.length;
+                            bestCell = cell;
+                        }
+                    }
+                });
+
+                if (bestCell) {
+                    const cands = this.board.getCandidatesFor(bestCell.row, bestCell.col);
+                    return {
+                        target: bestCell,
+                        suggestedValue: bestCell.solution,
+                        reasonCells: this._getScopeCells(bestCell.row, bestCell.col),
+                        technique: 'Bifurcação / Redução de Candidatos',
+                        explanation: `A célula <strong>${bestCell.coordLabel}</strong> possui apenas <strong>${cands.length} candidatos</strong> (${cands.join(', ')}). Pela dedução avançada da grade, o valor correto aqui é <strong>${bestCell.solution}</strong>.`
+                    };
+                }
+
+                return null;
+            }
+
+            _getScopeCells(row, col) {
+                const list = [];
+                const targetBox = Math.floor(row / 3) * 3 + Math.floor(col / 3);
+                this.board.forEachCell((c) => {
+                    if (c.row === row || c.col === col || c.boxIndex === targetBox) {
+                        list.push(c);
+                    }
+                });
+                return list;
+            }
+
+            _getBoxCells(boxIdx) {
+                const list = [];
+                this.board.forEachCell((c) => {
+                    if (c.boxIndex === boxIdx) list.push(c);
+                });
+                return list;
+            }
+        }
+
+        // ----------------------------------------------------------------------------
+        // 4. CLASSE SOUNDMANAGER (Áudio sintetizado via Tone.js)
+        // ----------------------------------------------------------------------------
+        class SoundManager {
+            constructor() {
+                this.enabled = true;
+                this.synth = null;
+            }
+
+            play(type) {
+                if (!this.enabled) return;
+                try {
+                    if (!this.synth) {
+                        this.synth = new Tone.Synth({
+                            oscillator: { type: 'sine' },
+                            envelope: { attack: 0.008, decay: 0.1, sustain: 0, release: 0.06 }
+                        }).toDestination();
+                    }
+                    if (Tone.context.state !== 'running') Tone.start();
+
+                    if (type === 'select') this.synth.triggerAttackRelease('G4', '32n');
+                    else if (type === 'place') this.synth.triggerAttackRelease('C5', '16n');
+                    else if (type === 'note') this.synth.triggerAttackRelease('E5', '32n');
+                    else if (type === 'error') this.synth.triggerAttackRelease('F2', '16n');
+                    else if (type === 'hint') this.synth.triggerAttackRelease('A4', '16n');
+                    else if (type === 'win') {
+                        this.synth.triggerAttackRelease('C5', '16n');
+                        setTimeout(() => this.synth.triggerAttackRelease('E5', '16n'), 110);
+                        setTimeout(() => this.synth.triggerAttackRelease('G5', '16n'), 220);
+                        setTimeout(() => this.synth.triggerAttackRelease('C6', '8n'), 330);
+                    }
+                } catch (e) {}
+            }
+
+            toggle() {
+                this.enabled = !this.enabled;
+                return this.enabled;
+            }
+        }
+
+        // ----------------------------------------------------------------------------
+        // 5. CLASSE SUDOKUI (Renderização e manipulação visual)
+        // ----------------------------------------------------------------------------
+        class SudokuUI {
+            constructor(gameRef) {
+                this.game = gameRef;
+                this.boardEl = document.getElementById('sudokuBoard');
+                this.numpadEl = document.getElementById('numpadContainer');
+                this.toastTimeout = null;
+            }
+
+            renderAll() {
+                this.renderBoard();
+                this.renderNumpad();
+                this.renderStats();
+            }
+
+            renderBoard() {
+                const { board, selectedCell, activeHint, activeDigit } = this.game;
+                // Determina qual número deve ser iluminado em todo o tabuleiro (da célula selecionada ou do dígito fixado)
+                const highlightedDigit = (selectedCell && !selectedCell.isEmpty())
+                    ? selectedCell.value
+                    : activeDigit;
+                const reasonSet = new Set(activeHint ? activeHint.reasonCells : []);
+
+                this.boardEl.innerHTML = '';
+
+                board.forEachCell((cell, r, c) => {
+                    const div = document.createElement('div');
+                    div.className = 'sudoku-cell';
+                    div.dataset.row = r;
+                    div.dataset.col = c;
+
+                    // Destaques contextuais (linha, coluna, bloco)
+                    if (selectedCell) {
+                        const isSameRow = cell.row === selectedCell.row;
+                        const isSameCol = cell.col === selectedCell.col;
+                        const isSameBox = cell.boxIndex === selectedCell.boxIndex;
+
+                        if (isSameRow || isSameCol || isSameBox) {
+                            div.classList.add('cell-related');
+                        }
+                        if (cell === selectedCell) {
+                            div.classList.add('cell-selected');
+                        }
+                    }
+
+                    // Ilumina TODOS os números iguais no tabuleiro (estilo app mobile)
+                    if (highlightedDigit && cell.value === highlightedDigit) {
+                        div.classList.add('cell-same-number');
+                    }
+
+                    // Destaques do Tutor Lógico
+                if (activeHint) {
+                    if (reasonSet.has(cell)) div.classList.add('cell-tutor-reason');
+                    if (cell === activeHint.target) div.classList.add('cell-tutor-focus');
+                }
+
+                // Conteúdo: Número preenchido ou Grade de Candidatos 3x3
+                if (!cell.isEmpty()) {
+                    const span = document.createElement('span');
+                    span.className = `cell-value ${cell.isGiven ? 'val-given' : 'val-user'}`;
+                    span.textContent = cell.value;
+                    div.appendChild(span);
+                } else if (cell.notes.size > 0) {
+                        const notesGrid = document.createElement('div');
+                        notesGrid.className = 'notes-grid';
+                        for (let n = 1; n <= 9; n++) {
+                            const nSpan = document.createElement('span');
+                            nSpan.className = 'note-item';
+                            if (cell.notes.has(n)) {
+                                nSpan.textContent = n;
+                                if (highlightedDigit === n) nSpan.classList.add('note-highlight');
+                            }
+                            notesGrid.appendChild(nSpan);
+                        }
+                        div.appendChild(notesGrid);
+                    }
+
+                    div.addEventListener('click', () => this.game.handleCellClick(r, c));
+                    this.boardEl.appendChild(div);
+                });
+            }
+
+            renderNumpad() {
+                this.numpadEl.innerHTML = '';
+                const currentHighlight = (this.game.selectedCell && !this.game.selectedCell.isEmpty())
+                    ? this.game.selectedCell.value
+                    : this.game.activeDigit;
+
+                for (let num = 1; num <= 9; num++) {
+                    const remaining = this.game.board.countRemainingForNumber(num);
+                    const isDigitSelected = (this.game.digitFirstMode && this.game.activeDigit === num);
+                    const isMatchingSelectedCell = (!this.game.digitFirstMode && currentHighlight === num);
+
+                    const btn = document.createElement('button');
+                    let btnStyle = 'bg-slate-800/90 hover:bg-sky-600/25 border-slate-700 hover:border-sky-500/60 text-white shadow';
+
+                    if (remaining === 0) {
+                        btnStyle = 'bg-slate-900/40 border-slate-800/60 text-slate-600';
+                    } else if (isDigitSelected) {
+                        btnStyle = 'bg-sky-500/30 border-sky-400 text-white shadow-lg shadow-sky-500/25 ring-2 ring-sky-400/50 scale-105';
+                    } else if (isMatchingSelectedCell) {
+                        btnStyle = 'bg-sky-900/50 border-sky-500/70 text-sky-200';
+                    }
+
+                    btn.className = `flex flex-col items-center justify-center py-2 sm:py-2.5 rounded-xl border transition cursor-pointer ${btnStyle}`;
+                    btn.innerHTML = `
+                        <span class="text-base sm:text-xl font-extrabold leading-none">${num}</span>
+                        <span class="text-[10px] font-mono-code mt-1 ${remaining === 0 ? 'text-slate-700' : 'text-sky-400'}">${remaining}</span>
+                    `;
+                    btn.addEventListener('click', () => this.game.handleNumpadClick(num));
+                    this.numpadEl.appendChild(btn);
+                }
+            }
+
+            renderStats() {
+                document.getElementById('filledDisplay').textContent = `${this.game.board.countFilledCells()} / 81`;
+                document.getElementById('modeDisplay').textContent = this.game.onlineRoomId ? 'Online' : 'Solo';
+            }
+
+            renderCandidatesBar() {
+                const bar = document.getElementById('cellCandidatesBar');
+                if (!bar) return;
+                const coordBadge = document.getElementById('selectedCoordBadge');
+                const cell = this.game.selectedCell;
+
+                bar.innerHTML = '';
+                if (!cell) {
+                    coordBadge.textContent = '—';
+                    for (let n = 1; n <= 9; n++) {
+                        bar.innerHTML += `<div class="h-7 rounded bg-slate-950 border border-slate-800 flex items-center justify-center text-xs font-mono-code text-slate-600">${n}</div>`;
+                    }
+                    return;
+                }
+
+                coordBadge.textContent = cell.coordLabel;
+                const validCandidates = cell.isEmpty() ? this.game.board.getCandidatesFor(cell.row, cell.col) : [];
+
+                for (let n = 1; n <= 9; n++) {
+                    const isPossible = validCandidates.includes(n);
+                    const div = document.createElement('div');
+                    div.className = `h-7 rounded flex items-center justify-center text-xs font-mono-code font-bold border ${
+                        isPossible
+                            ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300'
+                            : 'bg-slate-950 border-slate-800/70 text-slate-700'
+                    }`;
+                    div.textContent = n;
+                    bar.appendChild(div);
+                }
+            }
+
+            renderActionLog() {
+                const list = document.getElementById('actionLogList');
+                if (!list) return;
+                const badge = document.getElementById('historyCountBadge');
+                if (badge) badge.textContent = `${this.game.actionLogs.length} ações`;
+                if (this.game.actionLogs.length === 0) {
+                    list.innerHTML = `<div class="text-center text-slate-500 py-8 font-sans">Nenhuma jogada registrada ainda.</div>`;
+                    return;
+                }
+
+                list.innerHTML = this.game.actionLogs.map((entry, idx) => `
+                <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-800/50 text-slate-300">
+                    <span class="text-slate-500">#${idx + 1}</span>
+                    <span>${entry.label}</span>
+                    <span class="${entry.colorClass} font-bold">${entry.badge}</span>
+                </div>
+            `).join('');
+            list.scrollTop = list.scrollHeight;
+        }
+
+        updateDifficultyButtons(difficulty) {
+            const labels = { easy: 'Iniciante', medium: 'Intermediário', hard: 'Avançado' };
+            document.getElementById('difficultyBadge').textContent = labels[difficulty] || 'Iniciante';
+
+            document.querySelectorAll('.diff-btn').forEach(btn => {
+                btn.className = 'diff-btn py-2 rounded-xl text-xs font-bold border border-slate-800 bg-slate-800/60 hover:bg-slate-800 text-slate-300 transition cursor-pointer';
+            });
+            const active = document.getElementById(`btn-diff-${difficulty}`);
+            if (active) {
+                active.className = 'diff-btn py-2 rounded-xl text-xs font-bold border transition cursor-pointer bg-sky-500/20 border-sky-500 text-sky-300';
+            }
+        }
+
+        updateTutorBox(title, htmlDesc) {
+            const titleEl = document.getElementById('tutorTitle');
+            const descEl = document.getElementById('tutorDesc');
+            if (titleEl) titleEl.textContent = title;
+            if (descEl) descEl.innerHTML = htmlDesc;
+        }
+
+        shakeCell(row, col) {
+            const cellEl = this.boardEl.querySelector(`[data-row="${row}"][data-col="${col}"]`);
+            if (cellEl) {
+                cellEl.classList.remove('shake-error');
+                void cellEl.offsetWidth;
+                cellEl.classList.add('shake-error');
+            }
+        }
+
+        showToast(msg) {
+            const toast = document.getElementById('toastNotification');
+            document.getElementById('toastMessage').textContent = msg;
+            toast.classList.remove('hidden');
+            if (this.toastTimeout) clearTimeout(this.toastTimeout);
+            this.toastTimeout = setTimeout(() => toast.classList.add('hidden'), 3000);
+        }
+
+        openRulesModal() {
+            document.getElementById('rulesModal').classList.remove('hidden');
+        }
+
+        closeRulesModal() {
+            document.getElementById('rulesModal').classList.add('hidden');
+        }
+
+        openEndGameModal(isVictory, errorCount = 0) {
+            const labels = { easy: 'Fácil', medium: 'Médio', hard: 'Difícil' };
+            document.getElementById('endModalIcon').textContent = isVictory ? '🏆' : '🧠';
+            document.getElementById('endModalTitle').textContent = isVictory ? 'Sudoku Concluído!' : `${errorCount} Célula(s) Incorreta(s)`;
+            document.getElementById('endModalSubtitle').textContent = isVictory
+                ? 'Você completou toda a grade com 100% de precisão lógica!'
+                : 'Todas as 81 casas foram preenchidas, mas há conflitos na solução. Para estimular seu raciocínio, os erros não são destacados — revise linhas, colunas e blocos 3×3!';
+            document.getElementById('endModalTime').textContent = document.getElementById('timerDisplay').textContent;
+            document.getElementById('endModalDiff').textContent = labels[this.game.difficulty];
+            document.getElementById('endGameModal').classList.remove('hidden');
+        }
+
+        closeEndGameModal() {
+                document.getElementById('endGameModal').classList.add('hidden');
+            }
+
+            openOnlineModal() {
+                const labels = { easy: 'Fácil', medium: 'Médio', hard: 'Difícil' };
+                document.getElementById('modalCurrentDiffLabel').textContent = labels[this.game.difficulty] || 'Fácil';
+                document.getElementById('onlineRaceFeedback').classList.add('hidden');
+                document.getElementById('onlineModal').classList.remove('hidden');
+            }
+
+            closeOnlineModal() {
+                document.getElementById('onlineModal').classList.add('hidden');
+            }
+
+            openStartModeModal() {
+                document.getElementById('startModeModal').classList.remove('hidden');
+            }
+
+            closeStartModeModal() {
+                document.getElementById('startModeModal').classList.add('hidden');
+            }
+
+            renderLeaderboard(playersMap, myId) {
+                const container = document.getElementById('competitiveLeaderboard');
+                const list = Object.entries(playersMap || {}).map(([id, data]) => ({ id, ...data }));
+
+                // Ordena por quem terminou primeiro (menor finishTime), depois por maior progresso (%)
+                list.sort((a, b) => {
+                    if (a.finished && b.finished) return (a.finishSeconds || 0) - (b.finishSeconds || 0);
+                    if (a.finished) return -1;
+                    if (b.finished) return 1;
+                    return (b.progress || 0) - (a.progress || 0);
+                });
+
+                container.innerHTML = list.map((p, idx) => {
+                    const isMe = p.id === myId;
+                    const badge = p.finished
+                        ? `<span class="text-emerald-400 font-bold">🏁 ${p.timeStr || 'Concluído'}</span>`
+                        : `<span class="text-sky-300 font-mono-code font-bold">${p.progress || 0}%</span>`;
+
+                    return `
+                        <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs ${isMe ? 'bg-emerald-500/20 border border-emerald-500/40' : 'bg-slate-800/70'}">
+                            <div class="flex items-center gap-1.5 truncate">
+                                <span class="text-slate-400 font-bold">#${idx + 1}</span>
+                                <span class="font-semibold text-white truncate">${p.name || 'Jogador'} ${isMe ? '(Você)' : ''}</span>
+                            </div>
+                            ${badge}
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        // ----------------------------------------------------------------------------
+        // 6. CLASSE SUDOKUGAME (Controlador Principal)
+        // ----------------------------------------------------------------------------
+        class SudokuGame {
+            constructor() {
+                this.board = new SudokuBoard();
+                this.tutor = new SudokuTutor(this.board);
+                this.sound = new SoundManager();
+                this.ui = new SudokuUI(this);
+
+                this.difficulty = 'easy';
+                this.selectedCell = null;
+                this.notesMode = false;
+                this.digitFirstMode = false;
+                this.activeDigit = null;
+                this.isGameOver = false;
+                this.isPaused = false;
+                this.activeHint = null;
+                this.history = [];
+                this.actionLogs = [];
+
+                // Estado do Modo Online Competitivo
+                this.onlineRoomId = null;
+                this.playerId = 'plr_' + Math.random().toString(36).slice(2, 9);
+                this.playerName = 'Jogador';
+                this.onlineUnsubscribe = null;
+                this.localFallbackRooms = {};
+
+                this.secondsElapsed = 0;
+                this.timerInterval = null;
+            }
+
+            init() {
+                this._bindKeyboardEvents();
+                this.newGame('easy');
+                this.ui.openStartModeModal();
+            }
+
+            startSoloMode() {
+                this.ui.closeStartModeModal();
+                if (this.onlineRoomId) this.leaveOnlineRoom();
+                this.newGame(this.difficulty);
+            }
+
+            newGame(difficulty = 'easy', customBoardMatrix = null) {
+                this.difficulty = difficulty;
+                if (customBoardMatrix) {
+                    this.board.loadFromPuzzlePayload(customBoardMatrix);
+                } else {
+                    if (this.onlineRoomId) this.leaveOnlineRoom();
+                    this.board.generate(difficulty);
+                }
+                this.tutor = new SudokuTutor(this.board);
+
+                this.selectedCell = null;
+                this.notesMode = false;
+                this.digitFirstMode = true;
+                this.activeDigit = 1;
+                this.isGameOver = false;
+                this.isPaused = false;
+                this.activeHint = null;
+                this.history = [];
+                this.actionLogs = [];
+
+                document.getElementById('pauseOverlay').classList.add('hidden');
+                this._resetTimer();
+                this._startTimer();
+
+                this.ui.updateDifficultyButtons(difficulty);
+                this.ui.updateTutorBox(
+                    'Modo Número → Célula ativo (#1)',
+                    'Preencha as 81 casas usando dedução lógica. Os erros só são revelados quando o tabuleiro estiver completo!'
+                );
+                this.ui.renderAll();
+            }
+
+            togglePause() {
+                if (this.isGameOver) return;
+                this.isPaused = !this.isPaused;
+                const overlay = document.getElementById('pauseOverlay');
+                const icon = document.getElementById('pauseIcon');
+
+                if (this.isPaused) {
+                    this._stopTimer();
+                    overlay.classList.remove('hidden');
+                    icon.setAttribute('data-lucide', 'play');
+                } else {
+                    this._startTimer();
+                    overlay.classList.add('hidden');
+                    icon.setAttribute('data-lucide', 'pause');
+                }
+                lucide.createIcons();
+                this.ui.renderStats();
+            }
+
+            toggleDigitFirstMode() {
+                if (this.isGameOver || this.isPaused) return;
+                this.digitFirstMode = !this.digitFirstMode;
+                if (this.digitFirstMode) {
+                    // Se já havia uma célula com número selecionada, herda esse número como carimbo ativo
+                    if (this.selectedCell && !this.selectedCell.isEmpty()) {
+                        this.activeDigit = this.selectedCell.value;
+                    } else if (!this.activeDigit) {
+                        this.activeDigit = 1;
+                    }
+                    this.selectedCell = null;
+                    this.ui.showToast(`Modo Carimbo ativado (Nº ${this.activeDigit}). Toque nas casas para preencher!`);
+                } else {
+                    this.activeDigit = null;
+                    this.ui.showToast('Modo normal ativado');
+                }
+                this.sound.play('select');
+                this.ui.renderAll();
+            }
+
+            handleCellClick(row, col) {
+            if (this.isGameOver || this.isPaused) return;
+            const cell = this.board.getCell(row, col);
+            if (!cell) return;
+
+            // Fluxo Número -> Célula (padrão)
+            if (this.digitFirstMode) {
+                    if (!cell.isEmpty()) {
+                        // Se clicar novamente na célula preenchida pelo jogador com o mesmo número selecionado, ela limpa!
+                        if (!cell.isGiven && this.activeDigit === cell.value && !this.notesMode) {
+                            this.selectedCell = cell;
+                            this.eraseSelected();
+                            return;
+                        }
+
+                        // Caso contrário, seleciona o número da célula e ilumina todos os iguais
+                        this.activeDigit = cell.value;
+                        this.selectedCell = cell;
+                        this.sound.play('select');
+                        this.ui.updateTutorBox(
+                            `Número #${cell.value} selecionado (${cell.coordLabel})`,
+                            `Todos os <strong>${cell.value}</strong> estão iluminados. Clique novamente na célula para remover ou toque em outra casa vazia.`
+                        );
+                        this.ui.renderAll();
+                        return;
+                    }
+
+                    if (!this.activeDigit) {
+                        this.selectCell(row, col);
+                        this.ui.showToast('Escolha primeiro um número de 1 a 9 abaixo!');
+                        return;
+                    }
+
+                    this.selectedCell = cell;
+                    this.inputNumber(this.activeDigit);
+                    return;
+                }
+
+                this.selectCell(row, col);
+            }
+
+            handleNumpadClick(num) {
+                if (this.isGameOver || this.isPaused) return;
+
+                if (this.digitFirstMode) {
+                    this.activeDigit = num;
+                    this.selectedCell = null;
+                    this.sound.play('select');
+                    this.ui.updateTutorBox(
+                        `Número #${num} selecionado`,
+                        `Todos os <strong>${num}</strong> e suas anotações estão iluminados. Clique em qualquer casa vazia para inserir <strong>${num}</strong>.`
+                    );
+                    this.ui.renderAll();
+                    return;
+                }
+
+                // Se nenhuma célula estiver selecionada, ilumina todas as ocorrências daquele número no tabuleiro!
+                if (!this.selectedCell) {
+                    this.activeDigit = (this.activeDigit === num) ? null : num;
+                    this.sound.play('select');
+                    this.ui.renderAll();
+                    return;
+                }
+
+                this.inputNumber(num);
+            }
+
+            revealSelectedCell() {
+                if (this.isGameOver || this.isPaused) return;
+                if (!this.selectedCell || !this.selectedCell.isEmpty()) {
+                    this.ui.showToast('Selecione uma célula vazia para revelar.');
+                    return;
+                }
+                this.notesMode = false;
+                this._logAction(`${this.selectedCell.coordLabel} revelada`, 'REVELAR', 'text-amber-300');
+                this.inputNumber(this.selectedCell.solution);
+            }
+
+            selectCell(row, col) {
+            if (this.isGameOver || this.isPaused) return;
+            const cell = this.board.getCell(row, col);
+            if (!cell) return;
+
+            this.selectedCell = cell;
+            this.activeDigit = !cell.isEmpty() ? cell.value : null;
+                this.activeHint = null;
+                this.sound.play('select');
+
+                if (cell.isGiven) {
+                    this.ui.updateTutorBox(
+                        `Pista Fixa (${cell.coordLabel})`,
+                        `O valor <strong>${cell.value}</strong> faz parte da definição inicial do problema e não pode ser alterado.`
+                    );
+                } else if (cell.isEmpty()) {
+                    const cands = this.board.getCandidatesFor(row, col);
+                    this.ui.updateTutorBox(
+                        `Célula Vazia (${cell.coordLabel})`,
+                        cands.length > 0
+                            ? `Candidatos possíveis aqui: <strong>${cands.join(', ')}</strong> (${cands.length} opção(ões)).`
+                            : `Nenhum candidato válido disponível! Verifique se há algum número repetido na linha, coluna ou bloco.`
+                    );
+                } else {
+                    this.ui.updateTutorBox(
+                        `Célula Preenchida (${cell.coordLabel})`,
+                        `Número <strong>${cell.value}</strong> inserido. A validação final ocorre quando todas as 81 casas forem preenchidas.`
+                    );
+                }
+
+                this.ui.renderAll();
+            }
+
+            inputNumber(num) {
+                if (this.isGameOver) return;
+                if (!this.selectedCell) {
+                    this.ui.showToast('Selecione uma célula no tabuleiro primeiro.');
+                    return;
+                }
+                if (this.selectedCell.isGiven || this.selectedCell.isLockedError) {
+                    this.ui.showToast('Esta célula está bloqueada e não pode ser editada.');
+                    return;
+                }
+
+                this.activeHint = null;
+
+                // Modo Anotação (Lápis)
+                if (this.notesMode) {
+                    if (!this.selectedCell.isEmpty()) {
+                        this.ui.showToast('Apague o número da célula antes de fazer anotações.');
+                        return;
+                    }
+                    this._saveSnapshot();
+                    this.selectedCell.toggleNote(num);
+                    this.sound.play('note');
+                    this._logAction(`${this.selectedCell.coordLabel} lápis ${num}`, 'NOTA', 'text-amber-300');
+                    this.ui.renderAll();
+                    return;
+                }
+
+                // Modo Preenchimento Definitivo (sem acusar erro durante o preenchimento!)
+                if (this.selectedCell.value === num) return;
+
+                this._saveSnapshot();
+                this.selectedCell.setValue(num);
+                this.board.eliminatePeerNotes(this.selectedCell.row, this.selectedCell.col, num);
+                this.sound.play('place');
+                this._logAction(`${this.selectedCell.coordLabel} → ${num}`, 'INSERIDO', 'text-sky-400');
+
+                // Atualiza progresso no modo Online Competitivo
+                this._syncOnlineProgress(false);
+
+                // Verifica SOMENTE quando todas as 81 células estiverem preenchidas
+                if (this.board.isBoardFull()) {
+                    if (this.board.isSolved()) {
+                        this.isGameOver = true;
+                        this._stopTimer();
+                        this.sound.play('win');
+                        this._syncOnlineProgress(true);
+                        this.ui.renderAll();
+                        setTimeout(() => this.ui.openEndGameModal(true, 0), 350);
+                        return;
+                    } else {
+                        // Revela os erros em vermelho e bloqueia a seleção deles
+                        const errorCount = this.board.revealAndLockFinalErrors();
+                        if (this.selectedCell && this.selectedCell.isLockedError) {
+                            this.selectedCell = null;
+                        }
+                        this.sound.play('error');
+                        this._logAction(`Validação final: ${errorCount} erro(s)`, 'REVISAR', 'text-rose-400');
+                        this.ui.updateTutorBox(
+                            `🔒 ${errorCount} Erro(s) Encontrado(s) no Fechamento`,
+                            'Todas as casas foram preenchidas, mas há números incorretos (marcados e bloqueados para clique). Use <strong>Desfazer</strong> para voltar passo a passo e corrigir seu raciocínio!'
+                        );
+                        this.ui.renderAll();
+                        setTimeout(() => this.ui.openEndGameModal(false, errorCount), 350);
+                        return;
+                    }
+                }
+
+                this.ui.renderAll();
+            }
+
+            eraseSelected() {
+                if (this.isGameOver || !this.selectedCell) return;
+                if (this.selectedCell.isGiven || this.selectedCell.isLockedError) {
+                    this.ui.showToast('Esta célula não pode ser apagada.');
+                    return;
+                }
+                if (this.selectedCell.isEmpty() && this.selectedCell.notes.size === 0) return;
+
+                this._saveSnapshot();
+                this.selectedCell.clear();
+                this.activeHint = null;
+                this.sound.play('select');
+                this._logAction(`${this.selectedCell.coordLabel} limpa`, 'LIMPAR', 'text-slate-400');
+                this._syncOnlineProgress(false);
+                this.ui.renderAll();
+            }
+
+            inputNumber(num) {
+            if (this.isGameOver) return;
+            if (!this.selectedCell) {
+                this.ui.showToast('Selecione uma célula no tabuleiro primeiro.');
+                return;
+            }
+            if (this.selectedCell.isGiven) {
+                this.ui.showToast('Pistas iniciais não podem ser alteradas.');
+                return;
+            }
+
+            this.activeHint = null;
+
+            // Modo Anotação (Lápis)
+            if (this.notesMode) {
+                if (!this.selectedCell.isEmpty()) {
+                    this.ui.showToast('Remova o número da célula antes de fazer anotações.');
+                    return;
+                }
+                this._saveSnapshot();
+                this.selectedCell.toggleNote(num);
+                this.sound.play('note');
+                this._logAction(`${this.selectedCell.coordLabel} lápis ${num}`, 'NOTA', 'text-amber-300');
+                this.ui.renderAll();
+                return;
+            }
+
+            // Se apertar novamente o mesmo número que já está na célula, ele some (toggle)!
+            if (this.selectedCell.value === num) {
+                this.eraseSelected();
+                return;
+            }
+
+            this._saveSnapshot();
+            this.selectedCell.setValue(num);
+            this.board.eliminatePeerNotes(this.selectedCell.row, this.selectedCell.col, num);
+            this.sound.play('place');
+            this._logAction(`${this.selectedCell.coordLabel} → ${num}`, 'INSERIDO', 'text-sky-400');
+
+            // Atualiza progresso no modo Online Competitivo
+            this._syncOnlineProgress(false);
+
+            // Verifica SOMENTE quando todas as 81 células estiverem preenchidas
+            if (this.board.isBoardFull()) {
+                if (this.board.isSolved()) {
+                    this.isGameOver = true;
+                    this._stopTimer();
+                    this.sound.play('win');
+                    this._syncOnlineProgress(true);
+                    this.ui.renderAll();
+                    setTimeout(() => this.ui.openEndGameModal(true, 0), 350);
+                    return;
+                } else {
+                    // Conta quantos números estão incorretos SEM destacá-los no tabuleiro
+                    const errorCount = this.board.countIncorrectCells();
+                    this.sound.play('error');
+                    this._logAction(`Verificação 81/81: ${errorCount} erro(s)`, 'REVISAR', 'text-amber-400');
+                    this.ui.updateTutorBox(
+                        `🧠 ${errorCount} Número(s) Incorreto(s) no Fechamento`,
+                        'Todas as 81 casas foram preenchidas, mas existem conflitos lógicos. Nenhuma célula foi destacada — revise cada linha, coluna e bloco 3×3 para encontrar o erro!'
+                    );
+                    this.ui.renderAll();
+                    setTimeout(() => this.ui.openEndGameModal(false, errorCount), 350);
+                    return;
+                }
+            }
+
+            this.ui.renderAll();
+        }
+
+        eraseSelected() {
+            if (this.isGameOver || !this.selectedCell) return;
+            if (this.selectedCell.isGiven) {
+                this.ui.showToast('Pistas fixas não podem ser apagadas.');
+                return;
+            }
+            if (this.selectedCell.isEmpty() && this.selectedCell.notes.size === 0) return;
+
+            this._saveSnapshot();
+            this.selectedCell.clear();
+            this.activeHint = null;
+            this.sound.play('select');
+            this._logAction(`${this.selectedCell.coordLabel} limpa`, 'LIMPAR', 'text-slate-400');
+            this._syncOnlineProgress(false);
+            this.ui.renderAll();
+        }
+
+        toggleNotesMode() {
+                this.notesMode = !this.notesMode;
+                this.sound.play('select');
+                this.ui.renderStats();
+            }
+
+            requestTutorHint() {
+                if (this.isGameOver) return;
+                const step = this.tutor.findNextLogicalStep();
+                if (!step) return;
+
+                this.selectedCell = step.target;
+                this.activeHint = step;
+                this.sound.play('hint');
+                this._logAction(`Dica: ${step.target.coordLabel}`, 'TUTOR', 'text-purple-400');
+                this.ui.updateTutorBox(`💡 ${step.technique}`, step.explanation);
+                this.ui.renderAll();
+            }
+
+            autoFillAllCandidates() {
+                if (this.isGameOver) return;
+                this._saveSnapshot();
+                let count = 0;
+                this.board.forEachCell((cell, r, c) => {
+                    if (cell.isEmpty()) {
+                        cell.notes = new Set(this.board.getCandidatesFor(r, c));
+                        count++;
+                    }
+                });
+                this.sound.play('note');
+                this._logAction(`Auto-lápis (${count} casas)`, 'CANDIDATOS', 'text-purple-300');
+                this.ui.updateTutorBox(
+                    'Candidatos Mapeados',
+                    `Todas as <strong>${count} células vazias</strong> receberam automaticamente seus candidatos matematicamente válidos.`
+                );
+                this.ui.renderAll();
+            }
+
+            undo() {
+                if (this.history.length === 0 || this.isGameOver) return;
+                const snapshot = this.history.pop();
+                snapshot.forEach(item => {
+                    const cell = this.board.getCell(item.row, item.col);
+                    if (cell) cell.restoreState(item);
+                });
+                this.activeHint = null;
+                this.sound.play('select');
+                this._syncOnlineProgress(false);
+                this.ui.renderAll();
+                this.ui.showToast('Jogada desfeita');
+            }
+
+            // ------------------------------------------------------------------------
+            // MODO ONLINE COMPETITIVO (MESMO TABULEIRO EM TEMPO REAL)
+            // ------------------------------------------------------------------------
+            _getPlayerNickname() {
+                const input = document.getElementById('playerNicknameInput');
+                const val = input ? input.value.trim() : '';
+                return val || `Jogador_${this.playerId.slice(-4).toUpperCase()}`;
+            }
+
+            async createOnlineRace() {
+                const code = Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
+                this.playerName = this._getPlayerNickname();
+                this.board.generate(this.difficulty);
+
+                const puzzlePayload = this.board.exportPuzzlePayload();
+                const initialPlayers = {
+                    [this.playerId]: {
+                        name: this.playerName,
+                        progress: this.board.getProgressPercentage(),
+                        finished: false,
+                        finishSeconds: null,
+                        timeStr: '00:00'
+                    }
+                };
+
+                const roomData = {
+                    difficulty: this.difficulty,
+                    puzzleJson: JSON.stringify(puzzlePayload),
+                    players: initialPlayers,
+                    createdAt: Date.now()
+                };
+
+                if (window.firebaseReady && window.firebaseCtx) {
+                    const { db, appId, doc, setDoc, onSnapshot } = window.firebaseCtx;
+                    const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'sudoku_races', code);
+                    await setDoc(roomRef, roomData);
+
+                    if (this.onlineUnsubscribe) this.onlineUnsubscribe();
+                    this.onlineUnsubscribe = onSnapshot(roomRef, (snap) => {
+                        if (snap.exists()) {
+                            this.ui.renderLeaderboard(snap.data().players, this.playerId);
+                        }
+                    });
+                } else {
+                    this.localFallbackRooms[code] = roomData;
+                }
+
+                this.onlineRoomId = code;
+                this.newGame(this.difficulty, puzzlePayload);
+                this._activateCompetitiveUI(code, initialPlayers);
+                this.ui.closeStartModeModal();
+                this.ui.closeOnlineModal();
+                this.ui.showToast(`Sala competitiva ${code} criada! Compartilhe o código.`);
+            }
+
+            async joinOnlineRace() {
+                const code = (document.getElementById('joinRaceCodeInput').value || '').trim().toUpperCase();
+                const feedback = document.getElementById('onlineRaceFeedback');
+                if (code.length < 4) {
+                    feedback.classList.remove('hidden');
+                    feedback.textContent = 'Digite um código de sala válido.';
+                    return;
+                }
+
+                this.playerName = this._getPlayerNickname();
+
+                if (window.firebaseReady && window.firebaseCtx) {
+                    const { db, appId, doc, getDoc, updateDoc, onSnapshot } = window.firebaseCtx;
+                    const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'sudoku_races', code);
+                    const snap = await getDoc(roomRef);
+
+                    if (!snap.exists()) {
+                        feedback.classList.remove('hidden');
+                        feedback.textContent = 'Sala não encontrada. Confira o código.';
+                        return;
+                    }
+
+                    const data = snap.data();
+                    const puzzlePayload = JSON.parse(data.puzzleJson);
+                    this.onlineRoomId = code;
+                    this.newGame(data.difficulty || 'easy', puzzlePayload);
+
+                    const myEntry = {
+                        name: this.playerName,
+                        progress: this.board.getProgressPercentage(),
+                        finished: false,
+                        finishSeconds: null,
+                        timeStr: '00:00'
+                    };
+
+                    await updateDoc(roomRef, {
+                        [`players.${this.playerId}`]: myEntry
+                    });
+
+                    if (this.onlineUnsubscribe) this.onlineUnsubscribe();
+                    this.onlineUnsubscribe = onSnapshot(roomRef, (s) => {
+                        if (s.exists()) {
+                            this.ui.renderLeaderboard(s.data().players, this.playerId);
+                        }
+                    });
+
+                    const mergedPlayers = { ...(data.players || {}), [this.playerId]: myEntry };
+                    this._activateCompetitiveUI(code, mergedPlayers);
+                    this.ui.closeStartModeModal();
+                    this.ui.closeOnlineModal();
+                    this.ui.showToast(`Você entrou na corrida ${code}! Mesmo tabuleiro carregado.`);
+                } else {
+                    feedback.classList.remove('hidden');
+                    feedback.textContent = 'Sincronização em nuvem indisponível neste ambiente.';
+                }
+            }
+
+            async _syncOnlineProgress(isFinished = false) {
+                if (!this.onlineRoomId) return;
+                const timeStr = document.getElementById('timerDisplay').textContent;
+                const entry = {
+                    name: this.playerName,
+                    progress: isFinished ? 100 : this.board.getProgressPercentage(),
+                    finished: isFinished,
+                    finishSeconds: isFinished ? this.secondsElapsed : null,
+                    timeStr
+                };
+
+                if (window.firebaseReady && window.firebaseCtx) {
+                    const { db, appId, doc, updateDoc } = window.firebaseCtx;
+                    const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'sudoku_races', this.onlineRoomId);
+                    try {
+                        await updateDoc(roomRef, { [`players.${this.playerId}`]: entry });
+                    } catch (e) {}
+                }
+            }
+
+            _activateCompetitiveUI(code, playersMap) {
+                document.getElementById('onlineCompetitiveCard').classList.remove('hidden');
+                document.getElementById('activeRoomCodeDisplay').value = code;
+                this.ui.renderLeaderboard(playersMap, this.playerId);
+                this.ui.renderStats();
+            }
+
+            leaveOnlineRoom() {
+                if (this.onlineUnsubscribe) {
+                    this.onlineUnsubscribe();
+                    this.onlineUnsubscribe = null;
+                }
+                this.onlineRoomId = null;
+                document.getElementById('onlineCompetitiveCard').classList.add('hidden');
+                this.ui.renderStats();
+                this.ui.showToast('Você saiu da corrida online.');
+            }
+
+            copyRoomCode() {
+                const input = document.getElementById('activeRoomCodeDisplay');
+                input.select();
+                document.execCommand('copy');
+                this.ui.showToast('Código da corrida copiado!');
+            }
+
+            toggleSound() {
+                const enabled = this.sound.toggle();
+                const icon = document.getElementById('soundIcon');
+                icon.setAttribute('data-lucide', enabled ? 'volume-2' : 'volume-x');
+                lucide.createIcons();
+                this.ui.showToast(enabled ? 'Som ativado' : 'Som silenciado');
+            }
+
+            _saveSnapshot() {
+                const snap = [];
+                this.board.forEachCell((cell) => {
+                    snap.push(cell.cloneState());
+                });
+                this.history.push(snap);
+            }
+
+            _logAction(label, badge, colorClass) {
+                this.actionLogs.push({ label, badge, colorClass });
+            }
+
+            _startTimer() {
+                this._stopTimer();
+                this.timerInterval = setInterval(() => {
+                    this.secondsElapsed++;
+                    const mins = String(Math.floor(this.secondsElapsed / 60)).padStart(2, '0');
+                    const secs = String(this.secondsElapsed % 60).padStart(2, '0');
+                    document.getElementById('timerDisplay').textContent = `${mins}:${secs}`;
+                }, 1000);
+            }
+
+            _stopTimer() {
+                if (this.timerInterval) {
+                    clearInterval(this.timerInterval);
+                    this.timerInterval = null;
+                }
+            }
+
+            _resetTimer() {
+                this._stopTimer();
+                this.secondsElapsed = 0;
+                document.getElementById('timerDisplay').textContent = '00:00';
+            }
+
+            _bindKeyboardEvents() {
+                document.addEventListener('keydown', (e) => {
+                    if (this.isGameOver || this.isPaused) return;
+
+                    if (e.key >= '1' && e.key <= '9') {
+                        const num = parseInt(e.key, 10);
+                        if (this.digitFirstMode) {
+                            this.handleNumpadClick(num);
+                        } else {
+                            this.inputNumber(num);
+                        }
+                    } else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') {
+                        this.eraseSelected();
+                    } else if (e.key.toLowerCase() === 'n') {
+                        this.toggleNotesMode();
+                    } else if (this.selectedCell) {
+                        const { row, col } = this.selectedCell;
+                        if (e.key === 'ArrowUp') this.selectCell(Math.max(0, row - 1), col);
+                        else if (e.key === 'ArrowDown') this.selectCell(Math.min(8, row + 1), col);
+                        else if (e.key === 'ArrowLeft') this.selectCell(row, Math.max(0, col - 1));
+                        else if (e.key === 'ArrowRight') this.selectCell(row, Math.min(8, col + 1));
+                    }
+                });
+            }
+        }
+
+        // Instância global da aplicação
+        const game = new SudokuGame();
+
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            game.init();
+        });
+
+        // Ponte de integração com o Portal do Aluno (XP + Nome do Aluno)
+        (function initPortalBridge() {
+            const params = new URLSearchParams(window.location.search);
+            const portalNome = (params.get('nome') || '').trim();
+            const portalId = (params.get('id') || '').trim();
+            window.ALUNO_PORTAL = { id: portalId, nome: portalNome || 'Aluno' };
+
+            if (portalNome) {
+                game.playerName = portalNome;
+                const nickInput = document.getElementById('playerNicknameInput');
+                if (nickInput && !nickInput.value) {
+                    nickInput.value = portalNome.slice(0, 16);
+                }
+            }
+
+            let xpEnviadoNestaPartida = false;
+            const origNewGame = game.newGame.bind(game);
+            game.newGame = function (...args) {
+                xpEnviadoNestaPartida = false;
+                return origNewGame(...args);
+            };
+
+            const origOpenEndGameModal = game.ui.openEndGameModal.bind(game.ui);
+            game.ui.openEndGameModal = function (isVictory, errorCount = 0) {
+                origOpenEndGameModal(isVictory, errorCount);
+                if (isVictory && !xpEnviadoNestaPartida) {
+                    xpEnviadoNestaPartida = true;
+                    const xpPorDificuldade = { easy: 20, medium: 30, hard: 45 };
+                    const labels = { easy: 'Fácil', medium: 'Médio', hard: 'Difícil' };
+                    window.parent?.postMessage({
+                        tipo: 'JOGO_XP',
+                        jogoId: 'sudoku',
+                        xp: xpPorDificuldade[game.difficulty] || 20,
+                        detalhe: `Sudoku (${labels[game.difficulty] || 'Fácil'}) resolvido em ${document.getElementById('timerDisplay')?.textContent || '00:00'}`
+                    }, '*');
+                }
+            };
+        })();
+    </script>
+</body>
+</html>

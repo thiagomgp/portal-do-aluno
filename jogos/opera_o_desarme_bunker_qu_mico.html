@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Operação Desarme: Bunker Químico</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: radial-gradient(circle at top, #181c24 0%, #090b0f 100%);
+            color: #f3f4f6;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 12px;
+        }
+        .panel {
+            background: linear-gradient(180deg, #1f242e 0%, #13171e 100%);
+            border: 1px solid #333b4a;
+            border-radius: 14px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        }
+        .btn {
+            background: linear-gradient(180deg, #333c4d 0%, #202632 100%);
+            border: 1px solid #4b5563;
+            color: #f9fafb;
+            padding: 10px 16px;
+            border-radius: 9px;
+            font-weight: 700;
+            font-size: 13px;
+            cursor: pointer;
+            transition: transform 0.1s, border-color 0.15s, background 0.15s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .btn:hover:not(:disabled) {
+            border-color: #f59e0b;
+            background: linear-gradient(180deg, #424d63 0%, #2a3242 100%);
+            transform: translateY(-1px);
+        }
+        .btn:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+        .btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        .btn-red {
+            background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+            border-color: #f87171;
+            color: #fff;
+        }
+        .btn-amber {
+            background: linear-gradient(180deg, #d97706 0%, #b45309 100%);
+            border-color: #fbbf24;
+            color: #fff;
+        }
+        .btn-emerald {
+            background: linear-gradient(180deg, #059669 0%, #047857 100%);
+            border-color: #34d399;
+            color: #fff;
+        }
+        .btn-sky {
+            background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+            border-color: #38bdf8;
+            color: #fff;
+        }
+        header {
+            width: 100%;
+            max-width: 1120px;
+            padding: 12px 18px;
+            margin-bottom: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .timer-display {
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 32px;
+            font-weight: 900;
+            background: #07090c;
+            color: #ef4444;
+            padding: 6px 18px;
+            border-radius: 10px;
+            border: 2px solid #7f1d1d;
+            text-shadow: 0 0 12px rgba(239, 68, 68, 0.65);
+            letter-spacing: 2px;
+        }
+        .strikes-box {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #0b0e14;
+            padding: 8px 14px;
+            border-radius: 10px;
+            border: 1px solid #2d3545;
+        }
+        .strike-led {
+            width: 22px;
+            height: 22px;
+            border-radius: 6px;
+            background: #1f2937;
+            border: 1px solid #374151;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: 13px;
+            color: transparent;
+        }
+        .strike-led.active {
+            background: #dc2626;
+            border-color: #fca5a5;
+            color: #fff;
+            box-shadow: 0 0 10px #ef4444;
+        }
+        .container {
+            width: 100%;
+            max-width: 1120px;
+        }
+        .hidden {
+            display: none !important;
+        }
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+        }
+        .bomb-casing {
+            background: linear-gradient(145deg, #272d38 0%, #171b22 100%);
+            border: 3px solid #475569;
+            border-radius: 18px;
+            padding: 18px;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85), inset 0 0 30px rgba(0, 0, 0, 0.6);
+        }
+        .serial-plate {
+            background: #eab308;
+            color: #111827;
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: 900;
+            padding: 6px 14px;
+            border-radius: 6px;
+            border: 2px solid #713f12;
+            font-size: 15px;
+            letter-spacing: 1.5px;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .modules-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+            margin-top: 16px;
+        }
+        @media (max-width: 780px) {
+            .grid-2, .modules-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .module-box {
+            background: #11151c;
+            border: 2px solid #334155;
+            border-radius: 12px;
+            padding: 16px;
+            position: relative;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .module-box.solved {
+            border-color: #10b981;
+            box-shadow: inset 0 0 20px rgba(16, 185, 129, 0.14);
+        }
+        .module-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #1e293b;
+        }
+        .status-led {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #374151;
+            border: 1px solid #4b5563;
+        }
+        .module-box.solved .status-led {
+            background: #10b981;
+            box-shadow: 0 0 10px #10b981;
+        }
+        /* Módulo 1: Fios */
+        .wire-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 6px;
+        }
+        .wire-row:hover {
+            background: rgba(255, 255, 255, 0.04);
+        }
+        .wire-terminal {
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+            background: #64748b;
+            border: 2px solid #94a3b8;
+        }
+        .wire-line {
+            flex: 1;
+            height: 10px;
+            border-radius: 999px;
+            position: relative;
+            transition: transform 0.1s;
+        }
+        .wire-row:hover .wire-line:not(.cut) {
+            transform: scaleY(1.25);
+        }
+        .wire-line.cut {
+            background: transparent !important;
+            border-top: 3px dashed #475569;
+            height: 4px;
+        }
+        /* Módulo 2: Teclado Numérico / Lógico */
+        .lcd-screen {
+            background: #06281e;
+            border: 2px solid #065f46;
+            color: #34d399;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 20px;
+            font-weight: 900;
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+            margin-bottom: 12px;
+            letter-spacing: 3px;
+        }
+        .keypad-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+        /* Módulo 3: Botão de Pressão */
+        .big-button-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            padding: 8px 0;
+        }
+        .big-dome-btn {
+            width: 112px;
+            height: 112px;
+            border-radius: 50%;
+            font-weight: 900;
+            font-size: 16px;
+            color: #fff;
+            border: 5px solid rgba(255, 255, 255, 0.25);
+            box-shadow: 0 10px 22px rgba(0, 0, 0, 0.65), inset 0 -6px 12px rgba(0, 0, 0, 0.4);
+            cursor: pointer;
+            transition: transform 0.08s;
+        }
+        .big-dome-btn:active {
+            transform: scale(0.94);
+        }
+        .strip-indicator {
+            width: 100%;
+            height: 14px;
+            border-radius: 999px;
+            background: #1e293b;
+            border: 1px solid #334155;
+            transition: background 0.15s, box-shadow 0.15s;
+        }
+        /* Módulo 4: Sequência de Símbolos */
+        .symbol-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+        .symbol-btn {
+            font-size: 26px;
+            padding: 16px;
+            background: #1e293b;
+            border: 2px solid #475569;
+            border-radius: 10px;
+            color: #f8fafc;
+            cursor: pointer;
+            transition: all 0.12s;
+        }
+        .symbol-btn:hover:not(:disabled) {
+            border-color: #38bdf8;
+            background: #273549;
+        }
+        .symbol-btn.pressed {
+            background: #065f46;
+            border-color: #34d399;
+            color: #6ee7b7;
+        }
+        /* Manual do Especialista */
+        .manual-container {
+            background: #f8fafc;
+            color: #0f172a;
+            border-radius: 14px;
+            padding: 22px;
+            border: 3px solid #cbd5e1;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+            user-select: text;
+            -webkit-user-select: text;
+        }
+        .manual-section {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-left: 5px solid #0284c7;
+            border-radius: 8px;
+            padding: 14px;
+            margin-bottom: 14px;
+        }
+        .manual-section h3 {
+            font-size: 16px;
+            color: #0f172a;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .manual-section ul, .manual-section ol {
+            margin-left: 18px;
+            font-size: 13.5px;
+            line-height: 1.6;
+            color: #334155;
+        }
+        .symbol-order-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .symbol-chip {
+            background: #e2e8f0;
+            border: 1px solid #94a3b8;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: 800;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Cabeçalho Global -->
+    <header class="panel">
+        <div style="display:flex; align-items:center; gap:10px;">
+            <div style="width:6px; height:34px; background:#ef4444; border-radius:4px;"></div>
+            <div>
+                <div style="font-size:18px; font-weight:900; letter-spacing:0.6px;">OPERAÇÃO DESARME: BUNKER QUÍMICO</div>
+                <div id="hud-level" style="font-size:11px; color:#fbbf24; font-weight:700;">COOPERAÇÃO DE COMUNICAÇÃO & LÓGICA</div>
+            </div>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+            <div id="hud-timer" class="timer-display">03:30</div>
+
+            <div class="strikes-box">
+                <span style="font-size:11px; font-weight:800; color:#9ca3af;">ERROS:</span>
+                <div id="strike-1" class="strike-led">✕</div>
+                <div id="strike-2" class="strike-led">✕</div>
+                <div id="strike-3" class="strike-led">✕</div>
+            </div>
+
+            <button id="btn-toggle-manual" class="btn btn-sky">📖 Abrir Manual do Especialista</button>
+            <button id="btn-mute" class="btn" title="Som">🔊</button>
+        </div>
+    </header>
+
+    <!-- TELA INICIAL (ESCOLHA DE PAPEL) -->
+    <section id="view-lobby" class="container panel" style="padding:22px;">
+        <div style="text-align:center; margin-bottom:18px;">
+            <h1 style="font-size:26px; font-weight:900; color:#fbbf24;">☣️ PROTOCOLO DE CONTENÇÃO QUÍMICA</h1>
+            <p style="font-size:13.5px; color:#cbd5e1; margin-top:4px; max-width:740px; margin-inline:auto;">
+                Inspirado em <em>Keep Talking and Nobody Explodes</em>! Um aluno opera o painel do dispositivo enquanto os colegas leem o <strong>Manual Técnico</strong> sem olhar para a tela do desarmador.
+            </p>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:18px;">
+            <div class="panel" style="padding:16px; border-color:#ef4444;">
+                <h2 style="font-size:17px; color:#f87171; margin-bottom:8px;">🛠️ PAPEL 1: DESARMADOR (NO PAINEL)</h2>
+                <p style="font-size:13px; color:#d1d5db; line-height:1.5; margin-bottom:14px;">
+                    Você vê o número de série, as luzes e os 4 módulos ativos do dispositivo. Descreva tudo em voz alta com precisão para sua equipe e execute as instruções!
+                </p>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button id="btn-start-normal" class="btn btn-amber" style="flex:1; padding:12px;">▶ Iniciar Missão (3:30)</button>
+                    <button id="btn-start-hard" class="btn btn-red" style="flex:1; padding:12px;">🔥 Modo Crítico (2:30)</button>
+                </div>
+            </div>
+
+            <div class="panel" style="padding:16px; border-color:#38bdf8;">
+                <h2 style="font-size:17px; color:#38bdf8; margin-bottom:8px;">📖 PAPEL 2: ESPECIALISTA (NO MANUAL)</h2>
+                <p style="font-size:13px; color:#d1d5db; line-height:1.5; margin-bottom:14px;">
+                    Você tem acesso às regras secretas de fios, cálculos de código, pressão de válvula e ordem de símbolos. Faça perguntas claras ao Desarmador!
+                </p>
+                <button id="btn-open-manual-lobby" class="btn btn-sky" style="width:100%; padding:12px;">
+                    📘 Abrir Somente o Manual Técnico
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- TELA DO DISPOSITIVO (DESARMADOR) -->
+    <section id="view-bomb" class="container hidden">
+        <div class="bomb-casing">
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; border-bottom:2px solid #334155; padding-bottom:12px;">
+                <div class="serial-plate">
+                    <span>SÉRIE: <strong id="bomb-serial">XK-74B</strong></span>
+                    <span>|</span>
+                    <span>BATERIAS: <strong id="bomb-batteries">2</strong></span>
+                    <span>|</span>
+                    <span>INDICADOR: <strong id="bomb-indicator">CAR</strong></span>
+                </div>
+                <div style="font-size:12px; color:#94a3b8; font-weight:700;">
+                    MÓDULOS DESARMADOS: <strong id="hud-solved-count" style="color:#34d399; font-size:15px;">0 / 4</strong>
+                </div>
+            </div>
+
+            <div class="modules-grid">
+                <!-- MÓDULO 1: FIOS -->
+                <div id="mod-wires" class="module-box">
+                    <div class="module-header">
+                        <strong style="font-size:14px; color:#f8fafc;">1. PAINEL DE FIOS</strong>
+                        <div class="status-led"></div>
+                    </div>
+                    <div id="wires-container"></div>
+                </div>
+
+                <!-- MÓDULO 2: CÓDIGO MATEMÁTICO -->
+                <div id="mod-keypad" class="module-box">
+                    <div class="module-header">
+                        <strong style="font-size:14px; color:#f8fafc;">2. TERMINAL CRIPTOGRÁFICO</strong>
+                        <div class="status-led"></div>
+                    </div>
+                    <div style="font-size:11px; color:#94a3b8; margin-bottom:6px; text-align:center;">
+                        CHAVE EXIBIDA: <strong id="cipher-key" style="color:#fbbf24; font-size:14px;">A-14</strong>
+                    </div>
+                    <div id="keypad-lcd" class="lcd-screen">----</div>
+                    <div class="keypad-grid" id="keypad-buttons"></div>
+                </div>
+
+                <!-- MÓDULO 3: VÁLVULA DE PRESSÃO -->
+                <div id="mod-button" class="module-box">
+                    <div class="module-header">
+                        <strong style="font-size:14px; color:#f8fafc;">3. VÁLVULA DE CONTENÇÃO</strong>
+                        <div class="status-led"></div>
+                    </div>
+                    <div class="big-button-wrap">
+                        <button id="dome-btn" class="big-dome-btn">SEGURAR</button>
+                        <div style="font-size:11px; color:#94a3b8; font-weight:700;">FAIXA DE PRESSÃO (AO SEGURAR):</div>
+                        <div id="strip-light" class="strip-indicator"></div>
+                    </div>
+                </div>
+
+                <!-- MÓDULO 4: SEQUÊNCIA DE SÍMBOLOS -->
+                <div id="mod-symbols" class="module-box">
+                    <div class="module-header">
+                        <strong style="font-size:14px; color:#f8fafc;">4. MATRIZ DE SÍMBOLOS</strong>
+                        <div class="status-led"></div>
+                    </div>
+                    <p style="font-size:11px; color:#94a3b8; margin-bottom:10px; text-align:center;">
+                        Pressione os 4 símbolos na ordem exata do Manual:
+                    </p>
+                    <div id="symbols-container" class="symbol-grid"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- TELA DO MANUAL TÉCNICO (ESPECIALISTA) -->
+    <section id="view-manual" class="container manual-container hidden">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; border-bottom:2px solid #cbd5e1; padding-bottom:12px; margin-bottom:16px;">
+            <div>
+                <h2 style="font-size:22px; font-weight:900; color:#0f172a;">📘 MANUAL TÉCNICO DE DESARME — VERSÃO 4.2</h2>
+                <p style="font-size:12.5px; color:#475569;">Leia as instruções com atenção e oriente o Desarmador sem olhar a tela dele!</p>
+            </div>
+            <button id="btn-back-from-manual" class="btn btn-amber">⬅ Voltar ao Painel / Início</button>
+        </div>
+
+        <div class="grid-2">
+            <!-- Regras Módulo 1 -->
+            <div class="manual-section">
+                <h3>🔌 MÓDULO 1: PAINEL DE FIOS</h3>
+                <p style="font-size:12.5px; color:#475569; margin-bottom:6px;">
+                    Pergunte ao Desarmador quantos fios existem (4 ou 5) e quais são suas cores de cima para baixo:
+                </p>
+                <div style="font-size:13px; font-weight:800; color:#0369a1; margin-top:6px;">Se houver 4 FIOS:</div>
+                <ul>
+                    <li>Se houver <strong>mais de 1 fio Vermelho</strong> e o último dígito do Número de Série for <strong>ÍMPAR</strong>: corte o <strong>último fio Vermelho</strong>.</li>
+                    <li>Caso contrário, se o <strong>último fio for Amarelo</strong> e não houver fios Vermelhos: corte o <strong>1º fio</strong>.</li>
+                    <li>Caso contrário, se houver <strong>exatamente 1 fio Azul</strong>: corte o <strong>1º fio</strong>.</li>
+                    <li>Caso contrário, se houver <strong>mais de 1 fio Amarelo</strong>: corte o <strong>último fio</strong>.</li>
+                    <li>Caso contrário: corte o <strong>2º fio</strong>.</li>
+                </ul>
+                <div style="font-size:13px; font-weight:800; color:#0369a1; margin-top:8px;">Se houver 5 FIOS:</div>
+                <ul>
+                    <li>Se o <strong>último fio for Preto</strong> e o último dígito do Número de Série for <strong>ÍMPAR</strong>: corte o <strong>4º fio</strong>.</li>
+                    <li>Caso contrário, se houver <strong>exatamente 1 fio Vermelho</strong> e <strong>mais de 1 fio Amarelo</strong>: corte o <strong>1º fio</strong>.</li>
+                    <li>Caso contrário, se <strong>não houver fios Pretos</strong>: corte o <strong>2º fio</strong>.</li>
+                    <li>Caso contrário: corte o <strong>1º fio</strong>.</li>
+                </ul>
+            </div>
+
+            <!-- Regras Módulo 2 -->
+            <div class="manual-section" style="border-left-color:#d97706;">
+                <h3>🔢 MÓDULO 2: TERMINAL CRIPTOGRÁFICO</h3>
+                <p style="font-size:12.5px; color:#475569; margin-bottom:6px;">
+                    Peça ao Desarmador a <strong>Chave Exibida</strong> (ex: <code>B-12</code>) e a <strong>Quantidade de Baterias</strong> na placa superior:
+                </p>
+                <ol>
+                    <li>Pegue o <strong>número da chave</strong> e some <strong>(Baterias × 15)</strong>.</li>
+                    <li>Aplique o ajuste pela <strong>letra da chave</strong>:
+                        <ul>
+                            <li>Letra <strong>A</strong>: multiplique o resultado por <strong>2</strong>.</li>
+                            <li>Letra <strong>B</strong>: some <strong>125</strong> ao resultado.</li>
+                            <li>Letra <strong>C</strong>: multiplique por <strong>3</strong> e subtraia <strong>10</strong>.</li>
+                        </ul>
+                    </li>
+                    <li>Se o <strong>Indicador</strong> na placa for <strong>FRK</strong>, adicione <strong>+50</strong> ao total final.</li>
+                    <li>Digite o resultado de <strong>3 dígitos</strong> no teclado (complete com zero à esquerda se necessário, ex: <code>084</code>).</li>
+                </ol>
+            </div>
+
+            <!-- Regras Módulo 3 -->
+            <div class="manual-section" style="border-left-color:#dc2626;">
+                <h3>🔴 MÓDULO 3: VÁLVULA DE CONTENÇÃO</h3>
+                <p style="font-size:12.5px; color:#475569; margin-bottom:6px;">
+                    Pergunte a <strong>cor</strong> e o <strong>texto escrito</strong> no botão grande:
+                </p>
+                <ul>
+                    <li>Se o botão for <strong>AZUL</strong> e disser <strong>"ABORTAR"</strong>: <strong>segure</strong> o botão e veja a cor da faixa luminosa abaixo.</li>
+                    <li>Se houver <strong>mais de 1 bateria</strong> e o botão disser <strong>"DETONAR"</strong>: dê apenas um <strong>clique rápido (solte imediatamente)</strong>.</li>
+                    <li>Se o botão for <strong>AMARELO</strong>: <strong>segure</strong> o botão.</li>
+                    <li>Se o botão for <strong>VERMELHO</strong> e disser <strong>"SEGURAR"</strong>: dê apenas um <strong>clique rápido (solte imediatamente)</strong>.</li>
+                    <li>Em qualquer outro caso: <strong>segure</strong> o botão.</li>
+                </ul>
+                <div style="background:#f1f5f9; padding:8px; border-radius:6px; margin-top:8px; font-size:12.5px;">
+                    <strong>Quando soltar um botão segurado?</strong> Observe a cor da faixa luminosa:
+                    <br>• Faixa <strong>AZUL</strong>: solte quando o cronômetro tiver o dígito <strong>4</strong> em qualquer posição.
+                    <br>• Faixa <strong>AMARELA</strong>: solte quando o cronômetro tiver o dígito <strong>5</strong> em qualquer posição.
+                    <br>• Faixa <strong>VERMELHA</strong> ou <strong>VERDE</strong>: solte quando o cronômetro tiver o dígito <strong>1</strong> em qualquer posição.
+                </div>
+            </div>
+
+            <!-- Regras Módulo 4 -->
+            <div class="manual-section" style="border-left-color:#059669;">
+                <h3>🔣 MÓDULO 4: MATRIZ DE SÍMBOLOS</h3>
+                <p style="font-size:12.5px; color:#475569; margin-bottom:6px;">
+                    Peça ao Desarmador para descrever os <strong>4 símbolos</strong> na tela. Eles devem ser pressionados seguindo a ordem da esquerda para a direita da linha abaixo:
+                </p>
+                <div class="symbol-order-row">
+                    <span class="symbol-chip">1º Ω</span>
+                    <span class="symbol-chip">2º ⚡</span>
+                    <span class="symbol-chip">3º ★</span>
+                    <span class="symbol-chip">4º ☢</span>
+                    <span class="symbol-chip">5º Ψ</span>
+                    <span class="symbol-chip">6º ⚓</span>
+                    <span class="symbol-chip">7º ♛</span>
+                    <span class="symbol-chip">8º ❄</span>
+                </div>
+                <p style="font-size:12px; color:#475569; margin-top:8px;">
+                    Exemplo: Se a tela tiver <code>♛</code>, <code>⚡</code>, <code>⚓</code> e <code>Ω</code>, a ordem correta é: <strong>Ω → ⚡ → ⚓ → ♛</strong>.
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- TELA DE RESULTADO FINAL -->
+    <section id="view-result" class="container panel hidden" style="max-width:520px; text-align:center; padding:26px; margin-top:20px;">
+        <h2 id="res-title" style="font-size:30px; font-weight:900; color:#10b981; margin-bottom:8px;">DISPOSITIVO DESARMADO!</h2>
+        <p id="res-desc" style="font-size:14px; color:#d1d5db; margin-bottom:18px;">
+            Excelente comunicação e trabalho em equipe! O bunker químico está seguro.
+        </p>
+        <div style="background:#0d1016; border:1px solid #334155; border-radius:10px; padding:14px; margin-bottom:18px; font-size:14px;">
+            <div>Tempo Restante: <strong id="res-time" style="color:#38bdf8;">01:15</strong></div>
+            <div style="margin-top:4px;">Erros Cometidos: <strong id="res-strikes" style="color:#fbbf24;">0 / 3</strong></div>
+        </div>
+        <button id="btn-play-again" class="btn btn-amber" style="font-size:15px; padding:12px 28px;">🔄 NOVO DISPOSITIVO</button>
+    </section>
+
+<script>
+(() => {
+    // Áudio Sintetizado
+    const Sound = {
+        ctx: null,
+        muted: false,
+        init() {
+            if (!this.ctx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (AC) this.ctx = new AC();
+            }
+            if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        },
+        play(type) {
+            if (this.muted) return;
+            this.init();
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+
+            if (type === 'beep') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, now);
+                gain.gain.setValueAtTime(0.05, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+                osc.start(now);
+                osc.stop(now + 0.06);
+            } else if (type === 'strike') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(140, now);
+                osc.frequency.linearRampToValueAtTime(90, now + 0.35);
+                gain.gain.setValueAtTime(0.24, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                osc.start(now);
+                osc.stop(now + 0.35);
+            } else if (type === 'solved') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(523, now);
+                osc.frequency.setValueAtTime(659, now + 0.09);
+                osc.frequency.setValueAtTime(784, now + 0.18);
+                gain.gain.setValueAtTime(0.16, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+                osc.start(now);
+                osc.stop(now + 0.28);
+            } else if (type === 'boom') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(100, now);
+                osc.frequency.exponentialRampToValueAtTime(24, now + 0.65);
+                gain.gain.setValueAtTime(0.32, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+                osc.start(now);
+                osc.stop(now + 0.65);
+            }
+        }
+    };
+
+    const MASTER_SYMBOLS = ['Ω', '⚡', '★', '☢', 'Ψ', '⚓', '♛', '❄'];
+
+    const state = {
+        active: false,
+        timeLeft: 210,
+        strikes: 0,
+        serial: '',
+        serialOdd: false,
+        batteries: 2,
+        indicator: 'CAR',
+        solvedCount: 0,
+        prevView: 'view-lobby',
+
+        // Módulo 1: Fios
+        wires: [],
+        correctWireIdx: 0,
+        wiresSolved: false,
+
+        // Módulo 2: Criptografia
+        cipherCode: '',
+        enteredCode: '',
+        keypadSolved: false,
+
+        // Módulo 3: Botão
+        btnColor: 'blue',
+        btnLabel: 'ABORTAR',
+        stripColor: 'blue',
+        mustHold: true,
+        isHolding: false,
+        holdStartTime: 0,
+        buttonSolved: false,
+
+        // Módulo 4: Símbolos
+        boardSymbols: [],
+        expectedOrder: [],
+        symbolStep: 0,
+        symbolsSolved: false
+    };
+
+    function formatClock(sec) {
+        const s = Math.max(0, Math.ceil(sec));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function showView(id) {
+        ['view-lobby', 'view-bomb', 'view-manual', 'view-result'].forEach(v => {
+            document.getElementById(v).classList.add('hidden');
+        });
+        document.getElementById(id).classList.remove('hidden');
+    }
+
+    function addStrike(reason) {
+        if (!state.active) return;
+        state.strikes++;
+        Sound.play('strike');
+        for (let i = 1; i <= 3; i++) {
+            document.getElementById(`strike-${i}`).classList.toggle('active', i <= state.strikes);
+        }
+        if (state.strikes >= 3) {
+            endGame(false, `3 erros críticos cometidos! (${reason})`);
+        }
+    }
+
+    function markModuleSolved(modId) {
+        document.getElementById(modId).classList.add('solved');
+        state.solvedCount++;
+        document.getElementById('hud-solved-count').textContent = `${state.solvedCount} / 4`;
+        Sound.play('solved');
+        if (state.solvedCount >= 4) {
+            endGame(true, 'Todos os 4 módulos de contenção foram neutralizados a tempo!');
+        }
+    }
+
+    const _portalParams = new URLSearchParams(window.location.search);
+    window.ALUNO_PORTAL = {
+        id: (_portalParams.get('id') || '').trim(),
+        nome: (_portalParams.get('nome') || '').trim() || 'Aluno'
+    };
+    let _bunkerDurationMode = 210;
+    let _bunkerXpSent = false;
+
+    function endGame(victory, desc) {
+        state.active = false;
+        const titleEl = document.getElementById('res-title');
+        if (victory) {
+            titleEl.textContent = 'DISPOSITIVO DESARMADO!';
+            titleEl.style.color = '#10b981';
+            if (!_bunkerXpSent) {
+                _bunkerXpSent = true;
+                const isCritico = _bunkerDurationMode <= 150;
+                const xpGanho = isCritico ? 35 : 25;
+                const modoNome = isCritico ? 'Modo Crítico' : 'Modo Normal';
+                window.parent?.postMessage({
+                    tipo: 'JOGO_XP',
+                    jogoId: 'bunker_quimico',
+                    xp: xpGanho,
+                    detalhe: `Operação Desarme: Bunker Químico (${modoNome}) concluída com ${formatClock(state.timeLeft)} restantes`
+                }, '*');
+            }
+        } else {
+            Sound.play('boom');
+            titleEl.textContent = 'CONTENÇÃO FALHOU!';
+            titleEl.style.color = '#ef4444';
+        }
+        document.getElementById('res-desc').textContent = desc;
+        document.getElementById('res-time').textContent = formatClock(state.timeLeft);
+        document.getElementById('res-strikes').textContent = `${state.strikes} / 3`;
+        showView('view-result');
+    }
+
+    // Geração Procedural dos 4 Módulos
+    function generateBomb(durationSec) {
+        _bunkerDurationMode = durationSec;
+        _bunkerXpSent = false;
+        state.active = true;
+        state.timeLeft = durationSec;
+        state.strikes = 0;
+        state.solvedCount = 0;
+
+        for (let i = 1; i <= 3; i++) document.getElementById(`strike-${i}`).classList.remove('active');
+        ['mod-wires', 'mod-keypad', 'mod-button', 'mod-symbols'].forEach(m => {
+            document.getElementById(m).classList.remove('solved');
+        });
+        document.getElementById('hud-solved-count').textContent = '0 / 4';
+
+        // Placa de Série
+        const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+        const lastDigit = Math.floor(Math.random() * 10);
+        state.serialOdd = lastDigit % 2 === 1;
+        state.serial = `${letters[Math.floor(Math.random() * letters.length)]}${letters[Math.floor(Math.random() * letters.length)]}-${Math.floor(10 + Math.random() * 89)}${lastDigit}`;
+        state.batteries = 1 + Math.floor(Math.random() * 3);
+        state.indicator = ['CAR', 'FRK', 'SIG', 'NSA'][Math.floor(Math.random() * 4)];
+
+        document.getElementById('bomb-serial').textContent = state.serial;
+        document.getElementById('bomb-batteries').textContent = state.batteries;
+        document.getElementById('bomb-indicator').textContent = state.indicator;
+
+        setupWiresModule();
+        setupKeypadModule();
+        setupButtonModule();
+        setupSymbolsModule();
+
+        showView('view-bomb');
+    }
+
+    // 1. Módulo de Fios
+    function setupWiresModule() {
+        state.wiresSolved = false;
+        const count = Math.random() < 0.5 ? 4 : 5;
+        const palette = [
+            { id: 'red', name: 'Vermelho', hex: '#ef4444' },
+            { id: 'blue', name: 'Azul', hex: '#3b82f6' },
+            { id: 'yellow', name: 'Amarelo', hex: '#eab308' },
+            { id: 'black', name: 'Preto', hex: '#1e293b' },
+            { id: 'white', name: 'Branco', hex: '#f1f5f9' }
+        ];
+        state.wires = [];
+        for (let i = 0; i < count; i++) {
+            const p = palette[Math.floor(Math.random() * palette.length)];
+            state.wires.push({ ...p, cut: false });
+        }
+
+        const reds = state.wires.filter(w => w.id === 'red').length;
+        const blues = state.wires.filter(w => w.id === 'blue').length;
+        const yellows = state.wires.filter(w => w.id === 'yellow').length;
+        const blacks = state.wires.filter(w => w.id === 'black').length;
+        const lastWire = state.wires[count - 1];
+
+        if (count === 4) {
+            if (reds > 1 && state.serialOdd) {
+                state.correctWireIdx = state.wires.map(w => w.id).lastIndexOf('red');
+            } else if (lastWire.id === 'yellow' && reds === 0) {
+                state.correctWireIdx = 0;
+            } else if (blues === 1) {
+                state.correctWireIdx = 0;
+            } else if (yellows > 1) {
+                state.correctWireIdx = 3;
+            } else {
+                state.correctWireIdx = 1;
+            }
+        } else {
+            if (lastWire.id === 'black' && state.serialOdd) {
+                state.correctWireIdx = 3;
+            } else if (reds === 1 && yellows > 1) {
+                state.correctWireIdx = 0;
+            } else if (blacks === 0) {
+                state.correctWireIdx = 1;
+            } else {
+                state.correctWireIdx = 0;
+            }
+        }
+
+        renderWires();
+    }
+
+    function renderWires() {
+        const box = document.getElementById('wires-container');
+        box.innerHTML = state.wires.map((w, idx) => `
+            <div class="wire-row" data-idx="${idx}">
+                <div class="wire-terminal"></div>
+                <div class="wire-line ${w.cut ? 'cut' : ''}" style="background:${w.hex}; border:1px solid rgba(255,255,255,0.2);"></div>
+                <div class="wire-terminal"></div>
+            </div>
+        `).join('');
+
+        box.querySelectorAll('.wire-row').forEach(row => {
+            row.addEventListener('click', () => {
+                if (!state.active || state.wiresSolved) return;
+                const idx = Number(row.dataset.idx);
+                if (state.wires[idx].cut) return;
+                state.wires[idx].cut = true;
+                renderWires();
+                if (idx === state.correctWireIdx) {
+                    state.wiresSolved = true;
+                    markModuleSolved('mod-wires');
+                } else {
+                    addStrike('Fio errado cortado!');
+                }
+            });
+        });
+    }
+
+    // 2. Módulo Criptográfico
+    function setupKeypadModule() {
+        state.keypadSolved = false;
+        state.enteredCode = '';
+        const letter = ['A', 'B', 'C'][Math.floor(Math.random() * 3)];
+        const baseNum = 10 + Math.floor(Math.random() * 40);
+        document.getElementById('cipher-key').textContent = `${letter}-${baseNum}`;
+
+        let val = baseNum + state.batteries * 15;
+        if (letter === 'A') val = val * 2;
+        else if (letter === 'B') val = val + 125;
+        else if (letter === 'C') val = val * 3 - 10;
+        if (state.indicator === 'FRK') val += 50;
+
+        state.cipherCode = String(val).padStart(3, '0').slice(-3);
+        document.getElementById('keypad-lcd').textContent = '---';
+
+        const pad = document.getElementById('keypad-buttons');
+        const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'LIMPAR', '0', 'OK'];
+        pad.innerHTML = keys.map(k => `<button class="btn" data-key="${k}" style="padding:10px; font-size:14px;">${k}</button>`).join('');
+
+        pad.querySelectorAll('button').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (!state.active || state.keypadSolved) return;
+                const k = btn.dataset.key;
+                if (k === 'LIMPAR') {
+                    state.enteredCode = '';
+                } else if (k === 'OK') {
+                    if (state.enteredCode === state.cipherCode) {
+                        state.keypadSolved = true;
+                        markModuleSolved('mod-keypad');
+                    } else {
+                        state.enteredCode = '';
+                        addStrike('Senha criptográfica incorreta!');
+                    }
+                } else if (state.enteredCode.length < 3) {
+                    state.enteredCode += k;
+                }
+                document.getElementById('keypad-lcd').textContent = state.enteredCode.padEnd(3, '-');
+            });
+        });
+    }
+
+    // 3. Módulo Válvula de Pressão
+    function setupButtonModule() {
+        state.buttonSolved = false;
+        state.isHolding = false;
+
+        const configs = [
+            { color: 'blue', bg: '#2563eb', label: 'ABORTAR' },
+            { color: 'red', bg: '#dc2626', label: 'DETONAR' },
+            { color: 'yellow', bg: '#ca8a04', label: 'PRESSÃO' },
+            { color: 'red', bg: '#dc2626', label: 'SEGURAR' },
+            { color: 'white', bg: '#475569', label: 'PURGAR' }
+        ];
+        const chosen = configs[Math.floor(Math.random() * configs.length)];
+        state.btnColor = chosen.color;
+        state.btnLabel = chosen.label;
+
+        const strips = [
+            { id: 'blue', hex: '#38bdf8', digit: '4' },
+            { id: 'yellow', hex: '#facc15', digit: '5' },
+            { id: 'red', hex: '#ef4444', digit: '1' },
+            { id: 'green', hex: '#22c55e', digit: '1' }
+        ];
+        const st = strips[Math.floor(Math.random() * strips.length)];
+        state.stripColor = st.id;
+        state.stripHex = st.hex;
+        state.requiredDigit = st.digit;
+
+        // Determina pela regra do manual se é clique rápido ou segurar
+        if (state.btnColor === 'blue' && state.btnLabel === 'ABORTAR') {
+            state.mustHold = true;
+        } else if (state.batteries > 1 && state.btnLabel === 'DETONAR') {
+            state.mustHold = false;
+        } else if (state.btnColor === 'yellow') {
+            state.mustHold = true;
+        } else if (state.btnColor === 'red' && state.btnLabel === 'SEGURAR') {
+            state.mustHold = false;
+        } else {
+            state.mustHold = true;
+        }
+
+        const dome = document.getElementById('dome-btn');
+        dome.style.background = chosen.bg;
+        dome.textContent = chosen.label;
+        const stripEl = document.getElementById('strip-light');
+        stripEl.style.background = '#1e293b';
+        stripEl.style.boxShadow = 'none';
+    }
+
+    const domeBtn = document.getElementById('dome-btn');
+    domeBtn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        if (!state.active || state.buttonSolved) return;
+        state.isHolding = true;
+        state.holdStartTime = performance.now();
+        const stripEl = document.getElementById('strip-light');
+        stripEl.style.background = state.stripHex;
+        stripEl.style.boxShadow = `0 0 14px ${state.stripHex}`;
+    });
+
+    window.addEventListener('pointerup', () => {
+        if (!state.isHolding || !state.active || state.buttonSolved) return;
+        state.isHolding = false;
+        const heldMs = performance.now() - state.holdStartTime;
+        const stripEl = document.getElementById('strip-light');
+        stripEl.style.background = '#1e293b';
+        stripEl.style.boxShadow = 'none';
+
+        if (!state.mustHold) {
+            if (heldMs < 480) {
+                state.buttonSolved = true;
+                markModuleSolved('mod-button');
+            } else {
+                addStrike('Deveria ter dado apenas um clique rápido!');
+            }
+        } else {
+            const clockStr = formatClock(state.timeLeft);
+            if (heldMs >= 350 && clockStr.includes(state.requiredDigit)) {
+                state.buttonSolved = true;
+                markModuleSolved('mod-button');
+            } else {
+                addStrike(`Soltou a válvula no momento errado (exigia dígito ${state.requiredDigit})!`);
+            }
+        }
+    });
+
+    // 4. Módulo Matriz de Símbolos
+    function setupSymbolsModule() {
+        state.symbolsSolved = false;
+        state.symbolStep = 0;
+
+        // Escolhe 4 índices distintos da lista mestre
+        const indices = [];
+        while (indices.length < 4) {
+            const r = Math.floor(Math.random() * MASTER_SYMBOLS.length);
+            if (!indices.includes(r)) indices.push(r);
+        }
+
+        // Ordem correta crescente conforme a lista do Manual
+        const sortedIndices = [...indices].sort((a, b) => a - b);
+        state.expectedOrder = sortedIndices.map(i => MASTER_SYMBOLS[i]);
+
+        // Embaralha para exibir nos 4 botões
+        state.boardSymbols = [...state.expectedOrder].sort(() => Math.random() - 0.5);
+
+        const box = document.getElementById('symbols-container');
+        box.innerHTML = state.boardSymbols.map(sym => `
+            <button class="symbol-btn" data-sym="${sym}">${sym}</button>
+        `).join('');
+
+        box.querySelectorAll('.symbol-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (!state.active || state.symbolsSolved || btn.classList.contains('pressed')) return;
+                const sym = btn.dataset.sym;
+                if (sym === state.expectedOrder[state.symbolStep]) {
+                    btn.classList.add('pressed');
+                    state.symbolStep++;
+                    if (state.symbolStep >= 4) {
+                        state.symbolsSolved = true;
+                        markModuleSolved('mod-symbols');
+                    }
+                } else {
+                    addStrike('Sequência de símbolos incorreta!');
+                }
+            });
+        });
+    }
+
+    // Navegação entre telas
+    document.getElementById('btn-start-normal').addEventListener('click', () => {
+        Sound.init();
+        generateBomb(210);
+    });
+    document.getElementById('btn-start-hard').addEventListener('click', () => {
+        Sound.init();
+        generateBomb(150);
+    });
+    document.getElementById('btn-play-again').addEventListener('click', () => {
+        showView('view-lobby');
+    });
+
+    document.getElementById('btn-open-manual-lobby').addEventListener('click', () => {
+        state.prevView = 'view-lobby';
+        showView('view-manual');
+    });
+
+    document.getElementById('btn-toggle-manual').addEventListener('click', () => {
+        const manualVisible = !document.getElementById('view-manual').classList.contains('hidden');
+        if (manualVisible) {
+            showView(state.active ? 'view-bomb' : state.prevView);
+        } else {
+            state.prevView = state.active ? 'view-bomb' : 'view-lobby';
+            showView('view-manual');
+        }
+    });
+
+    document.getElementById('btn-back-from-manual').addEventListener('click', () => {
+        showView(state.active ? 'view-bomb' : state.prevView);
+    });
+
+    document.getElementById('btn-mute').addEventListener('click', () => {
+        Sound.muted = !Sound.muted;
+        document.getElementById('btn-mute').textContent = Sound.muted ? '🔇' : '🔊';
+    });
+
+    // Cronômetro em Tempo Real
+    let lastTs = 0;
+    let beepAcc = 0;
+    function tick(ts) {
+        const dt = Math.min(0.1, (ts - lastTs) / 1000 || 0.016);
+        lastTs = ts;
+
+        if (state.active) {
+            state.timeLeft -= dt;
+            document.getElementById('hud-timer').textContent = formatClock(state.timeLeft);
+
+            beepAcc += dt;
+            const interval = state.timeLeft < 30 ? 0.5 : 1.0;
+            if (beepAcc >= interval) {
+                beepAcc = 0;
+                Sound.play('beep');
+            }
+
+            if (state.timeLeft <= 0) {
+                state.timeLeft = 0;
+                document.getElementById('hud-timer').textContent = '00:00';
+                endGame(false, 'O tempo esgotou antes que os módulos fossem desarmados!');
+            }
+        }
+        requestAnimationFrame(tick);
+    }
+
+    requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mancala (Kalah) — Contagem & Planejamento de Turnos</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Tone.js para som de sementes de madeira/pedra -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #090d16;
+            color: #f8fafc;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Tabuleiro de Madeira Talhada do Mancala */
+        .mancala-board {
+            background: linear-gradient(145deg, #6b3e1e 0%, #4a2810 55%, #361c0a 100%);
+            border: 3px solid #8c552b;
+            border-radius: 28px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.85),
+                        inset 0 2px 4px rgba(255, 224, 178, 0.25),
+                        inset 0 -6px 12px rgba(18, 8, 2, 0.75);
+            position: relative;
+        }
+
+        .mancala-wood-grain {
+            background-image: repeating-linear-gradient(
+                3deg,
+                rgba(255, 200, 140, 0.03) 0px,
+                rgba(255, 200, 140, 0.03) 2px,
+                transparent 2px,
+                transparent 10px
+            );
+        }
+
+        /* Cavidades (Covas e Kalahs) escavadas na madeira */
+        .pit-bowl {
+            background: radial-gradient(circle at 50% 45%, #241106 0%, #170a03 75%, #0f0601 100%);
+            box-shadow: inset 0 6px 14px rgba(0, 0, 0, 0.9),
+                        inset 0 -2px 4px rgba(255, 210, 160, 0.15),
+                        0 1px 1px rgba(255, 255, 255, 0.08);
+            border: 2px solid rgba(139, 86, 44, 0.45);
+            position: relative;
+            transition: transform 0.15s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+
+        /* Cova jogável pelo jogador atual */
+        .pit-playable {
+            cursor: pointer;
+            border-color: rgba(251, 191, 36, 0.55);
+        }
+
+        .pit-playable:hover {
+            transform: translateY(-2px);
+            border-color: #facc15;
+            box-shadow: inset 0 6px 14px rgba(0, 0, 0, 0.85),
+                        0 0 18px rgba(250, 204, 21, 0.35);
+        }
+
+        /* Destaque da Simulação Visual (Simulador de Trajetória) */
+        .sim-source-pit {
+            border-color: #38bdf8 !important;
+            box-shadow: inset 0 6px 14px rgba(0, 0, 0, 0.85), 0 0 20px rgba(56, 189, 248, 0.55) !important;
+        }
+
+        .sim-path-pit {
+            border-color: rgba(16, 185, 129, 0.75) !important;
+            background: radial-gradient(circle at 50% 45%, #0f2e24 0%, #170a03 80%) !important;
+        }
+
+        /* Destaque onde a ÚLTIMA SEMENTE vai cair */
+        .sim-last-normal {
+            border-color: #facc15 !important;
+            box-shadow: inset 0 0 18px rgba(250, 204, 21, 0.4), 0 0 22px rgba(250, 204, 21, 0.65) !important;
+            animation: pulseLanding 1.1s infinite;
+        }
+
+        .sim-last-extraturn {
+            border-color: #10b981 !important;
+            box-shadow: inset 0 0 22px rgba(16, 185, 129, 0.55), 0 0 26px rgba(16, 185, 129, 0.85) !important;
+            animation: pulseLanding 0.95s infinite;
+        }
+
+        .sim-last-capture {
+            border-color: #f43f5e !important;
+            box-shadow: inset 0 0 22px rgba(244, 63, 94, 0.55), 0 0 26px rgba(244, 63, 94, 0.85) !important;
+            animation: pulseLanding 0.95s infinite;
+        }
+
+        .sim-captured-victim {
+            border-color: #fb7185 !important;
+            background: radial-gradient(circle at 50% 45%, #3b0d18 0%, #170a03 80%) !important;
+        }
+
+        @keyframes pulseLanding {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.04); }
+        }
+
+        /* Sementes coloridas dentro das covas */
+        .seed-gem {
+            width: 13px;
+            height: 13px;
+            border-radius: 50%;
+            box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.65),
+                        inset 0 -2px 3px rgba(0, 0, 0, 0.55),
+                        0 2px 3px rgba(0, 0, 0, 0.7);
+            transition: transform 0.2s ease;
+        }
+
+        @media (min-width: 640px) {
+            .seed-gem {
+                width: 15px;
+                height: 15px;
+            }
+        }
+
+        /* Badge flutuante da simulação (+1, +2, ÚLTIMA!) */
+        .sim-step-badge {
+            position: absolute;
+            top: -10px;
+            right: -6px;
+            z-index: 25;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.68rem;
+            font-weight: 800;
+            padding: 2px 6px;
+            border-radius: 999px;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.7);
+            pointer-events: none;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between bg-[#090d16] text-slate-100">
+
+    <!-- Cabeçalho -->
+    <header class="bg-slate-900/90 backdrop-blur border-b border-slate-800 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-700 flex items-center justify-center shadow-lg shadow-amber-500/20">
+                    <i data-lucide="sparkles" class="w-6 h-6 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg sm:text-xl tracking-tight text-white flex items-center gap-2">
+                        Mancala (Kalah)
+                        <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">Aritmética & Estratégia</span>
+                    </h1>
+                    <p class="text-xs text-slate-400 hidden sm:block">Contagem rápida, distribuição de sementes e turnos extras</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Botão Regras -->
+                <button onclick="openRulesModal()" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 font-medium text-sm transition cursor-pointer">
+                    <i data-lucide="book-open" class="w-4 h-4"></i>
+                    <span>Regras & Turno Extra</span>
+                </button>
+
+                <!-- Botão Som -->
+                <button onclick="toggleSound()" title="Alternar Som" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer">
+                    <i id="soundIcon" data-lucide="volume-2" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Coluna Esquerda: Configurações e Simulador Visual (3 colunas) -->
+        <aside class="lg:col-span-3 flex flex-col gap-4 order-2 lg:order-1">
+            
+            <!-- Modo de Jogo e Sementes Iniciais -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                    <i data-lucide="gamepad-2" class="w-4 h-4 text-amber-400"></i>
+                    Configuração da Partida
+                </h2>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="setGameMode('ai')" id="btn-mode-ai" class="mode-btn py-2 px-2.5 rounded-xl text-xs font-bold border transition cursor-pointer bg-amber-500/20 border-amber-500 text-amber-300">
+                        Vs Tutor IA
+                    </button>
+                    <button onclick="setGameMode('local')" id="btn-mode-local" class="mode-btn py-2 px-2.5 rounded-xl text-xs font-bold border border-slate-800 bg-slate-800/60 hover:bg-slate-800 text-slate-300 transition cursor-pointer">
+                        2 Jogadores
+                    </button>
+                </div>
+
+                <!-- Sementes por Cova (3, 4 ou 5) -->
+                <div class="pt-1">
+                    <div class="flex items-center justify-between text-xs mb-1.5">
+                        <span class="text-slate-400 font-semibold">Sementes por cova:</span>
+                        <span id="seedsPerPitBadge" class="font-bold text-sky-300">4 (Clássico)</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button onclick="setInitialSeeds(3)" id="btn-seeds-3" class="seed-cfg-btn py-1.5 rounded-lg text-xs font-bold border border-slate-800 bg-slate-800/60 hover:bg-slate-800 text-slate-300 transition cursor-pointer">3 (Rápido)</button>
+                        <button onclick="setInitialSeeds(4)" id="btn-seeds-4" class="seed-cfg-btn py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer bg-sky-500/20 border-sky-500 text-sky-300">4 (Padrão)</button>
+                        <button onclick="setInitialSeeds(5)" id="btn-seeds-5" class="seed-cfg-btn py-1.5 rounded-lg text-xs font-bold border border-slate-800 bg-slate-800/60 hover:bg-slate-800 text-slate-300 transition cursor-pointer">5 (Avançado)</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Painel Educativo: Simulador de Última Semente -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                        <i data-lucide="calculator" class="w-4 h-4"></i>
+                        Simulador de Jogada
+                    </h2>
+                    <label class="inline-flex items-center cursor-pointer" title="Ativar/Desativar simulação visual ao passar o mouse">
+                        <input type="checkbox" id="simulatorToggle" checked onchange="renderBoard()" class="sr-only peer">
+                        <div class="w-9 h-5 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all relative peer-checked:bg-emerald-500"></div>
+                    </label>
+                </div>
+
+                <!-- Cálculo Mental Ao Vivo -->
+                <div id="simulatorInspectorBox" class="p-3 rounded-xl bg-slate-800/80 border border-slate-700/80 space-y-1.5 min-h-[120px] flex flex-col justify-center">
+                    <div class="flex items-center justify-between">
+                        <span id="simPitTitle" class="text-xs font-bold text-white">Passe o mouse em uma cova</span>
+                        <span id="simMathBadge" class="text-[11px] font-mono-code font-bold px-2 py-0.5 rounded bg-slate-900 text-sky-300">—</span>
+                    </div>
+                    <p id="simOutcomeDesc" class="text-xs text-slate-300 leading-relaxed">
+                        Antes de confirmar a jogada, o simulador calcula mentalmente a distribuição e marca onde a <strong class="text-amber-300">última semente</strong> vai cair!
+                    </p>
+                </div>
+            </div>
+
+            <!-- Legenda do Simulador -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">Legenda de Destino</h2>
+                <div class="space-y-2 text-xs text-slate-300">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-4 h-4 rounded-full border-2 border-emerald-400 bg-emerald-500/20 flex-shrink-0"></span>
+                        <span><strong>Última no seu Kalah:</strong> Ganha Turno Extra!</span>
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-4 h-4 rounded-full border-2 border-rose-500 bg-rose-500/20 flex-shrink-0"></span>
+                        <span><strong>Última em cova vazia sua:</strong> Captura oposta!</span>
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-4 h-4 rounded-full border-2 border-amber-400 bg-amber-500/20 flex-shrink-0"></span>
+                        <span><strong>Última semente:</strong> Encerra o turno atual</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Coluna Central: Tabuleiro de Mancala (6 colunas) -->
+        <section class="lg:col-span-6 flex flex-col items-center w-full order-1 lg:order-2">
+            
+            <!-- Placar e Indicador de Turno -->
+            <div class="w-full grid grid-cols-3 gap-2.5 mb-3">
+                <!-- Jogador 1 (Inferior) -->
+                <div id="cardP1" class="bg-slate-900 border-2 border-amber-400 rounded-xl p-2.5 flex items-center justify-between shadow">
+                    <div>
+                        <span class="text-xs font-bold text-white block">Jogador 1 (Sul)</span>
+                        <span id="p1TurnLabel" class="text-[10px] text-amber-400 font-bold">Sua vez</span>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-[10px] text-slate-400 block">Kalah</span>
+                        <strong id="p1ScoreDisplay" class="text-xl font-mono-code text-amber-300">0</strong>
+                    </div>
+                </div>
+
+                <!-- Sementes em Jogo -->
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-center flex flex-col items-center justify-center shadow">
+                    <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Para Vencer</span>
+                    <span id="winThresholdDisplay" class="text-base sm:text-lg font-extrabold font-mono-code text-emerald-400">25 pts</span>
+                </div>
+
+                <!-- Jogador 2 (Superior) -->
+                <div id="cardP2" class="bg-slate-900 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between shadow opacity-75">
+                    <div>
+                        <span id="p2NameLabel" class="text-xs font-bold text-white block">Tutor IA (Norte)</span>
+                        <span id="p2TurnLabel" class="text-[10px] text-slate-400">Aguardando</span>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-[10px] text-slate-400 block">Kalah</span>
+                        <strong id="p2ScoreDisplay" class="text-xl font-mono-code text-sky-300">0</strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Banner de Feedback da Jogada -->
+            <div class="w-full mb-3 px-3.5 py-2 rounded-xl bg-slate-900/90 border border-slate-800 text-xs text-slate-200 font-medium flex items-center justify-between">
+                <span id="statusBannerText">Escolha uma das 6 covas inferiores (A1 a A6) para distribuir as sementes no sentido anti-horário.</span>
+            </div>
+
+            <!-- TABULEIRO DE MANCALA (KALAH) -->
+            <div class="mancala-board mancala-wood-grain w-full p-3 sm:p-5">
+                
+                <!-- Rótulo Superior (Jogador 2 - Norte) -->
+                <div class="flex justify-between items-center px-12 sm:px-16 mb-2 text-[11px] font-bold text-amber-200/80">
+                    <span>← Sentido Anti-Horário (Norte)</span>
+                    <span id="northTotalSeedsBadge" class="font-mono-code text-amber-300">24 sementes</span>
+                </div>
+
+                <!-- Grade Principal: Kalah Esquerdo (P2) | 2x6 Covas Centrais | Kalah Direito (P1) -->
+                <div class="grid grid-cols-12 gap-2 sm:gap-3 items-stretch min-h-[195px] sm:min-h-[235px]">
+                    
+                    <!-- KALAH DO JOGADOR 2 (ESQUERDA - Índice 13) -->
+                    <div class="col-span-2 flex flex-col items-center">
+                        <div id="pit-13" class="pit-bowl w-full flex-1 rounded-2xl sm:rounded-3xl p-1.5 flex flex-col items-center justify-between">
+                            <span class="text-[10px] font-bold text-sky-300/80 uppercase tracking-wider mt-1">P2</span>
+                            <div id="seeds-13" class="flex flex-wrap items-center justify-center gap-1 my-auto px-0.5"></div>
+                            <span id="count-13" class="font-mono-code font-extrabold text-base sm:text-xl text-sky-300 mb-1">0</span>
+                        </div>
+                    </div>
+
+                    <!-- 12 COVAS CENTRAIS (6 em cima para P2, 6 embaixo para P1) -->
+                    <div class="col-span-8 flex flex-col justify-between gap-2.5 sm:gap-3.5">
+                        
+                        <!-- Fileira Superior: Jogador 2 (Índices 12, 11, 10, 9, 8, 7 da esquerda para direita) -->
+                        <div id="northRowPits" class="grid grid-cols-6 gap-1.5 sm:gap-2.5 flex-1">
+                            <!-- Gerado via JS -->
+                        </div>
+
+                        <!-- Fileira Inferior: Jogador 1 (Índices 0, 1, 2, 3, 4, 5 da esquerda para direita) -->
+                        <div id="southRowPits" class="grid grid-cols-6 gap-1.5 sm:gap-2.5 flex-1">
+                            <!-- Gerado via JS -->
+                        </div>
+
+                    </div>
+
+                    <!-- KALAH DO JOGADOR 1 (DIREITA - Índice 6) -->
+                    <div class="col-span-2 flex flex-col items-center">
+                        <div id="pit-6" class="pit-bowl w-full flex-1 rounded-2xl sm:rounded-3xl p-1.5 flex flex-col items-center justify-between">
+                            <span class="text-[10px] font-bold text-amber-300/80 uppercase tracking-wider mt-1">P1</span>
+                            <div id="seeds-6" class="flex flex-wrap items-center justify-center gap-1 my-auto px-0.5"></div>
+                            <span id="count-6" class="font-mono-code font-extrabold text-base sm:text-xl text-amber-300 mb-1">0</span>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Rótulo Inferior (Jogador 1 - Sul) -->
+                <div class="flex justify-between items-center px-12 sm:px-16 mt-2 text-[11px] font-bold text-amber-200/80">
+                    <span>Sentido Anti-Horário (Sul) →</span>
+                    <span id="southTotalSeedsBadge" class="font-mono-code text-amber-300">24 sementes</span>
+                </div>
+            </div>
+
+            <!-- Controles Abaixo do Tabuleiro -->
+            <div class="w-full grid grid-cols-3 gap-2.5 mt-3">
+                <button onclick="resetGame()" class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs sm:text-sm font-semibold transition cursor-pointer">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    <span>Reiniciar</span>
+                </button>
+                <button id="undoBtn" onclick="undoMove()" disabled class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs sm:text-sm font-semibold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+                    <i data-lucide="undo-2" class="w-4 h-4"></i>
+                    <span>Desfazer</span>
+                </button>
+                <button onclick="highlightBestExtraTurnMove()" class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs sm:text-sm font-semibold transition cursor-pointer">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    <span>Buscar Turno Extra</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Coluna Direita: Oportunidades Matemáticas e Histórico (3 colunas) -->
+        <aside class="lg:col-span-3 flex flex-col gap-4 order-3">
+            
+            <!-- Radar de Aritmética Mental (Oportunidades no Turno Atual) -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 mb-2.5 flex items-center gap-2">
+                    <i data-lucide="brain-circuit" class="w-4 h-4"></i>
+                    Aritmética do Turno
+                </h2>
+                <div id="tacticalOpportunitiesBox" class="space-y-2 text-xs text-slate-300">
+                    <!-- Preenchido via JS com análise das covas que dão Turno Extra ou Captura -->
+                </div>
+            </div>
+
+            <!-- Histórico de Jogadas -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-col h-[230px]">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                        <i data-lucide="scroll-text" class="w-4 h-4 text-sky-400"></i>
+                        Histórico
+                    </h2>
+                    <span id="moveCountBadge" class="text-xs text-slate-500">0 jogadas</span>
+                </div>
+
+                <div id="moveHistoryList" class="flex-1 overflow-y-auto space-y-1 text-xs font-mono-code pr-1">
+                    <div class="text-center text-slate-500 py-8 font-sans">
+                        Nenhuma semente distribuída ainda.
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- MODAL 1: REGRAS DO MANCALA (KALAH) -->
+    <div id="rulesModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
+                        <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-lg text-white">Como Jogar Mancala (Kalah)</h3>
+                        <p class="text-xs text-slate-400">Um dos jogos matemáticos mais antigos do mundo</p>
+                    </div>
+                </div>
+                <button onclick="closeRulesModal()" class="p-2 rounded-xl hover:bg-slate-800 text-slate-400 hover:text-white transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-300 leading-relaxed">
+                <div class="p-4 rounded-xl bg-amber-950/40 border border-amber-500/30">
+                    <h4 class="font-bold text-amber-300 mb-1">🎯 Objetivo do Jogo</h4>
+                    <p>
+                        Coletar mais sementes no seu reservatório maior (chamado de <strong>Kalah</strong> — à direita para o Jogador 1, à esquerda para o Jogador 2) do que o seu adversário.
+                    </p>
+                </div>
+
+                <div class="space-y-2.5">
+                    <div class="p-3.5 rounded-xl bg-slate-800/70 border border-slate-700">
+                        <h5 class="font-bold text-sky-300 mb-1">1. Semeadura no Sentido Anti-Horário</h5>
+                        <p class="text-xs text-slate-300">
+                            No seu turno, escolha uma das suas 6 covas que contenha sementes. Você pega <strong>todas</strong> as sementes dela e deposita <strong>1 por 1</strong> nas covas seguintes no sentido anti-horário — incluindo o <strong>seu próprio Kalah</strong>, mas <strong>pulando o Kalah do oponente</strong>.
+                        </p>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-slate-800/70 border border-slate-700">
+                        <h5 class="font-bold text-emerald-400 mb-1">2. Regra do Turno Extra (Aritmética Exata!)</h5>
+                        <p class="text-xs text-slate-300">
+                            Se a <strong>última semente</strong> da sua mão cair exatamente dentro do <strong>seu Kalah</strong>, você ganha imediatamente um <strong>Turno Extra</strong>! Exemplo: a cova imediatamente antes do seu Kalah precisa de exatamente <strong>1 semente</strong> para cair nele; a anterior precisa de <strong>2 sementes</strong>, e assim por diante.
+                        </p>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-slate-800/70 border border-slate-700">
+                        <h5 class="font-bold text-rose-400 mb-1">3. Regra de Captura</h5>
+                        <p class="text-xs text-slate-300">
+                            Se a <strong>última semente</strong> cair em uma <strong>cova vazia do seu próprio lado</strong> e a cova diretamente oposta do adversário tiver sementes, você captura tanto a sua última semente quanto <strong>todas as sementes da cova oposta</strong>, enviando tudo para o seu Kalah!
+                        </p>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-slate-800/70 border border-slate-700">
+                        <h5 class="font-bold text-purple-300 mb-1">4. Fim de Partida</h5>
+                        <p class="text-xs text-slate-300">
+                            Quando um dos jogadores ficar sem nenhuma semente em suas 6 covas, a partida termina e o outro jogador recolhe todas as sementes restantes do seu lado para o próprio Kalah.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-6 py-3.5 border-t border-slate-800 bg-slate-900 flex justify-end">
+                <button onclick="closeRulesModal()" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition cursor-pointer">
+                    Entendi, começar!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: FIM DE PARTIDA -->
+    <div id="victoryModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-sm w-full text-center shadow-2xl space-y-4">
+            <div class="w-16 h-16 rounded-2xl bg-amber-500/20 text-amber-400 mx-auto flex items-center justify-center text-3xl shadow-lg">
+                🏆
+            </div>
+            <div>
+                <h3 id="victoryTitle" class="font-extrabold text-2xl text-white">Vitória do Jogador 1!</h3>
+                <p id="victorySubtitle" class="text-sm text-slate-300 mt-1">Excelente planejamento de turnos extras e capturas!</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 bg-slate-950/80 p-3.5 rounded-xl border border-slate-800 text-xs">
+                <div>
+                    <span class="text-slate-400 block">Kalah Jogador 1</span>
+                    <strong id="vicP1Score" class="text-xl font-mono-code text-amber-300">28</strong>
+                </div>
+                <div>
+                    <span id="vicP2Label" class="text-slate-400 block">Kalah Tutor IA</span>
+                    <strong id="vicP2Score" class="text-xl font-mono-code text-sky-300">20</strong>
+                </div>
+            </div>
+
+            <div class="pt-2">
+                <button onclick="closeVictoryModal(); resetGame();" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition cursor-pointer">
+                    Jogar Novamente
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast de Notificação -->
+    <div id="toastNotification" class="fixed bottom-5 right-5 z-50 hidden bg-slate-800 border border-slate-700 text-white px-4 py-3 rounded-xl shadow-2xl text-sm flex items-center gap-2.5">
+        <i data-lucide="info" class="w-4 h-4 text-amber-400"></i>
+        <span id="toastMessage">Mensagem</span>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. ESTRUTURA DO TABULEIRO DE MANCALA (14 ÍNDICES)
+        // ==========================================
+        // Índices 0..5   -> Covas do Jogador 1 (Sul, esquerda para direita: A1..A6)
+        // Índice 6       -> Kalah (Reservatório) do Jogador 1 (Direita)
+        // Índices 7..12  -> Covas do Jogador 2 (Norte, direita para esquerda: B1..B6)
+        // Índice 13      -> Kalah (Reservatório) do Jogador 2 (Esquerda)
+
+        const P1_PITS = [0, 1, 2, 3, 4, 5];
+        const P1_KALAH = 6;
+        const P2_PITS = [7, 8, 9, 10, 11, 12];
+        const P2_KALAH = 13;
+
+        const PIT_LABELS = {
+            0: 'A1', 1: 'A2', 2: 'A3', 3: 'A4', 4: 'A5', 5: 'A6', 6: 'Kalah P1',
+            7: 'B1', 8: 'B2', 9: 'B3', 10: 'B4', 11: 'B5', 12: 'B6', 13: 'Kalah P2'
+        };
+
+        const SEED_COLORS = [
+            'radial-gradient(circle at 30% 30%, #fde047, #ca8a04)',
+            'radial-gradient(circle at 30% 30%, #6ee7b7, #059669)',
+            'radial-gradient(circle at 30% 30%, #7dd3fc, #0284c7)',
+            'radial-gradient(circle at 30% 30%, #fda4af, #e11d48)',
+            'radial-gradient(circle at 30% 30%, #d8b4fe, #7e22ce)',
+            'radial-gradient(circle at 30% 30%, #fdba74, #ea580c)'
+        ];
+
+        let pits = Array(14).fill(0);
+        let initialSeedsPerPit = 4;
+        let currentPlayer = 1; // 1 = Sul (P1), 2 = Norte (P2 ou IA)
+        let gameMode = 'ai'; // 'ai' ou 'local'
+        let isGameOver = false;
+        let isAnimatingMove = false;
+        let soundEnabled = true;
+        let history = [];
+        let moveLogs = [];
+
+        // Estado do Simulador Visual (hover/toque)
+        let hoveredPitIndex = null;
+
+        // ==========================================
+        // 2. ÁUDIO COM TONE.JS
+        // ==========================================
+        let synth = null;
+        function playSound(type, step = 0) {
+            if (!soundEnabled) return;
+            try {
+                if (!synth) {
+                    synth = new Tone.Synth({
+                        oscillator: { type: 'triangle' },
+                        envelope: { attack: 0.005, decay: 0.09, sustain: 0, release: 0.05 }
+                    }).toDestination();
+                }
+                if (Tone.context.state !== 'running') Tone.start();
+
+                const scale = ['C4', 'D4', 'E4', 'G4', 'A4', 'C5', 'D5', 'E5'];
+                if (type === 'drop') {
+                    synth.triggerAttackRelease(scale[step % scale.length], '32n');
+                } else if (type === 'extraturn') {
+                    synth.triggerAttackRelease('G4', '16n');
+                    setTimeout(() => synth.triggerAttackRelease('C5', '16n'), 100);
+                } else if (type === 'capture') {
+                    synth.triggerAttackRelease('E4', '16n');
+                    setTimeout(() => synth.triggerAttackRelease('A4', '16n'), 90);
+                    setTimeout(() => synth.triggerAttackRelease('E5', '16n'), 180);
+                } else if (type === 'win') {
+                    synth.triggerAttackRelease('C5', '16n');
+                    setTimeout(() => synth.triggerAttackRelease('E5', '16n'), 110);
+                    setTimeout(() => synth.triggerAttackRelease('G5', '16n'), 220);
+                    setTimeout(() => synth.triggerAttackRelease('C6', '8n'), 330);
+                }
+            } catch (e) {}
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('soundIcon');
+            icon.setAttribute('data-lucide', soundEnabled ? 'volume-2' : 'volume-x');
+            lucide.createIcons();
+            showToast(soundEnabled ? 'Som ativado' : 'Som silenciado');
+        }
+
+        // ==========================================
+        // 3. MOTOR DE SIMULAÇÃO DE SEMENTES
+        // ==========================================
+        // Simula exatamente o que acontecerá ao escolher `pitIndex` pelo `player`
+        function simulateSow(boardState, pitIndex, player) {
+            const seedsToSow = boardState[pitIndex];
+            if (seedsToSow <= 0) return null;
+
+            const ownKalah = player === 1 ? P1_KALAH : P2_KALAH;
+            const enemyKalah = player === 1 ? P2_KALAH : P1_KALAH;
+            const ownPits = player === 1 ? P1_PITS : P2_PITS;
+
+            const nextBoard = [...boardState];
+            nextBoard[pitIndex] = 0;
+
+            const pathSteps = []; // { index, stepNum, seedsAfter }
+            let curr = pitIndex;
+
+            for (let s = 1; s <= seedsToSow; s++) {
+                curr = (curr + 1) % 14;
+                if (curr === enemyKalah) {
+                    curr = (curr + 1) % 14; // Pula o Kalah do adversário
+                }
+                nextBoard[curr] += 1;
+                pathSteps.push({
+                    index: curr,
+                    stepNum: s,
+                    seedsAfter: nextBoard[curr]
+                });
+            }
+
+            const lastIndex = curr;
+            let outcomeType = 'normal'; // 'normal' | 'extraturn' | 'capture'
+            let capturedOppositeIndex = null;
+            let capturedTotal = 0;
+
+            if (lastIndex === ownKalah) {
+                outcomeType = 'extraturn';
+            } else if (ownPits.includes(lastIndex) && nextBoard[lastIndex] === 1) {
+                // Caiu em cova vazia própria! Verifica cova oposta (soma dos índices = 12)
+                const oppositeIdx = 12 - lastIndex;
+                if (nextBoard[oppositeIdx] > 0) {
+                    outcomeType = 'capture';
+                    capturedOppositeIndex = oppositeIdx;
+                    capturedTotal = nextBoard[oppositeIdx] + 1;
+                    nextBoard[ownKalah] += capturedTotal;
+                    nextBoard[lastIndex] = 0;
+                    nextBoard[oppositeIdx] = 0;
+                }
+            }
+
+            return {
+                sourceIndex: pitIndex,
+                seedsCount: seedsToSow,
+                pathSteps,
+                lastIndex,
+                outcomeType,
+                capturedOppositeIndex,
+                capturedTotal,
+                nextBoard
+            };
+        }
+
+        // ==========================================
+        // 4. CONTROLE DO JOGO E MOVIMENTOS
+        // ==========================================
+        function resetGame() {
+            pits = Array(14).fill(initialSeedsPerPit);
+            pits[P1_KALAH] = 0;
+            pits[P2_KALAH] = 0;
+
+            currentPlayer = 1;
+            isGameOver = false;
+            isAnimatingMove = false;
+            hoveredPitIndex = null;
+            history = [];
+            moveLogs = [];
+
+            const totalSeeds = initialSeedsPerPit * 12;
+            document.getElementById('winThresholdDisplay').textContent = `${Math.floor(totalSeeds / 2) + 1} pts`;
+            updateStatusBanner('Escolha uma cova do seu lado (A1 a A6). Passe o mouse para simular onde a última semente cairá!');
+            renderAll();
+        }
+
+        function setGameMode(mode) {
+            gameMode = mode;
+            document.getElementById('btn-mode-ai').className = mode === 'ai'
+                ? 'mode-btn py-2 px-2.5 rounded-xl text-xs font-bold border transition cursor-pointer bg-amber-500/20 border-amber-500 text-amber-300'
+                : 'mode-btn py-2 px-2.5 rounded-xl text-xs font-bold border border-slate-800 bg-slate-800/60 hover:bg-slate-800 text-slate-300 transition cursor-pointer';
+            document.getElementById('btn-mode-local').className = mode === 'local'
+                ? 'mode-btn py-2 px-2.5 rounded-xl text-xs font-bold border transition cursor-pointer bg-amber-500/20 border-amber-500 text-amber-300'
+                : 'mode-btn py-2 px-2.5 rounded-xl text-xs font-bold border border-slate-800 bg-slate-800/60 hover:bg-slate-800 text-slate-300 transition cursor-pointer';
+
+            document.getElementById('p2NameLabel').textContent = mode === 'ai' ? 'Tutor IA (Norte)' : 'Jogador 2 (Norte)';
+            resetGame();
+        }
+
+        function setInitialSeeds(count) {
+            initialSeedsPerPit = count;
+            const labels = { 3: '3 (Rápido)', 4: '4 (Clássico)', 5: '5 (Avançado)' };
+            document.getElementById('seedsPerPitBadge').textContent = labels[count];
+
+            [3, 4, 5].forEach(c => {
+                const btn = document.getElementById(`btn-seeds-${c}`);
+                btn.className = c === count
+                    ? 'seed-cfg-btn py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer bg-sky-500/20 border-sky-500 text-sky-300'
+                    : 'seed-cfg-btn py-1.5 rounded-lg text-xs font-bold border border-slate-800 bg-slate-800/60 hover:bg-slate-800 text-slate-300 transition cursor-pointer';
+            });
+            resetGame();
+        }
+
+        function isPitPlayableByCurrent(pitIndex) {
+            if (isGameOver || isAnimatingMove) return false;
+            if (gameMode === 'ai' && currentPlayer === 2) return false;
+            const validPits = currentPlayer === 1 ? P1_PITS : P2_PITS;
+            return validPits.includes(pitIndex) && pits[pitIndex] > 0;
+        }
+
+        function handlePitClick(pitIndex) {
+            if (!isPitPlayableByCurrent(pitIndex)) return;
+            executeMove(pitIndex);
+        }
+
+        async function executeMove(pitIndex) {
+            const sim = simulateSow(pits, pitIndex, currentPlayer);
+            if (!sim) return;
+
+            isAnimatingMove = true;
+            hoveredPitIndex = null;
+
+            // Salva snapshot para desfazer
+            history.push({
+                pits: [...pits],
+                currentPlayer,
+                moveLogs: [...moveLogs]
+            });
+
+            const actorName = currentPlayer === 1 ? 'P1' : (gameMode === 'ai' ? 'IA' : 'P2');
+            const sourceLabel = PIT_LABELS[pitIndex];
+
+            // Animação passo a passo da distribuição das sementes
+            const tempBoard = [...pits];
+            tempBoard[pitIndex] = 0;
+            pits = [...tempBoard];
+            renderBoard();
+
+            for (let i = 0; i < sim.pathSteps.length; i++) {
+                const step = sim.pathSteps[i];
+                await new Promise(res => setTimeout(res, 115));
+                pits[step.index] += 1;
+                playSound('drop', i);
+                renderBoard();
+                renderScores();
+            }
+
+            // Aplica resultado final (incluindo captura, se houver)
+            pits = [...sim.nextBoard];
+            isAnimatingMove = false;
+
+            if (sim.outcomeType === 'capture') {
+                playSound('capture');
+                moveLogs.push({
+                    actor: actorName,
+                    desc: `${sourceLabel} (${sim.seedsCount}) → Captura +${sim.capturedTotal}!`,
+                    badgeClass: 'text-rose-400'
+                });
+                updateStatusBanner(`💥 Captura! ${actorName} pousou em cova vazia e capturou ${sim.capturedTotal} sementes!`);
+            } else if (sim.outcomeType === 'extraturn') {
+                playSound('extraturn');
+                moveLogs.push({
+                    actor: actorName,
+                    desc: `${sourceLabel} (${sim.seedsCount}) → Turno Extra ✨`,
+                    badgeClass: 'text-emerald-400'
+                });
+                updateStatusBanner(`✨ Turno Extra! A última semente caiu no Kalah de ${actorName} — jogue novamente!`);
+            } else {
+                moveLogs.push({
+                    actor: actorName,
+                    desc: `${sourceLabel} (${sim.seedsCount}) → ${PIT_LABELS[sim.lastIndex]}`,
+                    badgeClass: 'text-slate-400'
+                });
+                updateStatusBanner(`${actorName} distribuiu ${sim.seedsCount} semente(s) a partir de ${sourceLabel}.`);
+            }
+
+            // Verifica condição de fim de jogo (um dos lados ficou sem sementes)
+            const p1Empty = P1_PITS.every(idx => pits[idx] === 0);
+            const p2Empty = P2_PITS.every(idx => pits[idx] === 0);
+
+            if (p1Empty || p2Empty) {
+                // Coleta sementes remanescentes para os respectivos Kalahs
+                P1_PITS.forEach(idx => { pits[P1_KALAH] += pits[idx]; pits[idx] = 0; });
+                P2_PITS.forEach(idx => { pits[P2_KALAH] += pits[idx]; pits[idx] = 0; });
+                isGameOver = true;
+                playSound('win');
+                renderAll();
+                setTimeout(openVictoryModal, 450);
+                return;
+            }
+
+            // Mantém o turno se houve Turno Extra, senão alterna
+            if (sim.outcomeType !== 'extraturn') {
+                currentPlayer = currentPlayer === 1 ? 2 : 1;
+            }
+
+            renderAll();
+
+            // Aciona IA se for turno do Jogador 2 no modo IA
+            if (gameMode === 'ai' && currentPlayer === 2 && !isGameOver) {
+                setTimeout(makeAIMove, 650);
+            }
+        }
+
+        function undoMove() {
+            if (history.length === 0 || isAnimatingMove || isGameOver) return;
+            // Desfaz até voltar à vez do Jogador 1 se estiver contra IA
+            let prev = history.pop();
+            while (gameMode === 'ai' && prev && prev.currentPlayer === 2 && history.length > 0) {
+                prev = history.pop();
+            }
+            if (prev) {
+                pits = prev.pits;
+                currentPlayer = prev.currentPlayer;
+                moveLogs = prev.moveLogs;
+                hoveredPitIndex = null;
+                updateStatusBanner('Jogada desfeita.');
+                renderAll();
+            }
+        }
+
+        // ==========================================
+        // 5. TUTOR IA E ANÁLISE ARITMÉTICA
+        // ==========================================
+        function makeAIMove() {
+            if (isGameOver || currentPlayer !== 2 || isAnimatingMove) return;
+
+            const legalPits = P2_PITS.filter(idx => pits[idx] > 0);
+            if (legalPits.length === 0) return;
+
+            let bestPit = legalPits[0];
+            let bestScore = -Infinity;
+
+            for (const idx of legalPits) {
+                const sim = simulateSow(pits, idx, 2);
+                let score = 0;
+
+                // 1. Prioridade máxima: Turno Extra
+                if (sim.outcomeType === 'extraturn') score += 50;
+
+                // 2. Captura de sementes
+                if (sim.outcomeType === 'capture') score += sim.capturedTotal * 12;
+
+                // 3. Ganho direto no Kalah
+                score += (sim.nextBoard[P2_KALAH] - pits[P2_KALAH]) * 8;
+
+                // 4. Desempate com leve aleatoriedade
+                score += Math.random() * 4;
+
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestPit = idx;
+                }
+            }
+
+            executeMove(bestPit);
+        }
+
+        function highlightBestExtraTurnMove() {
+            if (isGameOver || isAnimatingMove) return;
+            const myPits = currentPlayer === 1 ? P1_PITS : P2_PITS;
+            const extraMoves = myPits
+                .filter(idx => pits[idx] > 0)
+                .map(idx => simulateSow(pits, idx, currentPlayer))
+                .filter(sim => sim && sim.outcomeType === 'extraturn');
+
+            if (extraMoves.length > 0) {
+                // Dica clássica: quando há múltiplos turnos extras, jogar o mais próximo do Kalah primeiro preserva os outros!
+                const best = currentPlayer === 1
+                    ? extraMoves[extraMoves.length - 1]
+                    : extraMoves[extraMoves.length - 1];
+                hoveredPitIndex = best.sourceIndex;
+                renderBoard();
+                showToast(`Cova ${PIT_LABELS[best.sourceIndex]} resulta em Turno Extra!`);
+            } else {
+                const captureMoves = myPits
+                    .filter(idx => pits[idx] > 0)
+                    .map(idx => simulateSow(pits, idx, currentPlayer))
+                    .filter(sim => sim && sim.outcomeType === 'capture');
+
+                if (captureMoves.length > 0) {
+                    captureMoves.sort((a, b) => b.capturedTotal - a.capturedTotal);
+                    hoveredPitIndex = captureMoves[0].sourceIndex;
+                    renderBoard();
+                    showToast(`Sem turno extra agora, mas ${PIT_LABELS[captureMoves[0].sourceIndex]} captura ${captureMoves[0].capturedTotal} sementes!`);
+                } else {
+                    showToast('Nenhuma cova dá Turno Extra imediato neste lance. Planeje somando sementes!');
+                }
+            }
+        }
+
+        // ==========================================
+        // 6. RENDERIZAÇÃO DO TABULEIRO E SIMULADOR
+        // ==========================================
+        function renderAll() {
+            renderBoard();
+            renderScores();
+            renderTacticalOpportunities();
+            renderHistory();
+        }
+
+        function renderBoard() {
+            const simEnabled = document.getElementById('simulatorToggle').checked;
+            const activeSim = (simEnabled && hoveredPitIndex !== null && !isAnimatingMove)
+                ? simulateSow(pits, hoveredPitIndex, currentPlayer)
+                : null;
+
+            // Atualiza painel lateral do simulador
+            updateSimulatorInspector(activeSim);
+
+            // Mapeia os destaques da simulação por índice de cova
+            const stepBadgeMap = new Map();
+            if (activeSim) {
+                activeSim.pathSteps.forEach(step => {
+                    const isLast = step.index === activeSim.lastIndex;
+                    stepBadgeMap.set(step.index, {
+                        stepNum: step.stepNum,
+                        isLast
+                    });
+                });
+            }
+
+            // Renderizar Kalahs (6 e 13)
+            [P1_KALAH, P2_KALAH].forEach(kalahIdx => {
+                const bowlEl = document.getElementById(`pit-${kalahIdx}`);
+                const seedsEl = document.getElementById(`seeds-${kalahIdx}`);
+                const countEl = document.getElementById(`count-${kalahIdx}`);
+
+                bowlEl.classList.remove('sim-path-pit', 'sim-last-extraturn', 'sim-last-normal');
+                // Remove badges antigos
+                bowlEl.querySelectorAll('.sim-step-badge').forEach(b => b.remove());
+
+                const stepInfo = stepBadgeMap.get(kalahIdx);
+                if (stepInfo) {
+                    if (stepInfo.isLast && activeSim.outcomeType === 'extraturn') {
+                        bowlEl.classList.add('sim-last-extraturn');
+                        bowlEl.innerHTML += `<span class="sim-step-badge bg-emerald-400 text-slate-950">+${stepInfo.stepNum} ✨ EXTRA!</span>`;
+                    } else {
+                        bowlEl.classList.add('sim-path-pit');
+                        bowlEl.innerHTML += `<span class="sim-step-badge bg-emerald-500/90 text-white">+${stepInfo.stepNum}</span>`;
+                    }
+                }
+
+                // Re-obtém referências internas após possível append
+                const freshSeedsEl = document.getElementById(`seeds-${kalahIdx}`);
+                const freshCountEl = document.getElementById(`count-${kalahIdx}`);
+                freshCountEl.textContent = pits[kalahIdx];
+                renderSeedGems(freshSeedsEl, pits[kalahIdx], 28);
+            });
+
+            // Renderizar Fileira Norte (Jogador 2: 12, 11, 10, 9, 8, 7)
+            const northRow = document.getElementById('northRowPits');
+            northRow.innerHTML = '';
+            [12, 11, 10, 9, 8, 7].forEach(idx => {
+                northRow.appendChild(createPitElement(idx, activeSim, stepBadgeMap));
+            });
+
+            // Renderizar Fileira Sul (Jogador 1: 0, 1, 2, 3, 4, 5)
+            const southRow = document.getElementById('southRowPits');
+            southRow.innerHTML = '';
+            [0, 1, 2, 3, 4, 5].forEach(idx => {
+                southRow.appendChild(createPitElement(idx, activeSim, stepBadgeMap));
+            });
+        }
+
+        function createPitElement(idx, activeSim, stepBadgeMap) {
+            const playable = isPitPlayableByCurrent(idx);
+            const div = document.createElement('div');
+            div.className = `pit-bowl rounded-2xl p-1.5 flex flex-col items-center justify-between ${playable ? 'pit-playable' : ''}`;
+
+            // Aplicar classes visuais do Simulador
+            if (activeSim) {
+                if (activeSim.sourceIndex === idx) {
+                    div.classList.add('sim-source-pit');
+                }
+                if (activeSim.capturedOppositeIndex === idx) {
+                    div.classList.add('sim-captured-victim');
+                    div.innerHTML += `<span class="sim-step-badge bg-rose-500 text-white">CAPTURA!</span>`;
+                }
+
+                const stepInfo = stepBadgeMap.get(idx);
+                if (stepInfo) {
+                    if (stepInfo.isLast) {
+                        if (activeSim.outcomeType === 'capture') {
+                            div.classList.add('sim-last-capture');
+                            div.innerHTML += `<span class="sim-step-badge bg-rose-500 text-white">+${stepInfo.stepNum} 💥</span>`;
+                        } else {
+                            div.classList.add('sim-last-normal');
+                            div.innerHTML += `<span class="sim-step-badge bg-amber-400 text-slate-950">+${stepInfo.stepNum} FIM</span>`;
+                        }
+                    } else {
+                        div.classList.add('sim-path-pit');
+                        div.innerHTML += `<span class="sim-step-badge bg-emerald-600 text-white">+${stepInfo.stepNum}</span>`;
+                    }
+                }
+            }
+
+            // Rótulo superior (ex: A1, B6)
+            const lbl = document.createElement('span');
+            lbl.className = 'text-[9px] font-mono-code font-bold text-amber-200/55';
+            lbl.textContent = PIT_LABELS[idx];
+            div.appendChild(lbl);
+
+            // Container das sementes
+            const seedsContainer = document.createElement('div');
+            seedsContainer.className = 'flex flex-wrap items-center justify-center gap-0.5 my-auto max-w-[92%]';
+            renderSeedGems(seedsContainer, pits[idx], 14);
+            div.appendChild(seedsContainer);
+
+            // Contador numérico grande para facilitar aritmética mental
+            const countSpan = document.createElement('span');
+            countSpan.className = `font-mono-code font-extrabold text-sm sm:text-base leading-none ${pits[idx] > 0 ? 'text-white' : 'text-slate-600'}`;
+            countSpan.textContent = pits[idx];
+            div.appendChild(countSpan);
+
+            if (playable) {
+                div.addEventListener('pointerenter', () => {
+                    if (hoveredPitIndex !== idx) {
+                        hoveredPitIndex = idx;
+                        renderBoard();
+                    }
+                });
+                div.addEventListener('pointerleave', () => {
+                    if (hoveredPitIndex === idx) {
+                        hoveredPitIndex = null;
+                        renderBoard();
+                    }
+                });
+                div.addEventListener('click', () => handlePitClick(idx));
+            }
+
+            return div;
+        }
+
+        function renderSeedGems(container, count, maxVisual) {
+            container.innerHTML = '';
+            const visibleCount = Math.min(count, maxVisual);
+            for (let i = 0; i < visibleCount; i++) {
+                const gem = document.createElement('span');
+                gem.className = 'seed-gem';
+                gem.style.background = SEED_COLORS[i % SEED_COLORS.length];
+                container.appendChild(gem);
+            }
+        }
+
+        function updateSimulatorInspector(sim) {
+            const titleEl = document.getElementById('simPitTitle');
+            const badgeEl = document.getElementById('simMathBadge');
+            const descEl = document.getElementById('simOutcomeDesc');
+
+            if (!sim) {
+                titleEl.textContent = 'Passe o mouse em uma cova';
+                badgeEl.textContent = '—';
+                badgeEl.className = 'text-[11px] font-mono-code font-bold px-2 py-0.5 rounded bg-slate-900 text-sky-300';
+                descEl.innerHTML = `Passe o cursor sobre qualquer cova jogável para simular a soma e ver onde a <strong class="text-amber-300">última semente</strong> vai cair!`;
+                return;
+            }
+
+            const srcName = PIT_LABELS[sim.sourceIndex];
+            const destName = PIT_LABELS[sim.lastIndex];
+            titleEl.textContent = `Cova ${srcName} (${sim.seedsCount} semente${sim.seedsCount > 1 ? 's' : ''})`;
+            badgeEl.textContent = `${srcName} + ${sim.seedsCount} → ${destName}`;
+
+            if (sim.outcomeType === 'extraturn') {
+                badgeEl.className = 'text-[11px] font-mono-code font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+                descEl.innerHTML = `✨ <strong>TURNO EXTRA!</strong> A última semente cai exatamente no seu <strong>Kalah</strong>. Você ganha o direito de jogar novamente!`;
+            } else if (sim.outcomeType === 'capture') {
+                badgeEl.className = 'text-[11px] font-mono-code font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40';
+                descEl.innerHTML = `💥 <strong>CAPTURA DE ${sim.capturedTotal} SEMENTES!</strong> A última semente cai na cova vazia <strong>${destName}</strong> e captura as sementes da cova oposta <strong>${PIT_LABELS[sim.capturedOppositeIndex]}</strong>!`;
+            } else {
+                badgeEl.className = 'text-[11px] font-mono-code font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40';
+                descEl.innerHTML = `A última semente cairá na cova <strong>${destName}</strong> (ficará com ${pits[sim.lastIndex] + 1} sementes) e passará a vez.`;
+            }
+        }
+
+        function renderScores() {
+            document.getElementById('p1ScoreDisplay').textContent = pits[P1_KALAH];
+            document.getElementById('p2ScoreDisplay').textContent = pits[P2_KALAH];
+
+            const southSum = P1_PITS.reduce((acc, idx) => acc + pits[idx], 0);
+            const northSum = P2_PITS.reduce((acc, idx) => acc + pits[idx], 0);
+            document.getElementById('southTotalSeedsBadge').textContent = `${southSum} sementes`;
+            document.getElementById('northTotalSeedsBadge').textContent = `${northSum} sementes`;
+
+            const card1 = document.getElementById('cardP1');
+            const card2 = document.getElementById('cardP2');
+            const lbl1 = document.getElementById('p1TurnLabel');
+            const lbl2 = document.getElementById('p2TurnLabel');
+
+            if (currentPlayer === 1) {
+                card1.className = 'bg-slate-900 border-2 border-amber-400 rounded-xl p-2.5 flex items-center justify-between shadow';
+                card2.className = 'bg-slate-900 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between shadow opacity-75';
+                lbl1.textContent = 'Sua vez';
+                lbl1.className = 'text-[10px] text-amber-400 font-bold';
+                lbl2.textContent = 'Aguardando';
+                lbl2.className = 'text-[10px] text-slate-400';
+            } else {
+                card2.className = 'bg-slate-900 border-2 border-sky-400 rounded-xl p-2.5 flex items-center justify-between shadow';
+                card1.className = 'bg-slate-900 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between shadow opacity-75';
+                lbl2.textContent = gameMode === 'ai' ? 'Pensando...' : 'Vez de jogar';
+                lbl2.className = 'text-[10px] text-sky-400 font-bold';
+                lbl1.textContent = 'Aguardando';
+                lbl1.className = 'text-[10px] text-slate-400';
+            }
+
+            document.getElementById('undoBtn').disabled = (history.length === 0 || isAnimatingMove || isGameOver);
+        }
+
+        function renderTacticalOpportunities() {
+            const box = document.getElementById('tacticalOpportunitiesBox');
+            const myPits = currentPlayer === 1 ? P1_PITS : P2_PITS;
+
+            const extraTurns = [];
+            const captures = [];
+
+            myPits.forEach(idx => {
+                if (pits[idx] > 0) {
+                    const sim = simulateSow(pits, idx, currentPlayer);
+                    if (sim.outcomeType === 'extraturn') extraTurns.push(sim);
+                    else if (sim.outcomeType === 'capture') captures.push(sim);
+                }
+            });
+
+            let html = '';
+            if (extraTurns.length > 0) {
+                html += `
+                    <div class="p-2.5 rounded-xl bg-emerald-950/40 border border-emerald-500/30">
+                        <span class="font-bold text-emerald-300 block mb-1">✨ Turno Extra Disponível:</span>
+                        <p class="text-[11px] text-slate-300">
+                            Cova(s) <strong>${extraTurns.map(s => `${PIT_LABELS[s.sourceIndex]} (${s.seedsCount})`).join(', ')}</strong> alcançam exatamente o Kalah!
+                        </p>
+                    </div>
+                `;
+            }
+
+            if (captures.length > 0) {
+                html += `
+                    <div class="p-2.5 rounded-xl bg-rose-950/40 border border-rose-500/30">
+                        <span class="font-bold text-rose-300 block mb-1">💥 Captura Disponível:</span>
+                        <p class="text-[11px] text-slate-300">
+                            ${captures.map(s => `<strong>${PIT_LABELS[s.sourceIndex]}</strong> captura <strong>+${s.capturedTotal}</strong>`).join(' • ')}
+                        </p>
+                    </div>
+                `;
+            }
+
+            if (extraTurns.length === 0 && captures.length === 0) {
+                html = `
+                    <div class="p-3 rounded-xl bg-slate-800/60 border border-slate-700/70 text-[11px] text-slate-400 leading-relaxed">
+                        <strong>Dica de Contagem:</strong> Para conseguir um Turno Extra, a cova à distância <strong>N</strong> do seu Kalah precisa ter exatamente <strong>N</strong> sementes.
+                    </div>
+                `;
+            }
+
+            box.innerHTML = html;
+        }
+
+        function renderHistory() {
+            const list = document.getElementById('moveHistoryList');
+            document.getElementById('moveCountBadge').textContent = `${moveLogs.length} jogadas`;
+
+            if (moveLogs.length === 0) {
+                list.innerHTML = `<div class="text-center text-slate-500 py-8 font-sans">Nenhuma semente distribuída ainda.</div>`;
+                return;
+            }
+
+            list.innerHTML = moveLogs.map((log, i) => `
+                <div class="flex items-center justify-between px-2 py-1.5 rounded-lg bg-slate-800/50">
+                    <span class="text-slate-500">#${i + 1} <strong class="text-slate-300">${log.actor}</strong></span>
+                    <span class="${log.badgeClass} font-semibold">${log.desc}</span>
+                </div>
+            `).join('');
+            list.scrollTop = list.scrollHeight;
+        }
+
+        function updateStatusBanner(text) {
+            document.getElementById('statusBannerText').textContent = text;
+        }
+
+        // ==========================================
+        // 7. MODAIS E NOTIFICAÇÕES
+        // ==========================================
+        function openRulesModal() {
+            document.getElementById('rulesModal').classList.remove('hidden');
+        }
+        function closeRulesModal() {
+            document.getElementById('rulesModal').classList.add('hidden');
+        }
+
+        function openVictoryModal() {
+            const p1 = pits[P1_KALAH];
+            const p2 = pits[P2_KALAH];
+            const titleEl = document.getElementById('victoryTitle');
+            const subEl = document.getElementById('victorySubtitle');
+
+            document.getElementById('vicP1Score').textContent = p1;
+            document.getElementById('vicP2Score').textContent = p2;
+            document.getElementById('vicP2Label').textContent = gameMode === 'ai' ? 'Kalah Tutor IA' : 'Kalah Jogador 2';
+
+            if (p1 > p2) {
+                titleEl.textContent = 'Vitória do Jogador 1! 🏆';
+                subEl.textContent = 'Você dominou a contagem de sementes e os turnos extras!';
+            } else if (p2 > p1) {
+                titleEl.textContent = gameMode === 'ai' ? 'Vitória do Tutor IA!' : 'Vitória do Jogador 2! 🏆';
+                subEl.textContent = 'Use o simulador de última semente para encadear turnos extras na próxima!';
+            } else {
+                titleEl.textContent = 'Empate Perfeito! 🤝';
+                subEl.textContent = 'Ambos terminaram exatamente com a mesma quantidade de sementes!';
+            }
+
+            document.getElementById('victoryModal').classList.remove('hidden');
+        }
+        function closeVictoryModal() {
+            document.getElementById('victoryModal').classList.add('hidden');
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toastNotification');
+            document.getElementById('toastMessage').textContent = msg;
+            toast.classList.remove('hidden');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.add('hidden'), 3000);
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            resetGame();
+        });
+
+        // Ponte de integração com o Portal do Aluno (XP + Nome do Aluno)
+        (function initPortalBridge() {
+            const params = new URLSearchParams(window.location.search);
+            const portalNome = (params.get('nome') || '').trim();
+            const portalId = (params.get('id') || '').trim();
+            window.ALUNO_PORTAL = { id: portalId, nome: portalNome || 'Aluno' };
+
+            let xpEnviadoNestaPartida = false;
+            const origResetGame = window.resetGame;
+            window.resetGame = function (...args) {
+                xpEnviadoNestaPartida = false;
+                return origResetGame(...args);
+            };
+
+            const origOpenVictoryModal = window.openVictoryModal;
+            window.openVictoryModal = function () {
+                origOpenVictoryModal();
+                if (!xpEnviadoNestaPartida) {
+                    xpEnviadoNestaPartida = true;
+                    const p1 = pits[P1_KALAH];
+                    const p2 = pits[P2_KALAH];
+                    const venceuP1 = p1 > p2;
+                    const empatou = p1 === p2;
+                    const xpGanho = venceuP1 ? (initialSeedsPerPit === 5 ? 35 : 25) : (empatou ? 15 : 10);
+                    window.parent?.postMessage({
+                        tipo: 'JOGO_XP',
+                        jogoId: 'mancala',
+                        xp: xpGanho,
+                        detalhe: `Mancala (${initialSeedsPerPit} sementes/cova): ${p1} x ${p2}`
+                    }, '*');
+                }
+            };
+        })();
+    </script>
+</body>
+</html>

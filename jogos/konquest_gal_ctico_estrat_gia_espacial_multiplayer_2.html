@@ -1,0 +1,2819 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Konquest Galáctico - Estratégia Espacial</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Orbitron & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Orbitron', 'sans-serif'],
+                    },
+                    colors: {
+                        space: {
+                            950: '#04060d',
+                            900: '#090d1a',
+                            800: '#11182c',
+                            700: '#1b2642',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Estilos personalizados para estética Sci-Fi e Canvas */
+        body {
+            background-color: #04060d;
+            color: #e2e8f0;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Fundo estrelado animado sutil */
+        .nebula-bg {
+            background: 
+                radial-gradient(circle at 15% 25%, rgba(56, 189, 248, 0.08) 0%, transparent 45%),
+                radial-gradient(circle at 85% 75%, rgba(168, 85, 247, 0.09) 0%, transparent 50%),
+                radial-gradient(circle at 50% 50%, rgba(15, 23, 42, 0.9) 0%, #04060d 100%);
+        }
+
+        /* Painéis Glassmorphism */
+        .glass-panel {
+            background: rgba(13, 19, 36, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(148, 163, 184, 0.14);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+        }
+
+        .glass-panel-bright {
+            background: rgba(22, 32, 58, 0.85);
+            backdrop-filter: blur(14px);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+        }
+
+        /* Barra de rolagem estilizada */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(9, 13, 26, 0.6);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(71, 85, 105, 0.6);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(56, 189, 248, 0.6);
+        }
+
+        /* Animações e Efeitos Neon */
+        .btn-sci-fi {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+        .btn-sci-fi:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 0 18px rgba(56, 189, 248, 0.4);
+        }
+        .btn-sci-fi:active:not(:disabled) {
+            transform: translateY(0px);
+        }
+
+        /* Range Slider customizado */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+            border: 2px solid #ffffff;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #1e293b;
+            border-radius: 999px;
+        }
+
+        canvas {
+            display: block;
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="nebula-bg min-h-screen flex flex-col font-sans antialiased">
+
+    <!-- Notificação Toast Flutuante (Substitui alert()) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+    <!-- ===================================================================== -->
+    <!-- TELA 1: LOBBY / MENU PRINCIPAL                                        -->
+    <!-- ===================================================================== -->
+    <div id="screen-lobby" class="flex-1 flex items-center justify-center p-4 sm:p-6">
+        <div class="glass-panel rounded-2xl max-w-4xl w-full p-6 sm:p-8 border border-sky-500/20 relative overflow-hidden">
+            <!-- Detalhe decorativo superior -->
+            <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-sky-400 to-transparent opacity-75"></div>
+
+            <!-- Cabeçalho -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+                <div>
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-400 shadow-lg shadow-sky-500/10">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                        </div>
+                        <h1 class="font-display text-2xl sm:text-4xl font-black tracking-wider bg-gradient-to-r from-white via-sky-200 to-sky-400 bg-clip-text text-transparent">
+                            KONQUEST
+                        </h1>
+                    </div>
+                    <p class="text-slate-400 text-sm mt-1">Conquista Galáctica • Estratégia Espacial por Turnos Simultâneos</p>
+                </div>
+
+                <div class="flex items-center gap-2 self-start sm:self-center">
+                    <button id="btn-how-to-play" class="px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-medium border border-slate-700 transition flex items-center gap-1.5">
+                        <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        Como Jogar
+                    </button>
+                    <button id="btn-mute-lobby" class="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700 transition" title="Alternar Áudio">
+                        <span class="sound-icon">🔊</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Nome do Comandante -->
+            <div class="mb-6 bg-slate-900/60 p-4 rounded-xl border border-slate-800">
+                <label for="player-name-input" class="block text-xs font-semibold uppercase tracking-wider text-sky-400 mb-1.5">Seu Nome de Comandante</label>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input type="text" id="player-name-input" maxlength="18" placeholder="Ex: Comandante Shepard" 
+                        class="flex-1 bg-slate-950/80 border border-slate-700 focus:border-sky-400 rounded-xl px-4 py-2.5 text-white placeholder-slate-500 outline-none transition">
+                    <div id="online-status-badge" class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-400">
+                        <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse" id="conn-dot"></span>
+                        <span id="conn-text">Conectando à rede galáctica...</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Abas de Modo de Jogo -->
+            <div class="grid grid-cols-3 gap-2 p-1.5 bg-slate-950/80 rounded-xl border border-slate-800 mb-6">
+                <button data-tab="solo" class="lobby-tab active py-2.5 px-3 rounded-lg font-semibold text-xs sm:text-sm transition bg-sky-600 text-white shadow-lg">
+                    🤖 Solo vs IA
+                </button>
+                <button data-tab="online" class="lobby-tab py-2.5 px-3 rounded-lg font-semibold text-xs sm:text-sm transition text-slate-400 hover:text-white">
+                    🌐 Multiplayer Online
+                </button>
+                <button data-tab="hotseat" class="lobby-tab py-2.5 px-3 rounded-lg font-semibold text-xs sm:text-sm transition text-slate-400 hover:text-white">
+                    👥 Local (Hotseat)
+                </button>
+            </div>
+
+            <!-- PAINEL TAB 1: SOLO VS IA -->
+            <div id="tab-solo" class="tab-content space-y-5">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="bg-slate-900/50 p-4 rounded-xl border border-slate-800">
+                        <label class="block text-xs font-semibold text-slate-400 uppercase mb-2">Oponentes IA (Até 7)</label>
+                        <select id="solo-ai-count" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-sky-400">
+                            <option value="1">1 Oponente (Duelo 1v1)</option>
+                            <option value="2" selected>2 Oponentes (3 Impérios)</option>
+                            <option value="3">3 Oponentes (4 Impérios)</option>
+                            <option value="4">4 Oponentes (5 Impérios)</option>
+                            <option value="5">5 Oponentes (6 Impérios)</option>
+                            <option value="6">6 Oponentes (7 Impérios)</option>
+                            <option value="7">7 Oponentes (8 Impérios)</option>
+                        </select>
+                    </div>
+                    <div class="bg-slate-900/50 p-4 rounded-xl border border-slate-800">
+                        <label class="block text-xs font-semibold text-slate-400 uppercase mb-2">Dificuldade da IA</label>
+                        <select id="solo-ai-diff" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-sky-400">
+                            <option value="easy">Recruta (Fácil)</option>
+                            <option value="medium" selected>Almirante (Médio)</option>
+                            <option value="hard">Grão-Mestre (Difícil)</option>
+                        </select>
+                    </div>
+                    <div class="bg-slate-900/50 p-4 rounded-xl border border-slate-800">
+                        <label class="block text-xs font-semibold text-slate-400 uppercase mb-2">Preset da Galáxia</label>
+                        <select id="solo-map-preset" class="map-preset-select w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-sky-400" data-prefix="solo">
+                            <option value="12x12:10">Pequena (12x12 • 10 Neutros)</option>
+                            <option value="16x16:16" selected>Padrão (16x16 • 16 Neutros)</option>
+                            <option value="20x20:24">Vasta (20x20 • 24 Neutros)</option>
+                            <option value="24x24:36">Colossal (24x24 • 36 Neutros)</option>
+                            <option value="30x30:55">Império Épico (30x30 • 55 Neutros)</option>
+                            <option value="custom">⚙️ Personalizado...</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Configurações Personalizadas Solo -->
+                <div id="solo-custom-box" class="hidden bg-slate-900/70 p-4 rounded-xl border border-sky-500/30 grid grid-cols-2 sm:grid-cols-5 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-sky-300 uppercase mb-1">Largura (8-36)</label>
+                        <input type="number" id="solo-custom-w" min="8" max="36" value="22" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-white font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-sky-300 uppercase mb-1">Altura (8-36)</label>
+                        <input type="number" id="solo-custom-h" min="8" max="36" value="16" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-white font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-sky-300 uppercase mb-1">Planetas Neutros</label>
+                        <input type="number" id="solo-custom-neutrals" min="0" max="80" value="28" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-white font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-sky-300 uppercase mb-1">Naves Iniciais</label>
+                        <input type="number" id="solo-custom-ships" min="1" max="200" value="10" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-white font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-sky-300 uppercase mb-1">Produção Natal</label>
+                        <input type="number" id="solo-custom-prod" min="1" max="50" value="10" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-white font-mono">
+                    </div>
+                </div>
+
+                <button id="btn-start-solo" class="btn-sci-fi w-full py-3.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-display font-bold tracking-wider text-sm sm:text-base shadow-lg shadow-sky-500/25">
+                    INICIAR CAMPANHA SOLO
+                </button>
+            </div>
+
+            <!-- PAINEL TAB 2: MULTIPLAYER ONLINE -->
+            <div id="tab-online" class="tab-content hidden space-y-5">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <!-- Criar Sala -->
+                    <div class="bg-slate-900/60 p-5 rounded-xl border border-slate-800 flex flex-col justify-between space-y-4">
+                        <div>
+                            <h3 class="font-display font-bold text-sky-400 text-sm uppercase tracking-wider mb-3">Criar Nova Sala</h3>
+                            <div class="space-y-3">
+                                <div>
+                                    <label class="block text-xs text-slate-400 mb-1">Máximo de Jogadores (Até 8)</label>
+                                    <select id="online-max-players" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white outline-none">
+                                        <option value="2">2 Jogadores</option>
+                                        <option value="3">3 Jogadores</option>
+                                        <option value="4" selected>4 Jogadores</option>
+                                        <option value="5">5 Jogadores</option>
+                                        <option value="6">6 Jogadores</option>
+                                        <option value="7">7 Jogadores</option>
+                                        <option value="8">8 Jogadores</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-slate-400 mb-1">Preset da Galáxia</label>
+                                    <select id="online-map-preset" class="map-preset-select w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white outline-none" data-prefix="online">
+                                        <option value="12x12:10">12x12 (Rápida • 10 Neutros)</option>
+                                        <option value="16x16:16" selected>16x16 (Padrão • 16 Neutros)</option>
+                                        <option value="20x20:24">20x20 (Vasta • 24 Neutros)</option>
+                                        <option value="24x24:36">24x24 (Colossal • 36 Neutros)</option>
+                                        <option value="30x30:55">30x30 (Épica • 55 Neutros)</option>
+                                        <option value="custom">⚙️ Personalizado...</option>
+                                    </select>
+                                </div>
+                                <div id="online-custom-box" class="hidden bg-slate-950/80 p-3 rounded-lg border border-sky-500/30 grid grid-cols-3 gap-2">
+                                    <div>
+                                        <label class="block text-[10px] text-sky-300 uppercase">Largura</label>
+                                        <input type="number" id="online-custom-w" min="8" max="36" value="22" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white font-mono">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] text-sky-300 uppercase">Altura</label>
+                                        <input type="number" id="online-custom-h" min="8" max="36" value="16" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white font-mono">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] text-sky-300 uppercase">Neutros</label>
+                                        <input type="number" id="online-custom-neutrals" min="0" max="80" value="26" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white font-mono">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] text-sky-300 uppercase">Naves Ini.</label>
+                                        <input type="number" id="online-custom-ships" min="1" max="200" value="10" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white font-mono">
+                                    </div>
+                                    <div class="col-span-2">
+                                        <label class="block text-[10px] text-sky-300 uppercase">Produção Natal</label>
+                                        <input type="number" id="online-custom-prod" min="1" max="50" value="10" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white font-mono">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <button id="btn-create-room" class="btn-sci-fi w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-display font-bold text-xs sm:text-sm tracking-wider">
+                            + CRIAR SALA ONLINE
+                        </button>
+                    </div>
+
+                    <!-- Entrar em Sala -->
+                    <div class="bg-slate-900/60 p-5 rounded-xl border border-slate-800 flex flex-col justify-between space-y-4">
+                        <div>
+                            <h3 class="font-display font-bold text-purple-400 text-sm uppercase tracking-wider mb-3">Entrar com Código</h3>
+                            <p class="text-xs text-slate-400 mb-3">Insira o código da sala compartilhado pelo anfitrião (ex: <span class="text-slate-200 font-mono">GALAXIA-42</span>).</p>
+                            <input type="text" id="room-code-input" placeholder="CÓDIGO DA SALA" maxlength="16"
+                                class="w-full bg-slate-950 border border-slate-700 focus:border-purple-400 rounded-xl px-4 py-3 text-center font-mono text-lg uppercase tracking-widest text-white outline-none">
+                        </div>
+                        <button id="btn-join-room" class="btn-sci-fi w-full py-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-display font-bold text-xs sm:text-sm tracking-wider">
+                            ENTRAR NA SALA
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PAINEL TAB 3: HOTSEAT LOCAL -->
+            <div id="tab-hotseat" class="tab-content hidden space-y-5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="bg-slate-900/50 p-4 rounded-xl border border-slate-800">
+                        <label class="block text-xs font-semibold text-slate-400 uppercase mb-2">Jogadores Locais (Até 8)</label>
+                        <select id="hotseat-player-count" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white outline-none">
+                            <option value="2" selected>2 Jogadores</option>
+                            <option value="3">3 Jogadores</option>
+                            <option value="4">4 Jogadores</option>
+                            <option value="5">5 Jogadores</option>
+                            <option value="6">6 Jogadores</option>
+                            <option value="7">7 Jogadores</option>
+                            <option value="8">8 Jogadores</option>
+                        </select>
+                    </div>
+                    <div class="bg-slate-900/50 p-4 rounded-xl border border-slate-800">
+                        <label class="block text-xs font-semibold text-slate-400 uppercase mb-2">Preset da Galáxia</label>
+                        <select id="hotseat-map-preset" class="map-preset-select w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white outline-none" data-prefix="hotseat">
+                            <option value="12x12:10">12x12 (10 Neutros)</option>
+                            <option value="16x16:16" selected>16x16 (16 Neutros)</option>
+                            <option value="20x20:24">20x20 (24 Neutros)</option>
+                            <option value="24x24:36">24x24 (36 Neutros)</option>
+                            <option value="30x30:55">30x30 (55 Neutros)</option>
+                            <option value="custom">⚙️ Personalizado...</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Configurações Personalizadas Hotseat -->
+                <div id="hotseat-custom-box" class="hidden bg-slate-900/70 p-4 rounded-xl border border-amber-500/30 grid grid-cols-2 sm:grid-cols-5 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-amber-300 uppercase mb-1">Largura (8-36)</label>
+                        <input type="number" id="hotseat-custom-w" min="8" max="36" value="22" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-white font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-amber-300 uppercase mb-1">Altura (8-36)</label>
+                        <input type="number" id="hotseat-custom-h" min="8" max="36" value="16" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-white font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-amber-300 uppercase mb-1">Planetas Neutros</label>
+                        <input type="number" id="hotseat-custom-neutrals" min="0" max="80" value="28" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-white font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-amber-300 uppercase mb-1">Naves Iniciais</label>
+                        <input type="number" id="hotseat-custom-ships" min="1" max="200" value="10" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-white font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-amber-300 uppercase mb-1">Produção Natal</label>
+                        <input type="number" id="hotseat-custom-prod" min="1" max="50" value="10" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-white font-mono">
+                    </div>
+                </div>
+
+                <p class="text-xs text-slate-400 bg-slate-900/40 p-3 rounded-lg border border-slate-800/80">
+                    🛡️ <strong class="text-slate-200">Modo Passa-e-Joga:</strong> Uma tela de privacidade será exibida entre os turnos para que cada comandante planeje suas frotas secretamente no mesmo dispositivo.
+                </p>
+                <button id="btn-start-hotseat" class="btn-sci-fi w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white font-display font-bold tracking-wider text-sm sm:text-base shadow-lg shadow-amber-500/20">
+                    INICIAR PARTIDA LOCAL
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TELA 2: SALA DE ESPERA MULTIPLAYER ONLINE                             -->
+    <!-- ===================================================================== -->
+    <div id="screen-waiting" class="hidden flex-1 flex items-center justify-center p-4 sm:p-6">
+        <div class="glass-panel rounded-2xl max-w-2xl w-full p-6 sm:p-8 border border-purple-500/30 space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-widest text-purple-400">Sala de Comando Online</span>
+                    <div class="flex items-center gap-3 mt-1">
+                        <h2 id="waiting-room-code" class="font-display text-2xl sm:text-3xl font-black text-white tracking-wider">GALAXIA-00</h2>
+                        <button id="btn-copy-code" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-sky-300 border border-slate-700 transition">
+                            Copiar Código
+                        </button>
+                    </div>
+                </div>
+                <div class="text-left sm:text-right text-xs text-slate-400 space-y-1">
+                    <div>Jogadores: <strong id="waiting-player-count" class="text-white">1 / 4</strong></div>
+                    <div>Galáxia: <strong id="waiting-map-info" class="text-sky-300">16x16</strong></div>
+                </div>
+            </div>
+
+            <div class="space-y-2.5">
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Comandantes Conectados</h3>
+                <div id="waiting-players-list" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
+            </div>
+
+            <div id="waiting-host-controls" class="hidden pt-2">
+                <button id="btn-start-online-game" class="btn-sci-fi w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-display font-bold tracking-wider text-sm shadow-lg">
+                    INICIAR BATALHA GALÁCTICA
+                </button>
+            </div>
+
+            <div id="waiting-guest-msg" class="text-center py-3 rounded-xl bg-slate-900/70 border border-slate-800 text-xs text-amber-300 animate-pulse">
+                ⏳ Aguardando o anfitrião iniciar a partida...
+            </div>
+
+            <button id="btn-leave-waiting" class="w-full py-2.5 rounded-xl bg-rose-950/60 hover:bg-rose-900/80 text-rose-300 text-xs font-semibold border border-rose-800/50 transition">
+                Sair da Sala
+            </button>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TELA 3: INTERFACE PRINCIPAL DO JOGO (COCKPIT TELA CHEIA 100vw x 100vh) -->
+    <!-- ===================================================================== -->
+    <div id="screen-game" class="hidden fixed inset-0 w-screen h-screen flex flex-col overflow-hidden bg-space-950">
+        
+        <!-- BARRA SUPERIOR (HUD) ULTRA COMPACTA PARA MOBILE E DESKTOP -->
+        <header class="glass-panel border-b border-slate-800/80 px-2 sm:px-3 py-1 flex items-center justify-between gap-1.5 z-30 shrink-0">
+            <!-- Esquerda: Logo + Turno -->
+            <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+                <span class="font-display font-black text-xs sm:text-base text-sky-400 tracking-wider">KONQUEST</span>
+                <span id="hud-room-badge" class="hidden md:inline-block px-1.5 py-0.5 rounded bg-purple-500/20 border border-purple-500/40 text-[10px] font-mono text-purple-300"></span>
+                <div class="h-3.5 w-px bg-slate-800"></div>
+                <div class="flex items-center gap-1 text-[11px] sm:text-xs">
+                    <span class="text-slate-400">T</span>
+                    <span id="hud-turn-number" class="font-display font-bold text-white bg-slate-800/90 px-1.5 py-0.5 rounded border border-slate-700">1</span>
+                </div>
+            </div>
+
+            <!-- Centro: Nome do Jogador Atual + Botão Próximo Turno Diretamente ao Lado -->
+            <div class="flex items-center gap-1.5 bg-slate-900/95 p-0.5 pl-2 sm:pl-2.5 rounded-full border border-slate-700/90 shadow-lg min-w-0">
+                <span id="hud-player-dot" class="w-2.5 h-2.5 rounded-full bg-sky-400 shrink-0"></span>
+                <span id="hud-player-name" class="text-[11px] sm:text-sm font-bold text-white truncate max-w-[78px] sm:max-w-[165px]">Comandante</span>
+                
+                <button id="btn-end-turn" class="btn-sci-fi ml-0.5 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 disabled:from-slate-700 disabled:to-slate-800 disabled:text-slate-400 text-white font-display font-bold text-[10px] sm:text-xs tracking-wider shadow-md whitespace-nowrap">
+                    PRÓXIMO TURNO ➔
+                </button>
+            </div>
+
+            <!-- Direita: Impérios, Painel Lateral Toggle, Áudio, Sair -->
+            <div class="flex items-center gap-1 shrink-0">
+                <button id="btn-standings" class="p-1.5 sm:px-2 sm:py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700 transition flex items-center gap-1" title="Classificação Galáctica">
+                    <span>🏆</span>
+                    <span class="hidden xl:inline">Impérios</span>
+                </button>
+                <button id="btn-toggle-sidebar" class="p-1.5 sm:px-2 sm:py-1 rounded-lg bg-sky-950/80 hover:bg-sky-900 text-xs font-semibold text-sky-300 border border-sky-700/60 transition flex items-center gap-1" title="Mostrar/Ocultar Painel de Comando">
+                    <span>🎛️</span>
+                    <span class="hidden md:inline" id="toggle-sidebar-label">Painel</span>
+                </button>
+                <button id="btn-mute-game" class="hidden sm:inline-flex p-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700 transition" title="Áudio">
+                    <span class="sound-icon">🔊</span>
+                </button>
+                <button id="btn-exit-game" class="px-2 py-1 rounded-lg bg-rose-950/70 hover:bg-rose-900 text-[11px] sm:text-xs font-medium text-rose-300 border border-rose-800/60 transition" title="Sair para o Menu">
+                    Sair
+                </button>
+            </div>
+        </header>
+
+        <!-- ÁREA CENTRAL: MAPA EXPANDIDO EM TELA CHEIA + PAINEL LATERAL COMPACTO/RETRÁTIL -->
+        <div class="flex-1 flex flex-col lg:flex-row overflow-hidden relative w-full h-full">
+            
+            <!-- CONTAINER DO CANVAS (OCUPA TODA A ÁREA DISPONÍVEL) -->
+            <div id="canvas-wrapper" class="flex-1 relative bg-space-950 overflow-hidden w-full h-full">
+                <canvas id="galaxy-canvas" class="w-full h-full"></canvas>
+
+                <!-- Tooltip Flutuante de Planeta / Régua de Distância -->
+                <div id="map-tooltip" class="hidden pointer-events-none absolute z-30 glass-panel-bright rounded-xl p-2.5 text-xs shadow-2xl min-w-[190px] border border-sky-400/30">
+                    <div class="flex items-center justify-between gap-2 pb-1 mb-1 border-b border-slate-700/80">
+                        <span id="tt-name" class="font-display font-bold text-xs sm:text-sm text-white">Planeta A</span>
+                        <span id="tt-owner" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold uppercase">Neutro</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[11px] text-slate-300">
+                        <span class="text-slate-400">Naves:</span>
+                        <span id="tt-ships" class="font-mono font-bold text-right text-white">10</span>
+                        <span class="text-slate-400">Produção:</span>
+                        <span id="tt-prod" class="font-mono text-right text-emerald-400">+10/turno</span>
+                        <span class="text-slate-400">Abate (Kill %):</span>
+                        <span id="tt-kill" class="font-mono text-right text-amber-400">40.0%</span>
+                    </div>
+                    <!-- Seção de Distância e Previsão -->
+                    <div id="tt-ruler-section" class="hidden mt-1.5 pt-1.5 border-t border-sky-500/30 space-y-0.5 text-[11px]">
+                        <div class="flex justify-between text-sky-300">
+                            <span>Distância:</span>
+                            <span id="tt-dist" class="font-mono font-bold">4.2 un.</span>
+                        </div>
+                        <div class="flex justify-between text-sky-300">
+                            <span>Chegada (ETA):</span>
+                            <span id="tt-eta" class="font-mono font-bold">3 turnos</span>
+                        </div>
+                        <div id="tt-odds" class="text-[10px] font-semibold text-center mt-1 py-0.5 rounded bg-slate-900/80"></div>
+                    </div>
+                </div>
+
+                <!-- Banner de Instrução Contextual Compacto -->
+                <div id="map-instruction-banner" class="absolute top-2 left-1/2 -translate-x-1/2 z-10 px-3 py-0.5 rounded-full glass-panel border border-sky-500/30 text-[10px] sm:text-xs text-sky-200 pointer-events-none shadow-lg text-center max-w-[92vw] truncate">
+                    1. Selecione um planeta aliado como origem
+                </div>
+
+                <!-- Aviso de Aguardando Outros Jogadores (Multiplayer) -->
+                <div id="waiting-others-status" class="hidden absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1 rounded-full glass-panel-bright border border-amber-400/50 text-[11px] sm:text-xs font-semibold text-amber-300 animate-pulse shadow-xl whitespace-nowrap">
+                    ⏳ Aguardando outros comandantes...
+                </div>
+
+                <!-- Indicador de Animação de Turno -->
+                <div id="turn-resolving-overlay" class="hidden absolute inset-0 bg-space-950/60 backdrop-blur-[2px] z-20 flex items-center justify-center p-4">
+                    <div class="glass-panel-bright px-5 py-3.5 rounded-2xl border border-sky-400/50 flex items-center gap-3 shadow-2xl">
+                        <div class="w-4 h-4 border-2 border-sky-400 border-t-transparent rounded-full animate-spin"></div>
+                        <span class="font-display font-bold text-xs sm:text-sm text-white tracking-wider">RESOLVENDO MOVIMENTOS E BATALHAS...</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PAINEL LATERAL COMPACTO E RETRÁTIL (OTIMIZADO PARA CELULAR E DESKTOP) -->
+            <aside id="game-sidebar" class="w-full lg:w-72 xl:w-80 glass-panel border-t lg:border-t-0 lg:border-l border-slate-800/90 flex flex-col max-h-[34vh] sm:max-h-[36vh] lg:max-h-none shrink-0 z-20 transition-all duration-200">
+                
+                <!-- Abas do Painel Lateral -->
+                <div class="grid grid-cols-3 border-b border-slate-800 bg-slate-950/60 text-[11px] sm:text-xs font-semibold shrink-0">
+                    <button data-side-tab="orders" class="side-tab active py-1.5 sm:py-2 text-sky-400 border-b-2 border-sky-400 transition">
+                        🚀 Ordens (<span id="queued-count-badge">0</span>)
+                    </button>
+                    <button data-side-tab="log" class="side-tab py-1.5 sm:py-2 text-slate-400 hover:text-slate-200 transition relative">
+                        📜 Relatório
+                        <span id="log-unread-dot" class="hidden w-2 h-2 rounded-full bg-amber-400 inline-block ml-1"></span>
+                    </button>
+                    <button data-side-tab="chat" id="tab-btn-chat" class="side-tab py-1.5 sm:py-2 text-slate-400 hover:text-slate-200 transition hidden">
+                        💬 Chat
+                    </button>
+                </div>
+
+                <!-- CONTEÚDO ABA 1: ORDENS DE FROTA -->
+                <div id="side-orders" class="side-content flex-1 overflow-y-auto p-2 sm:p-2.5 space-y-2">
+                    
+                    <!-- Card de Envio de Frota -->
+                    <div class="bg-slate-900/75 rounded-xl p-2 sm:p-2.5 border border-slate-800 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] sm:text-[11px] font-display font-bold uppercase tracking-wider text-sky-400">Despachar Frota</span>
+                            <button id="btn-clear-selection" class="hidden text-[10px] sm:text-[11px] text-slate-400 hover:text-white underline">Limpar</button>
+                        </div>
+
+                        <!-- Origem -> Destino -->
+                        <div class="grid grid-cols-2 gap-1.5 text-xs">
+                            <div class="bg-slate-950/80 px-2 py-1 rounded-lg border border-slate-800">
+                                <span class="block text-[9px] text-slate-500 uppercase leading-none mb-0.5">Origem</span>
+                                <span id="cmd-origin-name" class="font-bold text-slate-300 truncate block text-[11px] sm:text-xs">Nenhum</span>
+                            </div>
+                            <div class="bg-slate-950/80 px-2 py-1 rounded-lg border border-slate-800">
+                                <span class="block text-[9px] text-slate-500 uppercase leading-none mb-0.5">Destino</span>
+                                <span id="cmd-dest-name" class="font-bold text-slate-300 truncate block text-[11px] sm:text-xs">Nenhum</span>
+                            </div>
+                        </div>
+
+                        <!-- Controles de Quantidade de Naves -->
+                        <div id="fleet-controls" class="hidden space-y-2 pt-0.5">
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="text-slate-400 text-[11px]">Naves:</span>
+                                <div class="flex items-center gap-1.5">
+                                    <input type="number" id="ship-count-input" min="1" max="100" value="1" 
+                                        class="w-16 bg-slate-950 border border-slate-700 rounded px-2 py-0.5 text-right font-mono font-bold text-white text-xs outline-none focus:border-sky-400">
+                                    <span class="text-slate-500 text-[11px]">/ <span id="ship-max-available">0</span></span>
+                                </div>
+                            </div>
+
+                            <input type="range" id="ship-count-slider" min="1" max="100" value="1" class="w-full">
+
+                            <!-- Botões Rápidos de Porcentagem -->
+                            <div class="grid grid-cols-4 gap-1">
+                                <button type="button" data-pct="0.25" class="pct-btn py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-slate-300 border border-slate-700">25%</button>
+                                <button type="button" data-pct="0.50" class="pct-btn py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-slate-300 border border-slate-700">50%</button>
+                                <button type="button" data-pct="0.75" class="pct-btn py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-slate-300 border border-slate-700">75%</button>
+                                <button type="button" data-pct="1.00" class="pct-btn py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-slate-300 border border-slate-700">100%</button>
+                            </div>
+
+                            <div class="flex items-center justify-between text-[10px] sm:text-[11px] text-slate-400 bg-slate-950/60 px-2 py-1 rounded-lg">
+                                <span>Viagem: <strong id="cmd-eta-val" class="text-sky-400">1 turno</strong></span>
+                                <span>Abate: <strong id="cmd-kill-val" class="text-amber-400">40%</strong></span>
+                            </div>
+
+                            <button id="btn-queue-fleet" class="btn-sci-fi w-full py-1.5 sm:py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-display font-bold text-[11px] sm:text-xs tracking-wider shadow-lg">
+                                CONFIRMAR FROTA
+                            </button>
+                        </div>
+
+                        <div id="fleet-placeholder-msg" class="text-center py-1 text-[11px] text-slate-500">
+                            Toque em um planeta seu e depois no alvo.
+                        </div>
+                    </div>
+
+                    <!-- Fila de Ordens do Turno Atual -->
+                    <div class="space-y-1">
+                        <h4 class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Ordens Agendadas (Este Turno)</h4>
+                        <div id="queued-orders-list" class="space-y-1 max-h-28 lg:max-h-36 overflow-y-auto pr-1">
+                            <p class="text-[11px] text-slate-600 italic">Nenhuma frota agendada ainda.</p>
+                        </div>
+                    </div>
+
+                    <!-- Frotas em Trânsito no Espaço -->
+                    <div class="space-y-1 pt-1 border-t border-slate-800/80">
+                        <h4 class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Frotas em Trânsito (<span id="transit-count-badge">0</span>)</h4>
+                        <div id="transit-fleets-list" class="space-y-1 max-h-28 lg:max-h-36 overflow-y-auto pr-1">
+                            <p class="text-[11px] text-slate-600 italic">Nenhuma frota no hiperespaço.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CONTEÚDO ABA 2: RELATÓRIO GALÁCTICO (LOG) -->
+                <div id="side-log" class="side-content hidden flex-1 overflow-y-auto p-2.5 space-y-1.5">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-display font-bold uppercase text-amber-400">Relatório Galáctico</span>
+                        <span class="text-[10px] text-slate-500">Eventos & Batalhas</span>
+                    </div>
+                    <div id="galactic-log-list" class="space-y-1.5 text-xs">
+                        <!-- Logs inseridos aqui -->
+                    </div>
+                </div>
+
+                <!-- CONTEÚDO ABA 3: CHAT MULTIPLAYER -->
+                <div id="side-chat" class="side-content hidden flex-1 flex flex-col overflow-hidden p-2.5">
+                    <div id="chat-messages-list" class="flex-1 overflow-y-auto space-y-1.5 pr-1 text-xs mb-2">
+                        <p class="text-slate-500 italic text-center py-4">Canal de comunicação diplomática aberto.</p>
+                    </div>
+                    <form id="chat-form" class="flex gap-1.5 shrink-0">
+                        <input type="text" id="chat-input" maxlength="140" placeholder="Enviar mensagem..." 
+                            class="flex-1 bg-slate-950 border border-slate-700 focus:border-sky-400 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none">
+                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">
+                            Enviar
+                        </button>
+                    </form>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL: PRIVACIDADE HOTSEAT (PASSA-E-JOGA)                             -->
+    <!-- ===================================================================== -->
+    <div id="modal-hotseat-privacy" class="hidden fixed inset-0 z-50 bg-space-950/95 backdrop-blur-xl flex items-center justify-center p-4">
+        <div class="glass-panel-bright rounded-2xl max-w-md w-full p-8 text-center border border-amber-500/40 space-y-6">
+            <div class="w-16 h-16 rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center mx-auto text-3xl">
+                🛡️
+            </div>
+            <div>
+                <span class="text-xs font-semibold uppercase tracking-widest text-amber-400">Transferência de Comando</span>
+                <h2 id="hotseat-next-player-name" class="font-display text-2xl font-black text-white mt-1">Jogador 2</h2>
+                <p class="text-sm text-slate-400 mt-2">Passe o dispositivo para este comandante. Suas ordens anteriores foram ocultadas por segurança.</p>
+            </div>
+            <button id="btn-hotseat-ready" class="btn-sci-fi w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-bold tracking-wider text-sm">
+                ASSUMIR O COMANDO
+            </button>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL: CLASSIFICAÇÃO DOS IMPÉRIOS (STANDINGS)                         -->
+    <!-- ===================================================================== -->
+    <div id="modal-standings" class="hidden fixed inset-0 z-50 bg-space-950/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-panel-bright rounded-2xl max-w-2xl w-full p-6 border border-sky-500/30 space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="font-display font-bold text-lg text-white flex items-center gap-2">
+                    <span>🏆</span> Balanço de Poder Galáctico
+                </h3>
+                <button id="btn-close-standings" class="text-slate-400 hover:text-white text-lg font-bold px-2">✕</button>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs sm:text-sm">
+                    <thead>
+                        <tr class="text-slate-400 border-b border-slate-800 text-xs uppercase">
+                            <th class="py-2.5 px-2">Império</th>
+                            <th class="py-2.5 px-2 text-center">Planetas</th>
+                            <th class="py-2.5 px-2 text-right">Naves</th>
+                            <th class="py-2.5 px-2 text-right">Produção</th>
+                            <th class="py-2.5 px-2 text-right">Frotas</th>
+                        </tr>
+                    </thead>
+                    <tbody id="standings-table-body" class="divide-y divide-slate-800/60">
+                        <!-- Preenchido via JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL: COMO JOGAR (REGRAS DO KONQUEST)                                -->
+    <!-- ===================================================================== -->
+    <div id="modal-rules" class="hidden fixed inset-0 z-50 bg-space-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-panel-bright rounded-2xl max-w-xl w-full p-6 border border-sky-500/30 space-y-4 max-h-[85vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="font-display font-bold text-lg text-sky-400">Manual Tático Konquest</h3>
+                <button id="btn-close-rules" class="text-slate-400 hover:text-white text-lg font-bold px-2">✕</button>
+            </div>
+            <div class="space-y-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
+                <p><strong class="text-white">Objetivo:</strong> Conquistar todos os planetas inimigos da galáxia e eliminar os impérios rivais.</p>
+                <div class="bg-slate-900/70 p-3 rounded-xl border border-slate-800 space-y-1.5">
+                    <p class="font-bold text-sky-300">Atributos de Cada Planeta:</p>
+                    <ul class="list-disc list-inside space-y-1 text-slate-400">
+                        <li><strong class="text-slate-200">Naves:</strong> Guarnição atual estacionada no planeta.</li>
+                        <li><strong class="text-slate-200">Produção:</strong> Novas naves construídas ao final de cada turno.</li>
+                        <li><strong class="text-slate-200">Abate (Kill %):</strong> Eficiência de combate (30% a 90%). Naves lançadas deste planeta levam consigo essa tecnologia de ataque!</li>
+                    </ul>
+                </div>
+                <div class="bg-slate-900/70 p-3 rounded-xl border border-slate-800 space-y-1.5">
+                    <p class="font-bold text-emerald-300">Turnos Simultâneos & Combate:</p>
+                    <ul class="list-disc list-inside space-y-1 text-slate-400">
+                        <li>Frotas viajam a <strong class="text-slate-200">2 unidades de grade por turno</strong>.</li>
+                        <li>Quando todos finalizam o turno, as frotas avançam e as batalhas são resolvidas rodada a rodada usando a porcentagem de abate de cada lado.</li>
+                        <li>Enviar frotas para planetas aliados reforça sua guarnição.</li>
+                    </ul>
+                </div>
+            </div>
+            <button id="btn-got-it-rules" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs uppercase tracking-wider">Entendido, Comandante</button>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL: FIM DE JOGO (VITÓRIA / DERROTA)                                -->
+    <!-- ===================================================================== -->
+    <div id="modal-gameover" class="hidden fixed inset-0 z-50 bg-space-950/90 backdrop-blur-lg flex items-center justify-center p-4">
+        <div class="glass-panel-bright rounded-2xl max-w-md w-full p-8 text-center border border-sky-400/40 space-y-6">
+            <div id="gameover-icon" class="text-6xl">👑</div>
+            <div>
+                <span id="gameover-subtitle" class="text-xs font-bold uppercase tracking-widest text-sky-400">Supremacia Galáctica</span>
+                <h2 id="gameover-title" class="font-display text-2xl sm:text-3xl font-black text-white mt-1">Vitória!</h2>
+                <p id="gameover-desc" class="text-sm text-slate-300 mt-2">Você unificou toda a galáxia sob sua bandeira.</p>
+            </div>
+            <div class="bg-slate-900/80 rounded-xl p-4 border border-slate-800 text-xs space-y-1.5">
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Duração da Campanha:</span>
+                    <span id="gameover-turns" class="font-mono font-bold text-white">14 Turnos</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Planetas Conquistados:</span>
+                    <span id="gameover-planets" class="font-mono font-bold text-emerald-400">18</span>
+                </div>
+            </div>
+            <button id="btn-gameover-menu" class="btn-sci-fi w-full py-3.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white font-display font-bold tracking-wider text-sm">
+                VOLTAR AO MENU PRINCIPAL
+            </button>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- SCRIPT PRINCIPAL (LÓGICA DO JOGO, CANVAS, ÁUDIO E FIREBASE)          -->
+    <!-- ===================================================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // =========================================================================
+        // 2. CONSTANTES E CONFIGURAÇÕES DO JOGO (ATÉ 8 JOGADORES)
+        // =========================================================================
+        const PLAYER_PALETTE = [
+            { id: 1, name: 'Império Azul', color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.55)', bg: 'bg-sky-500/20', text: 'text-sky-400', border: 'border-sky-400' },
+            { id: 2, name: 'Hegemonia Rubra', color: '#f43f5e', glow: 'rgba(244, 63, 94, 0.55)', bg: 'bg-rose-500/20', text: 'text-rose-400', border: 'border-rose-400' },
+            { id: 3, name: 'Federação Esmeralda', color: '#10b981', glow: 'rgba(16, 185, 129, 0.55)', bg: 'bg-emerald-500/20', text: 'text-emerald-400', border: 'border-emerald-400' },
+            { id: 4, name: 'Domínio Solar', color: '#f59e0b', glow: 'rgba(245, 158, 11, 0.55)', bg: 'bg-amber-500/20', text: 'text-amber-400', border: 'border-amber-400' },
+            { id: 5, name: 'Coalizão Violeta', color: '#a855f7', glow: 'rgba(168, 85, 247, 0.55)', bg: 'bg-purple-500/20', text: 'text-purple-400', border: 'border-purple-400' },
+            { id: 6, name: 'República Ciano', color: '#06b6d4', glow: 'rgba(6, 182, 212, 0.55)', bg: 'bg-cyan-500/20', text: 'text-cyan-400', border: 'border-cyan-400' },
+            { id: 7, name: 'Legião Laranja', color: '#f97316', glow: 'rgba(249, 115, 22, 0.55)', bg: 'bg-orange-500/20', text: 'text-orange-400', border: 'border-orange-400' },
+            { id: 8, name: 'Aliança Magenta', color: '#ec4899', glow: 'rgba(236, 72, 153, 0.55)', bg: 'bg-pink-500/20', text: 'text-pink-400', border: 'border-pink-400' }
+        ];
+
+        const NEUTRAL_STYLE = {
+            id: 0, name: 'Neutro', color: '#94a3b8', glow: 'rgba(148, 163, 184, 0.25)', bg: 'bg-slate-700/40', text: 'text-slate-300', border: 'border-slate-500'
+        };
+
+        const PLANET_NAMES = [
+            'Alpha', 'Vega', 'Sirius', 'Orion', 'Altair', 'Rigel', 'Lyra', 'Draco',
+            'Nova', 'Krypton', 'Taurus', 'Cygnus', 'Atlas', 'Helios', 'Chronos', 'Titan',
+            'Vulcan', 'Ares', 'Zeus', 'Apollo', 'Solis', 'Luna', 'Terra', 'Mars',
+            'Ceres', 'Vesta', 'Pallas', 'Juno', 'Eros', 'Nyx', 'Hyperion', 'Oberon',
+            'Andromeda', 'Centauri', 'Proxima', 'Polaris', 'Antares', 'Canopus', 'Spica', 'Deneb',
+            'Aldebaran', 'Pollux', 'Castor', 'Regulus', 'Bellatrix', 'Betelgeuse', 'Capella', 'Procyon',
+            'Fomalhaut', 'Achernar', 'Hadar', 'Acrux', 'Mimosa', 'Shaula', 'Gacrux', 'Sargas',
+            'Kaus', 'Avior', 'Alkaid', 'Menkalinan', 'Atria', 'Alhena', 'Peacock', 'Mirzam',
+            'Alphard', 'Hamal', 'Diphda', 'Nunki', 'Alpheratz', 'Saiph', 'Kochab', 'Rasalhague'
+        ];
+
+        const FLEET_SPEED = 2.0; // Unidades de grade por turno
+
+        // =========================================================================
+        // 3. ESTADO GLOBAL DA APLICAÇÃO
+        // =========================================================================
+        let firebaseApp = null;
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'konquest-galactic-default';
+
+        let roomUnsubscribe = null;
+        let chatUnsubscribe = null;
+
+        // Estado da Partida (Suporta grade retangular gridCols x gridRows e parâmetros personalizados)
+        let gameState = {
+            mode: 'solo', // 'solo' | 'online' | 'hotseat'
+            roomCode: null,
+            hostUid: null,
+            status: 'lobby', // 'lobby' | 'waiting' | 'playing' | 'finished'
+            turn: 1,
+            gridCols: 16,
+            gridRows: 16,
+            neutralCount: 16,
+            homeShips: 10,
+            homeProd: 10,
+            aiDifficulty: 'medium',
+            players: [],
+            planets: [],
+            fleets: [],
+            logs: [],
+            winnerId: null
+        };
+
+        // Estado Local de Interface
+        let localUI = {
+            mySlotId: 1,
+            selectedOriginId: null,
+            selectedDestId: null,
+            hoveredPlanetId: null,
+            queuedOrders: [],
+            hotseatAllOrders: {},
+            isAnimatingTurn: false,
+            animProgress: 0,
+            sidebarCollapsed: false,
+            stars: []
+        };
+
+        // =========================================================================
+        // 4. UTILITÁRIOS, ÁUDIO SINTETIZADO (WEB AUDIO API) E FIREBASE
+        // =========================================================================
+        const sfx = {
+            muted: false,
+            ctx: null,
+            ensureCtx() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+            },
+            playTone(freq, type = 'sine', duration = 0.12, gainVal = 0.08) {
+                if (this.muted) return;
+                try {
+                    this.ensureCtx();
+                    if (!this.ctx) return;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    gain.gain.setValueAtTime(gainVal, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch (_) {}
+            },
+            select() { this.playTone(540, 'sine', 0.09, 0.07); },
+            target() { this.playTone(720, 'triangle', 0.11, 0.08); },
+            cancel() { this.playTone(280, 'sawtooth', 0.1, 0.05); },
+            launch() {
+                this.playTone(420, 'sine', 0.14, 0.08);
+                setTimeout(() => this.playTone(680, 'sine', 0.16, 0.07), 60);
+            },
+            turnEnd() {
+                this.playTone(360, 'triangle', 0.15, 0.07);
+                setTimeout(() => this.playTone(520, 'triangle', 0.2, 0.08), 90);
+            },
+            victory() {
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+                    setTimeout(() => this.playTone(f, 'triangle', 0.28, 0.09), idx * 120);
+                });
+            },
+            toggleMute() {
+                this.muted = !this.muted;
+                document.querySelectorAll('.sound-icon').forEach(el => {
+                    el.textContent = this.muted ? '🔇' : '🔊';
+                });
+            }
+        };
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const colors = {
+                info: 'border-sky-400/50 text-sky-100 bg-slate-900/95',
+                success: 'border-emerald-400/50 text-emerald-100 bg-emerald-950/95',
+                warning: 'border-amber-400/50 text-amber-100 bg-amber-950/95',
+                error: 'border-rose-400/50 text-rose-100 bg-rose-950/95'
+            };
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-2xl backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-6px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        function switchScreen(target) {
+            ['lobby', 'waiting', 'game'].forEach(name => {
+                const el = document.getElementById(`screen-${name}`);
+                if (el) el.classList.toggle('hidden', name !== target);
+            });
+            if (target === 'game') {
+                setTimeout(() => {
+                    resizeCanvas();
+                    renderGameUI();
+                }, 20);
+            }
+        }
+
+        function getPlayerStyle(slotId) {
+            if (!slotId || slotId === 0) return NEUTRAL_STYLE;
+            return PLAYER_PALETTE[(slotId - 1) % PLAYER_PALETTE.length] || NEUTRAL_STYLE;
+        }
+
+        function getPlayerBySlot(slotId) {
+            if (!slotId || slotId === 0) return null;
+            return gameState.players.find(p => p.slotId === slotId) || null;
+        }
+
+        function calcDistance(p1, p2) {
+            return Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        }
+
+        function calcETA(dist) {
+            return Math.max(1, Math.ceil(dist / FLEET_SPEED));
+        }
+
+        async function initFirebase() {
+            const dot = document.getElementById('conn-dot');
+            const text = document.getElementById('conn-text');
+            try {
+                if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+                    if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-500';
+                    if (text) text.textContent = 'Modo Offline (Solo & Local disponíveis)';
+                    return;
+                }
+                const firebaseConfig = JSON.parse(__firebase_config);
+                firebaseApp = initializeApp(firebaseConfig);
+                auth = getAuth(firebaseApp);
+                db = getFirestore(firebaseApp);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    currentUser = user;
+                    if (user && dot && text) {
+                        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                        text.textContent = 'Conectado à Rede Galáctica';
+                    }
+                });
+            } catch (err) {
+                console.warn('Firebase indisponível:', err);
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+                if (text) text.textContent = 'Offline (Solo e Hotseat ativos)';
+            }
+        }
+
+        // =========================================================================
+        // 5. FLUXO DE FINALIZAÇÃO DE TURNO (SOLO, HOTSEAT E ONLINE)
+        // =========================================================================
+        async function handleEndTurn() {
+            if (localUI.isAnimatingTurn || gameState.status !== 'playing') return;
+            sfx.turnEnd();
+
+            // MODO SOLO VS IA
+            if (gameState.mode === 'solo') {
+                const ordersBySlot = {
+                    [localUI.mySlotId]: [...localUI.queuedOrders]
+                };
+                gameState.players.forEach(p => {
+                    if (p.isAI && !p.eliminated) {
+                        ordersBySlot[p.slotId] = generateAIOrders(p, gameState);
+                    }
+                });
+                await runTurnAnimationAndResolve(ordersBySlot);
+            }
+            // MODO HOTSEAT LOCAL
+            else if (gameState.mode === 'hotseat') {
+                localUI.hotseatAllOrders[localUI.mySlotId] = [...localUI.queuedOrders];
+                const activeHumans = gameState.players.filter(p => !p.eliminated);
+                const currentIndex = activeHumans.findIndex(p => p.slotId === localUI.mySlotId);
+
+                if (currentIndex !== -1 && currentIndex + 1 < activeHumans.length) {
+                    const nextPlayer = activeHumans[currentIndex + 1];
+                    localUI.mySlotId = nextPlayer.slotId;
+                    localUI.queuedOrders = [];
+                    localUI.selectedOriginId = null;
+                    localUI.selectedDestId = null;
+
+                    document.getElementById('hotseat-next-player-name').textContent = nextPlayer.name;
+                    document.getElementById('modal-hotseat-privacy').classList.remove('hidden');
+                } else {
+                    const ordersToProcess = { ...localUI.hotseatAllOrders };
+                    localUI.hotseatAllOrders = {};
+                    const firstActive = activeHumans[0];
+                    if (firstActive) localUI.mySlotId = firstActive.slotId;
+                    await runTurnAnimationAndResolve(ordersToProcess);
+                }
+            }
+            // MODO MULTIPLAYER ONLINE
+            else if (gameState.mode === 'online') {
+                if (!db || !gameState.roomCode) return;
+                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'konquest_rooms', gameState.roomCode);
+                try {
+                    const updatedPlayers = gameState.players.map(p =>
+                        p.slotId === localUI.mySlotId ? { ...p, readyForTurn: true } : p
+                    );
+                    await updateDoc(roomRef, {
+                        [`turnOrders.${localUI.mySlotId}`]: localUI.queuedOrders,
+                        players: updatedPlayers,
+                        updatedAt: Date.now()
+                    });
+                    showToast('Ordens transmitidas! Aguardando aliados...', 'info');
+                } catch (err) {
+                    console.error(err);
+                    showToast('Falha ao enviar ordens do turno.', 'error');
+                }
+            }
+        }
+
+        async function runTurnAnimationAndResolve(ordersBySlot) {
+            localUI.isAnimatingTurn = true;
+            localUI.animProgress = 0;
+            const overlay = document.getElementById('turn-resolving-overlay');
+            if (overlay) overlay.classList.remove('hidden');
+
+            const duration = 520;
+            const startTime = performance.now();
+
+            await new Promise(resolve => {
+                function step(now) {
+                    const elapsed = now - startTime;
+                    localUI.animProgress = Math.min(1, elapsed / duration);
+                    drawCanvas();
+                    if (localUI.animProgress < 1) {
+                        requestAnimationFrame(step);
+                    } else {
+                        resolve();
+                    }
+                }
+                requestAnimationFrame(step);
+            });
+
+            const { nextState } = computeTurnResolution(gameState, ordersBySlot);
+            gameState = nextState;
+            localUI.isAnimatingTurn = false;
+            localUI.animProgress = 0;
+            localUI.queuedOrders = [];
+            localUI.selectedOriginId = null;
+            localUI.selectedDestId = null;
+
+            if (overlay) overlay.classList.add('hidden');
+            renderGameUI();
+        }
+
+        // =========================================================================
+        // 6. GERAÇÃO PROCEDURAL DA GALÁXIA (SUPORTE A GRADE WxH E ATÉ 8 JOGADORES)
+        // =========================================================================
+        function generateGalaxy(cols, rows, neutralCount, homeShips, homeProd, playersList) {
+            const maxCells = cols * rows;
+            const safeNeutrals = Math.min(neutralCount, Math.max(0, maxCells - playersList.length));
+            const totalPlanets = playersList.length + safeNeutrals;
+
+            const occupied = new Set();
+            const planets = [];
+            const shuffledNames = [...PLANET_NAMES].sort(() => Math.random() - 0.5);
+
+            // Função auxiliar para achar célula livre com espaçamento equilibrado
+            function findFreeCell(preferredMinDist) {
+                let minDist = preferredMinDist;
+                for (let step = 0; step < 4; step++) {
+                    for (let attempt = 0; attempt < 220; attempt++) {
+                        const x = Math.floor(Math.random() * cols);
+                        const y = Math.floor(Math.random() * rows);
+                        const key = `${x},${y}`;
+                        if (occupied.has(key)) continue;
+
+                        let tooClose = false;
+                        for (const p of planets) {
+                            if (Math.hypot(p.x - x, p.y - y) < minDist) {
+                                tooClose = true;
+                                break;
+                            }
+                        }
+                        if (!tooClose) {
+                            occupied.add(key);
+                            return { x, y };
+                        }
+                    }
+                    minDist = Math.max(1.0, minDist * 0.65);
+                }
+
+                // Fallback determinístico embaralhado caso o mapa esteja muito denso
+                const allFree = [];
+                for (let x = 0; x < cols; x++) {
+                    for (let y = 0; y < rows; y++) {
+                        if (!occupied.has(`${x},${y}`)) allFree.push({ x, y });
+                    }
+                }
+                if (allFree.length > 0) {
+                    const chosen = allFree[Math.floor(Math.random() * allFree.length)];
+                    occupied.add(`${chosen.x},${chosen.y}`);
+                    return chosen;
+                }
+                return { x: 0, y: 0 };
+            }
+
+            // 1. Criar planetas natais balanceados para cada jogador (até 8 jogadores)
+            const initialDist = Math.max(2.0, Math.min(cols, rows) * 0.28);
+            playersList.forEach((player, idx) => {
+                const pos = findFreeCell(initialDist);
+                const planetName = shuffledNames[idx] || `Mundo ${idx + 1}`;
+                planets.push({
+                    id: `p_${idx + 1}`,
+                    name: planetName,
+                    x: pos.x,
+                    y: pos.y,
+                    ownerId: player.slotId,
+                    ships: homeShips,
+                    production: homeProd,
+                    killPct: 0.400,
+                    visualType: idx % 4,
+                    hue: idx * 45
+                });
+            });
+
+            // 2. Criar planetas neutros variados
+            for (let i = playersList.length; i < totalPlanets; i++) {
+                const pos = findFreeCell(1.35);
+                const prod = Math.floor(Math.random() * 11) + 5; // 5 a 15
+                const kill = Number((0.30 + Math.random() * 0.55).toFixed(3)); // 0.300 a 0.850
+                const initialShips = Math.floor(Math.random() * 14) + 4; // 4 a 17
+                const planetName = shuffledNames[i] || `Setor-${i + 1}`;
+                planets.push({
+                    id: `p_${i + 1}`,
+                    name: planetName,
+                    x: pos.x,
+                    y: pos.y,
+                    ownerId: 0,
+                    ships: initialShips,
+                    production: prod,
+                    killPct: kill,
+                    visualType: Math.floor(Math.random() * 4),
+                    hue: Math.floor(Math.random() * 360)
+                });
+            }
+
+            return planets;
+        }
+
+        // =========================================================================
+        // 7. MOTOR DE SIMULAÇÃO DE TURNO E COMBATE (KONQUEST CORE)
+        // =========================================================================
+        function simulateBattle(attackerShips, attackerKill, defenderShips, defenderKill) {
+            let att = attackerShips;
+            let def = defenderShips;
+            let rounds = 0;
+
+            // Resolução rodada a rodada clássica do Konquest
+            while (att > 0 && def > 0 && rounds < 500) {
+                rounds++;
+                // Atacante dispara contra defensor
+                if (Math.random() < attackerKill) {
+                    def--;
+                }
+                if (def <= 0) break;
+
+                // Defensor dispara contra atacante
+                if (Math.random() < defenderKill) {
+                    att--;
+                }
+            }
+
+            return {
+                attackerWon: att > 0 && def <= 0,
+                remainingAttackers: Math.max(0, att),
+                remainingDefenders: Math.max(0, def)
+            };
+        }
+
+        function generateAIOrders(aiPlayer, state) {
+            const orders = [];
+            const myPlanets = state.planets.filter(p => p.ownerId === aiPlayer.slotId);
+            const otherPlanets = state.planets.filter(p => p.ownerId !== aiPlayer.slotId);
+
+            if (myPlanets.length === 0 || otherPlanets.length === 0) return orders;
+
+            const diff = aiPlayer.aiDiff || 'medium';
+            const reserveRatio = diff === 'easy' ? 0.5 : (diff === 'medium' ? 0.3 : 0.15);
+
+            myPlanets.forEach(origin => {
+                const available = Math.floor(origin.ships * (1 - reserveRatio));
+                if (available < 4) return;
+
+                // Avaliar melhores alvos
+                let bestTarget = null;
+                let bestScore = -Infinity;
+
+                otherPlanets.forEach(target => {
+                    const dist = calcDistance(origin, target);
+                    const eta = calcETA(dist);
+                    // Estimar naves no alvo quando a frota chegar
+                    const expectedDefenders = target.ownerId === 0 
+                        ? target.ships 
+                        : target.ships + (target.production * eta);
+
+                    if (available > expectedDefenders * (diff === 'hard' ? 1.15 : 1.35)) {
+                        const valueScore = (target.production * 4) + (target.killPct * 25) - (dist * 3.5) - (expectedDefenders * 1.2);
+                        if (valueScore > bestScore) {
+                            bestScore = valueScore;
+                            bestTarget = { planet: target, needed: Math.min(available, Math.ceil(expectedDefenders * 1.35) + 2) };
+                        }
+                    }
+                });
+
+                // Se achou alvo conquistável, despachar frota
+                if (bestTarget && bestTarget.needed >= 2) {
+                    orders.push({
+                        id: `ai_${Date.now()}_${Math.random()}`,
+                        originId: origin.id,
+                        destId: bestTarget.planet.id,
+                        ships: bestTarget.needed
+                    });
+                } else if (diff !== 'easy' && myPlanets.length > 1 && available >= 10) {
+                    // Reforçar planeta aliado na linha de frente ocasionalmente
+                    const frontAlly = myPlanets.find(p => p.id !== origin.id && p.ships < 8);
+                    if (frontAlly && Math.random() < 0.35) {
+                        orders.push({
+                            id: `ai_ref_${Date.now()}_${Math.random()}`,
+                            originId: origin.id,
+                            destId: frontAlly.id,
+                            ships: Math.floor(available * 0.5)
+                        });
+                    }
+                }
+            });
+
+            return orders;
+        }
+
+        // Processa o turno completo a partir de um mapa de ordens { [slotId]: [...] }
+        function computeTurnResolution(currentState, ordersByPlayerSlot) {
+            const nextState = JSON.parse(JSON.stringify(currentState));
+            const newLogs = [];
+            const turnNum = nextState.turn;
+
+            // 1. Lançar novas frotas a partir das ordens dos jogadores
+            Object.entries(ordersByPlayerSlot).forEach(([slotStr, orders]) => {
+                const slotId = Number(slotStr);
+                const player = nextState.players.find(p => p.slotId === slotId);
+                if (!player || player.eliminated || !Array.isArray(orders)) return;
+
+                orders.forEach(order => {
+                    const origin = nextState.planets.find(p => p.id === order.originId);
+                    const dest = nextState.planets.find(p => p.id === order.destId);
+                    if (!origin || !dest || origin.ownerId !== slotId) return;
+
+                    const shipsToLaunch = Math.min(origin.ships, Math.max(1, Math.floor(order.ships)));
+                    if (shipsToLaunch <= 0) return;
+
+                    origin.ships -= shipsToLaunch;
+                    const dist = calcDistance(origin, dest);
+                    const eta = calcETA(dist);
+
+                    nextState.fleets.push({
+                        id: `flt_${turnNum}_${Math.random().toString(36).substr(2, 6)}`,
+                        ownerId: slotId,
+                        originId: origin.id,
+                        originName: origin.name,
+                        destId: dest.id,
+                        destName: dest.name,
+                        ships: shipsToLaunch,
+                        killPct: origin.killPct,
+                        startX: origin.x,
+                        startY: origin.y,
+                        curX: origin.x,
+                        curY: origin.y,
+                        destX: dest.x,
+                        destY: dest.y,
+                        turnsLeft: eta,
+                        totalTurns: eta
+                    });
+                });
+            });
+
+            // 2. Avançar todas as frotas no espaço e verificar chegadas
+            const remainingFleets = [];
+            let hadCombat = false;
+
+            nextState.fleets.forEach(fleet => {
+                fleet.turnsLeft -= 1;
+                const progress = Math.min(1, (fleet.totalTurns - fleet.turnsLeft) / fleet.totalTurns);
+                fleet.curX = fleet.startX + (fleet.destX - fleet.startX) * progress;
+                fleet.curY = fleet.startY + (fleet.destY - fleet.startY) * progress;
+
+                if (fleet.turnsLeft <= 0) {
+                    // Frota chegou ao destino!
+                    const dest = nextState.planets.find(p => p.id === fleet.destId);
+                    const attacker = nextState.players.find(p => p.slotId === fleet.ownerId);
+                    if (!dest || !attacker) return;
+
+                    if (dest.ownerId === fleet.ownerId) {
+                        // Reforço aliado
+                        dest.ships += fleet.ships;
+                        newLogs.push({
+                            turn: turnNum,
+                            type: 'reinforce',
+                            text: `🛸 Reforços de ${attacker.name} (+${fleet.ships} naves) chegaram em ${dest.name}.`
+                        });
+                    } else {
+                        // Combate!
+                        hadCombat = true;
+                        const prevOwner = dest.ownerId === 0 ? null : nextState.players.find(p => p.slotId === dest.ownerId);
+                        const defenderLabel = prevOwner ? prevOwner.name : 'Guarnição Neutra';
+
+                        const result = simulateBattle(fleet.ships, fleet.killPct, dest.ships, dest.killPct);
+                        if (result.attackerWon) {
+                            dest.ownerId = fleet.ownerId;
+                            dest.ships = result.remainingAttackers;
+                            newLogs.push({
+                                turn: turnNum,
+                                type: 'conquest',
+                                text: `⚔️ ${attacker.name} conquistou ${dest.name} de ${defenderLabel}! (${result.remainingAttackers} naves sobreviventes)`
+                            });
+                        } else {
+                            dest.ships = result.remainingDefenders;
+                            newLogs.push({
+                                turn: turnNum,
+                                type: 'defense',
+                                text: `🛡️ ${dest.name} (${defenderLabel}) repeliu o ataque de ${attacker.name}! (${result.remainingDefenders} naves restantes)`
+                            });
+                        }
+                    }
+                } else {
+                    remainingFleets.push(fleet);
+                }
+            });
+
+            nextState.fleets = remainingFleets;
+
+            // 3. Produção planetária ao final do turno
+            nextState.planets.forEach(planet => {
+                if (planet.ownerId !== 0) {
+                    planet.ships += planet.production;
+                }
+            });
+
+            // 4. Verificar eliminação de jogadores
+            nextState.players.forEach(player => {
+                if (player.eliminated) return;
+                const hasPlanets = nextState.planets.some(p => p.ownerId === player.slotId);
+                const hasFleets = nextState.fleets.some(f => f.ownerId === player.slotId);
+                if (!hasPlanets && !hasFleets) {
+                    player.eliminated = true;
+                    newLogs.push({
+                        turn: turnNum,
+                        type: 'elimination',
+                        text: `💀 ${player.name} foi completamente eliminado da galáxia!`
+                    });
+                }
+            });
+
+            // 5. Verificar condição de vitória
+            const activePlayers = nextState.players.filter(p => !p.eliminated);
+            if (activePlayers.length === 1) {
+                nextState.status = 'finished';
+                nextState.winnerId = activePlayers[0].slotId;
+                newLogs.push({
+                    turn: turnNum,
+                    type: 'victory',
+                    text: `👑 ${activePlayers[0].name} conquistou a supremacia total da galáxia!`
+                });
+            } else if (activePlayers.length === 0) {
+                nextState.status = 'finished';
+                nextState.winnerId = 0;
+            }
+
+            // Resetar status de pronto dos jogadores para o próximo turno
+            nextState.players.forEach(p => { p.readyForTurn = false; });
+            nextState.turn += 1;
+            nextState.logs = [...newLogs, ...nextState.logs].slice(0, 60);
+
+            return { nextState, hadCombat };
+        }
+
+        // =========================================================================
+        // 8. GERENCIAMENTO DE MODOS DE JOGO (SOLO, HOTSEAT, ONLINE FIREBASE)
+        // =========================================================================
+        function getPlayerNameInput() {
+            const val = document.getElementById('player-name-input').value.trim();
+            return val || `Comandante ${Math.floor(Math.random() * 900 + 100)}`;
+        }
+
+        function readMapConfigFromPrefix(prefix) {
+            const presetVal = document.getElementById(`${prefix}-map-preset`).value;
+            if (presetVal !== 'custom') {
+                const [dims, neutralsStr] = presetVal.split(':');
+                const [w, h] = dims.split('x').map(Number);
+                return {
+                    gridCols: w,
+                    gridRows: h,
+                    neutralCount: Number(neutralsStr),
+                    homeShips: 10,
+                    homeProd: 10
+                };
+            }
+            const gridCols = Math.max(8, Math.min(36, Number(document.getElementById(`${prefix}-custom-w`).value) || 20));
+            const gridRows = Math.max(8, Math.min(36, Number(document.getElementById(`${prefix}-custom-h`).value) || 16));
+            const neutralCount = Math.max(0, Math.min(120, Number(document.getElementById(`${prefix}-custom-neutrals`).value) || 24));
+            const homeShips = Math.max(1, Math.min(500, Number(document.getElementById(`${prefix}-custom-ships`).value) || 10));
+            const homeProd = Math.max(1, Math.min(100, Number(document.getElementById(`${prefix}-custom-prod`).value) || 10));
+            return { gridCols, gridRows, neutralCount, homeShips, homeProd };
+        }
+
+        // --- MODO SOLO ---
+        function startSoloGame() {
+            sfx.select();
+            const myName = getPlayerNameInput();
+            const aiCount = Number(document.getElementById('solo-ai-count').value);
+            const aiDiff = document.getElementById('solo-ai-diff').value;
+            const cfg = readMapConfigFromPrefix('solo');
+
+            const aiNames = [
+                'NEXUS-9 (IA)', 'VALKYRIE (IA)', 'OVERLORD (IA)',
+                'OMEGA-X (IA)', 'TITAN-IV (IA)', 'SPECTRE (IA)', 'HYPERION (IA)'
+            ];
+            const players = [
+                { slotId: 1, name: myName, uid: 'local_1', isAI: false, eliminated: false, readyForTurn: false }
+            ];
+            for (let i = 0; i < aiCount; i++) {
+                players.push({
+                    slotId: i + 2,
+                    name: aiNames[i] || `IA-${i + 2}`,
+                    uid: `ai_${i + 2}`,
+                    isAI: true,
+                    aiDiff,
+                    eliminated: false,
+                    readyForTurn: false
+                });
+            }
+
+            const planets = generateGalaxy(cfg.gridCols, cfg.gridRows, cfg.neutralCount, cfg.homeShips, cfg.homeProd, players);
+            gameState = {
+                mode: 'solo',
+                roomCode: null,
+                hostUid: 'local_1',
+                status: 'playing',
+                turn: 1,
+                gridCols: cfg.gridCols,
+                gridRows: cfg.gridRows,
+                neutralCount: cfg.neutralCount,
+                homeShips: cfg.homeShips,
+                homeProd: cfg.homeProd,
+                aiDifficulty: aiDiff,
+                players,
+                planets,
+                fleets: [],
+                logs: [{ turn: 1, type: 'info', text: `🌌 Campanha ${cfg.gridCols}x${cfg.gridRows} iniciada! ${planets.length} sistemas estelares em disputa.` }],
+                winnerId: null
+            };
+
+            localUI.mySlotId = 1;
+            localUI.selectedOriginId = null;
+            localUI.selectedDestId = null;
+            localUI.queuedOrders = [];
+
+            switchScreen('game');
+        }
+
+        // --- MODO HOTSEAT ---
+        function startHotseatGame() {
+            sfx.select();
+            const count = Number(document.getElementById('hotseat-player-count').value);
+            const cfg = readMapConfigFromPrefix('hotseat');
+            const baseName = getPlayerNameInput();
+
+            const players = [];
+            for (let i = 0; i < count; i++) {
+                players.push({
+                    slotId: i + 1,
+                    name: i === 0 ? baseName : `Comandante ${i + 1}`,
+                    uid: `hotseat_${i + 1}`,
+                    isAI: false,
+                    eliminated: false,
+                    readyForTurn: false
+                });
+            }
+
+            const planets = generateGalaxy(cfg.gridCols, cfg.gridRows, cfg.neutralCount, cfg.homeShips, cfg.homeProd, players);
+            gameState = {
+                mode: 'hotseat',
+                roomCode: null,
+                hostUid: 'hotseat_1',
+                status: 'playing',
+                turn: 1,
+                gridCols: cfg.gridCols,
+                gridRows: cfg.gridRows,
+                neutralCount: cfg.neutralCount,
+                homeShips: cfg.homeShips,
+                homeProd: cfg.homeProd,
+                players,
+                planets,
+                fleets: [],
+                logs: [{ turn: 1, type: 'info', text: `🌌 Partida Local ${cfg.gridCols}x${cfg.gridRows} iniciada com ${count} comandantes.` }],
+                winnerId: null
+            };
+
+            localUI.mySlotId = 1;
+            localUI.selectedOriginId = null;
+            localUI.selectedDestId = null;
+            localUI.queuedOrders = [];
+            localUI.hotseatAllOrders = {};
+
+            switchScreen('game');
+        }
+
+        // --- MODO MULTIPLAYER ONLINE (FIRESTORE) ---
+        async function createOnlineRoom() {
+            if (!db || !currentUser) {
+                showToast('Aguarde a conexão com o servidor online ou jogue Solo/Local.', 'error');
+                return;
+            }
+            sfx.select();
+            const myName = getPlayerNameInput();
+            const maxPlayers = Number(document.getElementById('online-max-players').value);
+            const cfg = readMapConfigFromPrefix('online');
+            const code = `GALAXIA-${Math.floor(10 + Math.random() * 89)}`;
+
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'konquest_rooms', code);
+            const initialRoomData = {
+                roomCode: code,
+                hostUid: currentUser.uid,
+                maxPlayers,
+                gridCols: cfg.gridCols,
+                gridRows: cfg.gridRows,
+                neutralCount: cfg.neutralCount,
+                homeShips: cfg.homeShips,
+                homeProd: cfg.homeProd,
+                status: 'waiting',
+                turn: 1,
+                players: [
+                    { slotId: 1, name: myName, uid: currentUser.uid, isAI: false, eliminated: false, readyForTurn: false }
+                ],
+                planets: [],
+                fleets: [],
+                turnOrders: {},
+                logs: [],
+                winnerId: null,
+                updatedAt: Date.now()
+            };
+
+            try {
+                await setDoc(roomRef, initialRoomData);
+                localUI.mySlotId = 1;
+                subscribeToRoom(code);
+                switchScreen('waiting');
+                showToast(`Sala ${code} criada com sucesso!`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Erro ao criar sala multiplayer.', 'error');
+            }
+        }
+
+        async function joinOnlineRoom() {
+            if (!db || !currentUser) {
+                showToast('Sem conexão online no momento.', 'error');
+                return;
+            }
+            const rawCode = document.getElementById('room-code-input').value.trim().toUpperCase();
+            if (!rawCode) {
+                showToast('Digite o código da sala.', 'warning');
+                return;
+            }
+            sfx.select();
+            const myName = getPlayerNameInput();
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'konquest_rooms', rawCode);
+
+            try {
+                const snap = await getDoc(roomRef);
+                if (!snap.exists()) {
+                    showToast('Sala não encontrada. Verifique o código.', 'error');
+                    return;
+                }
+                const data = snap.data();
+                const existing = data.players.find(p => p.uid === currentUser.uid);
+
+                if (existing) {
+                    localUI.mySlotId = existing.slotId;
+                } else {
+                    if (data.status !== 'waiting') {
+                        showToast('Esta partida já está em andamento.', 'warning');
+                        return;
+                    }
+                    if (data.players.length >= data.maxPlayers) {
+                        showToast('Esta sala já está lotada.', 'warning');
+                        return;
+                    }
+                    const nextSlot = data.players.length + 1;
+                    const updatedPlayers = [
+                        ...data.players,
+                        { slotId: nextSlot, name: myName, uid: currentUser.uid, isAI: false, eliminated: false, readyForTurn: false }
+                    ];
+                    await updateDoc(roomRef, { players: updatedPlayers, updatedAt: Date.now() });
+                    localUI.mySlotId = nextSlot;
+                }
+
+                subscribeToRoom(rawCode);
+                switchScreen('waiting');
+            } catch (err) {
+                console.error(err);
+                showToast('Erro ao entrar na sala.', 'error');
+            }
+        }
+
+        function subscribeToRoom(code) {
+            if (roomUnsubscribe) roomUnsubscribe();
+            if (chatUnsubscribe) chatUnsubscribe();
+
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'konquest_rooms', code);
+            let prevTurn = null;
+
+            roomUnsubscribe = onSnapshot(roomRef, (snap) => {
+                if (!snap.exists()) {
+                    showToast('A sala foi encerrada pelo anfitrião.', 'warning');
+                    leaveOnlineRoom();
+                    return;
+                }
+                const data = snap.data();
+                const isNewTurn = prevTurn !== null && data.turn > prevTurn;
+                prevTurn = data.turn;
+
+                gameState = {
+                    mode: 'online',
+                    roomCode: data.roomCode,
+                    hostUid: data.hostUid,
+                    status: data.status,
+                    turn: data.turn,
+                    gridCols: data.gridCols || data.gridSize || 16,
+                    gridRows: data.gridRows || data.gridSize || 16,
+                    neutralCount: data.neutralCount ?? 16,
+                    homeShips: data.homeShips ?? 10,
+                    homeProd: data.homeProd ?? 10,
+                    players: data.players || [],
+                    planets: data.planets || [],
+                    fleets: data.fleets || [],
+                    logs: data.logs || [],
+                    winnerId: data.winnerId
+                };
+
+                if (data.status === 'waiting') {
+                    renderWaitingRoom(data);
+                } else if (data.status === 'playing' || data.status === 'finished') {
+                    if (document.getElementById('screen-game').classList.contains('hidden')) {
+                        localUI.queuedOrders = [];
+                        localUI.selectedOriginId = null;
+                        localUI.selectedDestId = null;
+                        switchScreen('game');
+                    }
+
+                    if (isNewTurn) {
+                        localUI.queuedOrders = [];
+                        localUI.selectedOriginId = null;
+                        localUI.selectedDestId = null;
+                        sfx.turnEnd();
+                        showToast(`Turno ${data.turn} iniciado!`, 'info');
+                    }
+
+                    // Se sou o anfitrião, verificar se todos os jogadores humanos ativos enviaram suas ordens
+                    if (data.hostUid === currentUser.uid && data.status === 'playing') {
+                        const activeHumans = data.players.filter(p => !p.eliminated && !p.isAI);
+                        const allReady = activeHumans.length > 0 && activeHumans.every(p => p.readyForTurn);
+                        if (allReady) {
+                            resolveOnlineTurnAsHost(roomRef, data);
+                        }
+                    }
+
+                    renderGameUI();
+                }
+            }, (err) => {
+                console.error('Erro no listener da sala:', err);
+            });
+
+            // Assinar Chat da Sala
+            const chatCol = collection(db, 'artifacts', appId, 'public', 'data', `konquest_chat_${code}`);
+            chatUnsubscribe = onSnapshot(chatCol, (snapshot) => {
+                const msgs = [];
+                snapshot.forEach(d => msgs.push({ id: d.id, ...d.data() }));
+                msgs.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                renderChatMessages(msgs);
+            }, (err) => {
+                console.error('Erro no chat:', err);
+            });
+        }
+
+        async function startOnlineMatchAsHost() {
+            if (!db || !gameState.roomCode) return;
+            if (gameState.players.length < 2) {
+                showToast('São necessários pelo menos 2 jogadores para iniciar.', 'warning');
+                return;
+            }
+            sfx.select();
+            const planets = generateGalaxy(
+                gameState.gridCols,
+                gameState.gridRows,
+                gameState.neutralCount,
+                gameState.homeShips,
+                gameState.homeProd,
+                gameState.players
+            );
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'konquest_rooms', gameState.roomCode);
+
+            await updateDoc(roomRef, {
+                status: 'playing',
+                turn: 1,
+                planets,
+                fleets: [],
+                turnOrders: {},
+                logs: [{ turn: 1, type: 'info', text: `🌌 Batalha Multiplayer ${gameState.gridCols}x${gameState.gridRows} iniciada! ${gameState.players.length} impérios disputam a galáxia.` }],
+                updatedAt: Date.now()
+            });
+        }
+
+        async function resolveOnlineTurnAsHost(roomRef, data) {
+            const { nextState } = computeTurnResolution(data, data.turnOrders || {});
+            await updateDoc(roomRef, {
+                status: nextState.status,
+                turn: nextState.turn,
+                players: nextState.players,
+                planets: nextState.planets,
+                fleets: nextState.fleets,
+                turnOrders: {},
+                logs: nextState.logs,
+                winnerId: nextState.winnerId,
+                updatedAt: Date.now()
+            });
+        }
+
+        function leaveOnlineRoom() {
+            if (roomUnsubscribe) { roomUnsubscribe(); roomUnsubscribe = null; }
+            if (chatUnsubscribe) { chatUnsubscribe(); chatUnsubscribe = null; }
+            gameState.status = 'lobby';
+            gameState.roomCode = null;
+            switchScreen('lobby');
+        }
+
+        // =========================================================================
+        // 10. RENDERIZAÇÃO DO CANVAS (ALINHAMENTO EXATO GRADE <-> PLANETAS)
+        // =========================================================================
+        
+        if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+            CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+                if (typeof r === 'number') r = {tl: r, tr: r, br: r, bl: r};
+                else r = Object.assign({tl: 0, tr: 0, br: 0, bl: 0}, r);
+                this.beginPath();
+                this.moveTo(x + r.tl, y);
+                this.lineTo(x + w - r.tr, y);
+                this.quadraticCurveTo(x + w, y, x + w, y + r.tr);
+                this.lineTo(x + w, y + h - r.br);
+                this.quadraticCurveTo(x + w, y + h, x + w - r.br, y + h);
+                this.lineTo(x + r.bl, y + h);
+                this.quadraticCurveTo(x, y + h, x, y + h - r.bl);
+                this.lineTo(x, y + r.tl);
+                this.quadraticCurveTo(x, y, x + r.tl, y);
+                this.closePath();
+                return this;
+            };
+        }
+
+        const canvas = document.getElementById('galaxy-canvas');
+        const ctx = canvas.getContext('2d');
+        let cellSize = 36;
+        let offsetX = 0;
+        let offsetY = 0;
+        let canvasCssWidth = 0;
+        let canvasCssHeight = 0;
+
+        function generateStarfield() {
+            localUI.stars = [];
+            for (let i = 0; i < 160; i++) {
+                localUI.stars.push({
+                    x: Math.random(),
+                    y: Math.random(),
+                    size: Math.random() * 1.6 + 0.4,
+                    alpha: Math.random() * 0.7 + 0.2,
+                    twinkleSpeed: Math.random() * 0.003 + 0.001
+                });
+            }
+        }
+        generateStarfield();
+
+        function resizeCanvas() {
+            const wrapper = document.getElementById('canvas-wrapper');
+            if (!wrapper) return;
+
+            const rect = wrapper.getBoundingClientRect();
+            canvasCssWidth = Math.max(100, rect.width);
+            canvasCssHeight = Math.max(100, rect.height);
+
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = Math.round(canvasCssWidth * dpr);
+            canvas.height = Math.round(canvasCssHeight * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            // Margem mínima adaptativa para maximizar a área útil da galáxia (inclusive no celular)
+            const margin = canvasCssWidth < 640 ? 4 : 8;
+            const availW = Math.max(80, canvasCssWidth - margin * 2);
+            const availH = Math.max(80, canvasCssHeight - margin * 2);
+
+            const cols = gameState.gridCols || 16;
+            const rows = gameState.gridRows || 16;
+
+            // Células perfeitamente quadradas ajustadas ao maior tamanho possível na tela
+            cellSize = Math.floor(Math.min(availW / cols, availH / rows));
+            if (cellSize < 12) cellSize = Math.min(availW / cols, availH / rows);
+
+            const totalGridW = cellSize * cols;
+            const totalGridH = cellSize * rows;
+
+            // Centralização exata em pixels inteiros para nitidez da grade
+            offsetX = Math.floor((canvasCssWidth - totalGridW) / 2);
+            offsetY = Math.floor((canvasCssHeight - totalGridH) / 2);
+
+            drawCanvas();
+        }
+
+        // Converte coordenada inteira da grade (col, row) no centro matemático exato da célula
+        function gridToScreen(gx, gy) {
+            return {
+                x: offsetX + (gx + 0.5) * cellSize,
+                y: offsetY + (gy + 0.5) * cellSize
+            };
+        }
+
+        function drawCanvas() {
+            if (!canvasCssWidth || !canvasCssHeight) return;
+            const w = canvasCssWidth;
+            const h = canvasCssHeight;
+            ctx.clearRect(0, 0, w, h);
+
+            const cols = gameState.gridCols || 16;
+            const rows = gameState.gridRows || 16;
+            const gridPxW = cellSize * cols;
+            const gridPxH = cellSize * rows;
+
+            // 1. Estrelas de fundo em toda a viewport
+            const now = performance.now();
+            localUI.stars.forEach(s => {
+                const alpha = s.alpha * (0.7 + 0.3 * Math.sin(now * s.twinkleSpeed));
+                ctx.fillStyle = `rgba(226, 232, 240, ${alpha})`;
+                ctx.beginPath();
+                ctx.arc(s.x * w, s.y * h, s.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // 2. Fundo sutil do tabuleiro + Grade retangular alinhada (crisp 0.5px lines)
+            ctx.fillStyle = 'rgba(9, 13, 26, 0.45)';
+            ctx.fillRect(offsetX, offsetY, gridPxW, gridPxH);
+
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.11)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for (let c = 0; c <= cols; c++) {
+                const xPos = Math.round(offsetX + c * cellSize) + 0.5;
+                ctx.moveTo(xPos, offsetY);
+                ctx.lineTo(xPos, offsetY + gridPxH);
+            }
+            for (let r = 0; r <= rows; r++) {
+                const yPos = Math.round(offsetY + r * cellSize) + 0.5;
+                ctx.moveTo(offsetX, yPos);
+                ctx.lineTo(offsetX + gridPxW, yPos);
+            }
+            ctx.stroke();
+
+            // Moldura externa da galáxia
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.32)';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(offsetX, offsetY, gridPxW, gridPxH);
+
+            // 3. Trajetórias de Frotas em Trânsito no Espaço
+            gameState.fleets.forEach(fleet => {
+                const pStart = gridToScreen(fleet.curX, fleet.curY);
+                const pEnd = gridToScreen(fleet.destX, fleet.destY);
+                const style = getPlayerStyle(fleet.ownerId);
+
+                ctx.save();
+                ctx.strokeStyle = style.color;
+                ctx.globalAlpha = 0.35;
+                ctx.setLineDash([4, 4]);
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(pStart.x, pStart.y);
+                ctx.lineTo(pEnd.x, pEnd.y);
+                ctx.stroke();
+                ctx.restore();
+
+                let drawX = pStart.x;
+                let drawY = pStart.y;
+                if (localUI.isAnimatingTurn) {
+                    const stepRatio = Math.min(1, 1 / Math.max(1, fleet.turnsLeft));
+                    drawX = pStart.x + (pEnd.x - pStart.x) * stepRatio * localUI.animProgress;
+                    drawY = pStart.y + (pEnd.y - pStart.y) * stepRatio * localUI.animProgress;
+                }
+
+                const angle = Math.atan2(pEnd.y - pStart.y, pEnd.x - pStart.x);
+                ctx.save();
+                ctx.translate(drawX, drawY);
+                ctx.rotate(angle);
+                ctx.fillStyle = style.color;
+                ctx.shadowColor = style.color;
+                ctx.shadowBlur = 8;
+                ctx.beginPath();
+                ctx.moveTo(7, 0);
+                ctx.lineTo(-5, 4.5);
+                ctx.lineTo(-3, 0);
+                ctx.lineTo(-5, -4.5);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // 4. Ordens Locais Agendadas neste Turno
+            localUI.queuedOrders.forEach(order => {
+                const orig = gameState.planets.find(p => p.id === order.originId);
+                const dest = gameState.planets.find(p => p.id === order.destId);
+                if (!orig || !dest) return;
+                const p1 = gridToScreen(orig.x, orig.y);
+                const p2 = gridToScreen(dest.x, dest.y);
+                const style = getPlayerStyle(localUI.mySlotId);
+
+                drawArrowLine(p1.x, p1.y, p2.x, p2.y, style.color, 2.2, [6, 4]);
+
+                const midX = (p1.x + p2.x) / 2;
+                const midY = (p1.y + p2.y) / 2;
+                ctx.fillStyle = '#090d1a';
+                ctx.beginPath();
+                ctx.arc(midX, midY, 10, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = style.color;
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 10px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(order.ships, midX, midY);
+            });
+
+            // 5. Linha de Mira / Régua de Distância ao passar o mouse
+            if (localUI.selectedOriginId && localUI.hoveredPlanetId && localUI.selectedOriginId !== localUI.hoveredPlanetId) {
+                const orig = gameState.planets.find(p => p.id === localUI.selectedOriginId);
+                const hov = gameState.planets.find(p => p.id === localUI.hoveredPlanetId);
+                if (orig && hov) {
+                    const p1 = gridToScreen(orig.x, orig.y);
+                    const p2 = gridToScreen(hov.x, hov.y);
+                    drawArrowLine(p1.x, p1.y, p2.x, p2.y, 'rgba(255, 255, 255, 0.55)', 1.5, [3, 3]);
+                }
+            }
+
+            // 6. Planetas (Todos centralizados exatamente em gridToScreen(planet.x, planet.y))
+            const showLabels = cellSize >= 20;
+            gameState.planets.forEach(planet => {
+                const pos = gridToScreen(planet.x, planet.y);
+                const style = getPlayerStyle(planet.ownerId);
+
+                // Raio do planeta proporcional ao tamanho da célula para nunca vazar da célula
+                const maxPlanetRadius = Math.max(5, cellSize * 0.34);
+                const minPlanetRadius = Math.max(4, cellSize * 0.22);
+                const prodFactor = Math.min(1, Math.max(0, (planet.production - 5) / 10));
+                const baseRadius = minPlanetRadius + (maxPlanetRadius - minPlanetRadius) * prodFactor;
+
+                const isOrigin = planet.id === localUI.selectedOriginId;
+                const isDest = planet.id === localUI.selectedDestId;
+                const isHovered = planet.id === localUI.hoveredPlanetId;
+
+                // Destaque da célula inteira quando selecionada ou sob hover (reforça o alinhamento com a grade)
+                if (isOrigin || isDest || isHovered) {
+                    ctx.save();
+                    const cellLeft = offsetX + planet.x * cellSize;
+                    const cellTop = offsetY + planet.y * cellSize;
+                    ctx.fillStyle = isOrigin
+                        ? 'rgba(56, 189, 248, 0.16)'
+                        : (isDest ? 'rgba(245, 158, 11, 0.16)' : 'rgba(255, 255, 255, 0.08)');
+                    ctx.fillRect(cellLeft + 1, cellTop + 1, cellSize - 2, cellSize - 2);
+
+                    ctx.strokeStyle = isOrigin ? '#38bdf8' : (isDest ? '#f59e0b' : 'rgba(255,255,255,0.65)');
+                    ctx.lineWidth = isOrigin || isDest ? 2 : 1.2;
+                    ctx.beginPath();
+                    ctx.arc(pos.x, pos.y, Math.min(cellSize * 0.46, baseRadius + 4), 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // Aura do proprietário
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(pos.x, pos.y, baseRadius + 2, 0, Math.PI * 2);
+                ctx.fillStyle = style.glow;
+                ctx.fill();
+
+                // Esfera do planeta com gradiente 3D centralizado em (pos.x, pos.y)
+                const grad = ctx.createRadialGradient(
+                    pos.x - baseRadius * 0.3, pos.y - baseRadius * 0.3, baseRadius * 0.1,
+                    pos.x, pos.y, baseRadius
+                );
+                if (planet.ownerId === 0) {
+                    grad.addColorStop(0, '#cbd5e1');
+                    grad.addColorStop(0.6, '#64748b');
+                    grad.addColorStop(1, '#1e293b');
+                } else {
+                    grad.addColorStop(0, '#ffffff');
+                    grad.addColorStop(0.35, style.color);
+                    grad.addColorStop(1, '#090d1a');
+                }
+
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(pos.x, pos.y, baseRadius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Borda nítida com a cor do dono
+                ctx.strokeStyle = style.color;
+                ctx.lineWidth = planet.ownerId === 0 ? 1.2 : 1.8;
+                ctx.stroke();
+                ctx.restore();
+
+                // Nome do Planeta (centralizado no topo da célula)
+                if (showLabels) {
+                    const fontSize = cellSize < 28 ? 8 : 10;
+                    ctx.font = `600 ${fontSize}px Inter, sans-serif`;
+                    ctx.fillStyle = 'rgba(226, 232, 240, 0.92)';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'bottom';
+                    ctx.fillText(planet.name, pos.x, pos.y - baseRadius - 2);
+                }
+
+                // Contagem de Naves (centralizada na parte inferior da célula)
+                const availableShips = getAvailableShipsForPlanet(planet);
+                const shipText = `${availableShips}`;
+                const numFontSize = cellSize < 26 ? 8 : 10;
+                ctx.font = `bold ${numFontSize}px Orbitron, monospace`;
+                const textW = ctx.measureText(shipText).width + 6;
+                const pillH = numFontSize + 3;
+                const pillY = pos.y + baseRadius + 2;
+
+                ctx.fillStyle = 'rgba(4, 6, 13, 0.88)';
+                ctx.beginPath();
+                ctx.roundRect(pos.x - textW / 2, pillY, textW, pillH, 3);
+                ctx.fill();
+
+                ctx.fillStyle = planet.ownerId === localUI.mySlotId ? '#38bdf8' : '#f8fafc';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(shipText, pos.x, pillY + pillH / 2);
+            });
+        }
+
+        function drawArrowLine(x1, y1, x2, y2, color, width, dash = []) {
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.lineWidth = width;
+            ctx.setLineDash(dash);
+
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+
+            // Ponta da seta
+            ctx.setLineDash([]);
+            const angle = Math.atan2(y2 - y1, x2 - x1);
+            const headLen = 8;
+            const tipX = x2 - Math.cos(angle) * 14;
+            const tipY = y2 - Math.sin(angle) * 14;
+
+            ctx.beginPath();
+            ctx.moveTo(tipX, tipY);
+            ctx.lineTo(tipX - headLen * Math.cos(angle - Math.PI / 6), tipY - headLen * Math.sin(angle - Math.PI / 6));
+            ctx.lineTo(tipX - headLen * Math.cos(angle + Math.PI / 6), tipY - headLen * Math.sin(angle + Math.PI / 6));
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // Calcula naves restantes no planeta descontando ordens já agendadas neste turno
+        function getAvailableShipsForPlanet(planet) {
+            if (planet.ownerId !== localUI.mySlotId) return planet.ships;
+            const committed = localUI.queuedOrders
+                .filter(o => o.originId === planet.id)
+                .reduce((acc, o) => acc + o.ships, 0);
+            return Math.max(0, planet.ships - committed);
+        }
+
+        // =========================================================================
+        // 11. INTERAÇÃO COM O MAPA (DETECÇÃO POR CÉLULA DA GRADE + DISTÂNCIA)
+        // =========================================================================
+        function findPlanetAtClientCoords(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            const mx = clientX - rect.left;
+            const my = clientY - rect.top;
+
+            // 1. Verificar primeiro se o clique/hover caiu dentro da célula exata da grade de algum planeta
+            const col = Math.floor((mx - offsetX) / cellSize);
+            const row = Math.floor((my - offsetY) / cellSize);
+            if (col >= 0 && col < gameState.gridCols && row >= 0 && row < gameState.gridRows) {
+                const exactCellPlanet = gameState.planets.find(p => p.x === col && p.y === row);
+                if (exactCellPlanet) return exactCellPlanet;
+            }
+
+            // 2. Fallback por proximidade radial (útil em telas touch pequenas)
+            const hitRadius = Math.max(14, cellSize * 0.52);
+            let closest = null;
+            let minDist = Infinity;
+
+            gameState.planets.forEach(p => {
+                const pos = gridToScreen(p.x, p.y);
+                const d = Math.hypot(mx - pos.x, my - pos.y);
+                if (d <= hitRadius && d < minDist) {
+                    minDist = d;
+                    closest = p;
+                }
+            });
+            return closest;
+        }
+
+        canvas.addEventListener('mousemove', (e) => {
+            const planet = findPlanetAtClientCoords(e.clientX, e.clientY);
+            const prevHover = localUI.hoveredPlanetId;
+            localUI.hoveredPlanetId = planet ? planet.id : null;
+
+            canvas.style.cursor = planet ? 'pointer' : 'default';
+            updateTooltip(planet, e.clientX, e.clientY);
+
+            if (prevHover !== localUI.hoveredPlanetId) {
+                drawCanvas();
+            }
+        });
+
+        canvas.addEventListener('mouseleave', () => {
+            localUI.hoveredPlanetId = null;
+            document.getElementById('map-tooltip').classList.add('hidden');
+            drawCanvas();
+        });
+
+        canvas.addEventListener('click', (e) => {
+            if (localUI.isAnimatingTurn || gameState.status !== 'playing') return;
+            const clicked = findPlanetAtClientCoords(e.clientX, e.clientY);
+
+            if (!clicked) {
+                // Clicou no espaço vazio -> desmarcar
+                localUI.selectedOriginId = null;
+                localUI.selectedDestId = null;
+                renderCommandPanel();
+                drawCanvas();
+                return;
+            }
+
+            // Caso 1: Nenhuma origem selecionada -> só pode selecionar planeta próprio
+            if (!localUI.selectedOriginId) {
+                if (clicked.ownerId === localUI.mySlotId) {
+                    const avail = getAvailableShipsForPlanet(clicked);
+                    if (avail <= 0) {
+                        showToast('Este planeta não possui naves disponíveis neste turno.', 'warning');
+                        return;
+                    }
+                    sfx.select();
+                    localUI.selectedOriginId = clicked.id;
+                    localUI.selectedDestId = null;
+                } else {
+                    showToast('Selecione um planeta sob seu comando para enviar frotas.', 'info');
+                }
+            }
+            // Caso 2: Clicou novamente na própria origem -> cancelar seleção
+            else if (clicked.id === localUI.selectedOriginId) {
+                sfx.cancel();
+                localUI.selectedOriginId = null;
+                localUI.selectedDestId = null;
+            }
+            // Caso 3: Já tem origem e clicou em outro planeta -> definir como destino!
+            else {
+                sfx.target();
+                localUI.selectedDestId = clicked.id;
+                // Abrir aba de ordens automaticamente no mobile
+                activateSideTab('orders');
+            }
+
+            renderCommandPanel();
+            drawCanvas();
+        });
+
+        function updateTooltip(planet, clientX, clientY) {
+            const tt = document.getElementById('map-tooltip');
+            if (!planet) {
+                tt.classList.add('hidden');
+                return;
+            }
+
+            const wrapper = document.getElementById('canvas-wrapper');
+            const rect = wrapper.getBoundingClientRect();
+            const ownerPlayer = getPlayerBySlot(planet.ownerId);
+            const style = getPlayerStyle(planet.ownerId);
+
+            document.getElementById('tt-name').textContent = planet.name;
+            const ownerEl = document.getElementById('tt-owner');
+            ownerEl.textContent = ownerPlayer ? ownerPlayer.name : 'Neutro';
+            ownerEl.className = `px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${style.bg} ${style.text}`;
+
+            document.getElementById('tt-ships').textContent = getAvailableShipsForPlanet(planet);
+            document.getElementById('tt-prod').textContent = `+${planet.production}/turno`;
+            document.getElementById('tt-kill').textContent = `${(planet.killPct * 100).toFixed(1)}%`;
+
+            // Régua de distância se há origem selecionada
+            const rulerSec = document.getElementById('tt-ruler-section');
+            if (localUI.selectedOriginId && localUI.selectedOriginId !== planet.id) {
+                const orig = gameState.planets.find(p => p.id === localUI.selectedOriginId);
+                if (orig) {
+                    const dist = calcDistance(orig, planet);
+                    const eta = calcETA(dist);
+                    document.getElementById('tt-dist').textContent = `${dist.toFixed(1)} un.`;
+                    document.getElementById('tt-eta').textContent = `${eta} ${eta === 1 ? 'turno' : 'turnos'}`;
+
+                    const oddsEl = document.getElementById('tt-odds');
+                    if (planet.ownerId === localUI.mySlotId) {
+                        oddsEl.textContent = '🛡️ Reforço Aliado';
+                        oddsEl.className = 'text-[11px] font-semibold text-center mt-1 py-0.5 rounded bg-emerald-950/80 text-emerald-300';
+                    } else {
+                        const avail = getAvailableShipsForPlanet(orig);
+                        const ratio = (avail * orig.killPct) / Math.max(1, planet.ships * planet.killPct);
+                        if (ratio >= 1.3) {
+                            oddsEl.textContent = '⚔️ Vantagem Tática Alta';
+                            oddsEl.className = 'text-[11px] font-semibold text-center mt-1 py-0.5 rounded bg-emerald-950/80 text-emerald-300';
+                        } else if (ratio >= 0.85) {
+                            oddsEl.textContent = '⚖️ Combate Equilibrado';
+                            oddsEl.className = 'text-[11px] font-semibold text-center mt-1 py-0.5 rounded bg-amber-950/80 text-amber-300';
+                        } else {
+                            oddsEl.textContent = '⚠️ Defesa Inimiga Forte';
+                            oddsEl.className = 'text-[11px] font-semibold text-center mt-1 py-0.5 rounded bg-rose-950/80 text-rose-300';
+                        }
+                    }
+                    rulerSec.classList.remove('hidden');
+                }
+            } else {
+                rulerSec.classList.add('hidden');
+            }
+
+            tt.classList.remove('hidden');
+            // Posicionamento inteligente para não sair da tela
+            let left = clientX - rect.left + 16;
+            let top = clientY - rect.top + 16;
+            if (left + 215 > rect.width) left = clientX - rect.left - 215;
+            if (top + 180 > rect.height) top = clientY - rect.top - 170;
+
+            tt.style.left = `${Math.max(8, left)}px`;
+            tt.style.top = `${Math.max(8, top)}px`;
+        }
+
+        // =========================================================================
+        // 12. ATUALIZAÇÃO DE PAINÉIS DE INTERFACE (HUD, ORDENS, LOGS, CHAT)
+        // =========================================================================
+        function renderWaitingRoom(data) {
+            document.getElementById('waiting-room-code').textContent = data.roomCode;
+            document.getElementById('waiting-player-count').textContent = `${data.players.length} / ${data.maxPlayers}`;
+            const cols = data.gridCols || data.gridSize || 16;
+            const rows = data.gridRows || data.gridSize || 16;
+            document.getElementById('waiting-map-info').textContent = `${cols}x${rows} (${data.neutralCount ?? 16} neutros)`;
+
+            const listEl = document.getElementById('waiting-players-list');
+            listEl.innerHTML = '';
+            data.players.forEach(p => {
+                const style = getPlayerStyle(p.slotId);
+                const isHost = p.uid === data.hostUid;
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between p-3 rounded-xl bg-slate-900/80 border border-slate-800';
+                row.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <span class="w-3.5 h-3.5 rounded-full" style="background:${style.color}; box-shadow: 0 0 10px ${style.color}"></span>
+                        <span class="font-bold text-sm text-white">${p.name}</span>
+                        ${isHost ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold uppercase">Anfitrião</span>' : ''}
+                    </div>
+                    <span class="text-xs font-semibold ${style.text}">${style.name}</span>
+                `;
+                listEl.appendChild(row);
+            });
+
+            const isMeHost = currentUser && data.hostUid === currentUser.uid;
+            document.getElementById('waiting-host-controls').classList.toggle('hidden', !isMeHost);
+            document.getElementById('waiting-guest-msg').classList.toggle('hidden', isMeHost);
+        }
+
+        function renderGameUI() {
+            // HUD Superior
+            document.getElementById('hud-turn-number').textContent = gameState.turn;
+            const roomBadge = document.getElementById('hud-room-badge');
+            if (gameState.roomCode) {
+                roomBadge.textContent = gameState.roomCode;
+                roomBadge.classList.remove('hidden');
+                document.getElementById('tab-btn-chat').classList.remove('hidden');
+            } else {
+                roomBadge.classList.add('hidden');
+                document.getElementById('tab-btn-chat').classList.add('hidden');
+            }
+
+            const me = getPlayerBySlot(localUI.mySlotId);
+            const myStyle = getPlayerStyle(localUI.mySlotId);
+            if (me) {
+                document.getElementById('hud-player-name').textContent = me.name;
+                const dot = document.getElementById('hud-player-dot');
+                dot.style.backgroundColor = myStyle.color;
+                dot.style.boxShadow = `0 0 8px ${myStyle.color}`;
+            }
+
+            // Botão Próximo Turno junto do nome do jogador
+            const endBtn = document.getElementById('btn-end-turn');
+            const waitStatus = document.getElementById('waiting-others-status');
+            if (gameState.mode === 'online' && me && me.readyForTurn) {
+                endBtn.disabled = true;
+                endBtn.textContent = 'AGUARDANDO...';
+                waitStatus.classList.remove('hidden');
+            } else if (me && me.eliminated) {
+                endBtn.disabled = true;
+                endBtn.textContent = 'ELIMINADO';
+                waitStatus.classList.add('hidden');
+            } else {
+                endBtn.disabled = false;
+                endBtn.textContent = 'PRÓXIMO TURNO ➔';
+                waitStatus.classList.add('hidden');
+            }
+
+            renderCommandPanel();
+            renderQueuedOrdersList();
+            renderTransitFleetsList();
+            renderLogsList();
+            drawCanvas();
+
+            // Verificar Fim de Jogo
+            if (gameState.status === 'finished') {
+                showGameOverModal();
+            }
+        }
+
+        function renderCommandPanel() {
+            const orig = gameState.planets.find(p => p.id === localUI.selectedOriginId);
+            const dest = gameState.planets.find(p => p.id === localUI.selectedDestId);
+
+            document.getElementById('cmd-origin-name').textContent = orig ? `${orig.name} (${getAvailableShipsForPlanet(orig)})` : 'Nenhum';
+            document.getElementById('cmd-dest-name').textContent = dest ? dest.name : 'Nenhum';
+
+            const clearBtn = document.getElementById('btn-clear-selection');
+            clearBtn.classList.toggle('hidden', !orig && !dest);
+
+            const banner = document.getElementById('map-instruction-banner');
+            if (!orig) {
+                banner.textContent = '1. Selecione um planeta aliado como origem';
+            } else if (!dest) {
+                banner.textContent = `Origem: ${orig.name} • 2. Clique em qualquer planeta alvo`;
+            } else {
+                banner.textContent = `Rota: ${orig.name} ➔ ${dest.name}`;
+            }
+
+            const controls = document.getElementById('fleet-controls');
+            const placeholder = document.getElementById('fleet-placeholder-msg');
+
+            if (orig && dest) {
+                const maxShips = getAvailableShipsForPlanet(orig);
+                if (maxShips <= 0) {
+                    controls.classList.add('hidden');
+                    placeholder.classList.remove('hidden');
+                    placeholder.textContent = 'Sem naves disponíveis neste planeta.';
+                    return;
+                }
+                controls.classList.remove('hidden');
+                placeholder.classList.add('hidden');
+
+                const slider = document.getElementById('ship-count-slider');
+                const numInput = document.getElementById('ship-count-input');
+                slider.max = maxShips;
+                numInput.max = maxShips;
+
+                const defaultVal = Math.max(1, Math.ceil(maxShips * 0.5));
+                slider.value = defaultVal;
+                numInput.value = defaultVal;
+                document.getElementById('ship-max-available').textContent = maxShips;
+
+                const eta = calcETA(calcDistance(orig, dest));
+                document.getElementById('cmd-eta-val').textContent = `${eta} ${eta === 1 ? 'turno' : 'turnos'}`;
+                document.getElementById('cmd-kill-val').textContent = `${(orig.killPct * 100).toFixed(1)}%`;
+            } else {
+                controls.classList.add('hidden');
+                placeholder.classList.remove('hidden');
+                placeholder.textContent = orig
+                    ? 'Agora clique em um planeta destino no mapa.'
+                    : 'Clique em um planeta seu no mapa e depois em um planeta alvo.';
+            }
+        }
+
+        function renderQueuedOrdersList() {
+            const list = document.getElementById('queued-orders-list');
+            document.getElementById('queued-count-badge').textContent = localUI.queuedOrders.length;
+
+            if (localUI.queuedOrders.length === 0) {
+                list.innerHTML = '<p class="text-xs text-slate-600 italic">Nenhuma frota agendada ainda.</p>';
+                return;
+            }
+
+            list.innerHTML = '';
+            localUI.queuedOrders.forEach(order => {
+                const orig = gameState.planets.find(p => p.id === order.originId);
+                const dest = gameState.planets.find(p => p.id === order.destId);
+                if (!orig || !dest) return;
+                const eta = calcETA(calcDistance(orig, dest));
+
+                const item = document.createElement('div');
+                item.className = 'flex items-center justify-between bg-slate-900/90 border border-slate-800 px-2.5 py-2 rounded-lg text-xs';
+                item.innerHTML = `
+                    <div class="truncate pr-2">
+                        <span class="font-bold text-white">${orig.name}</span>
+                        <span class="text-sky-400 mx-1">➔</span>
+                        <span class="font-bold text-white">${dest.name}</span>
+                        <span class="block text-[10px] text-slate-400">${order.ships} naves • ETA ${eta}t</span>
+                    </div>
+                    <button data-cancel-id="${order.id}" class="cancel-order-btn px-2 py-1 rounded bg-rose-950/70 hover:bg-rose-800 text-rose-300 text-[10px] font-bold">
+                        ✕
+                    </button>
+                `;
+                list.appendChild(item);
+            });
+
+            document.querySelectorAll('.cancel-order-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = btn.getAttribute('data-cancel-id');
+                    localUI.queuedOrders = localUI.queuedOrders.filter(o => o.id !== id);
+                    sfx.cancel();
+                    renderCommandPanel();
+                    renderQueuedOrdersList();
+                    drawCanvas();
+                });
+            });
+        }
+
+        function renderTransitFleetsList() {
+            const list = document.getElementById('transit-fleets-list');
+            const myFleets = gameState.fleets.filter(f => f.ownerId === localUI.mySlotId);
+            document.getElementById('transit-count-badge').textContent = myFleets.length;
+
+            if (myFleets.length === 0) {
+                list.innerHTML = '<p class="text-xs text-slate-600 italic">Nenhuma frota no hiperespaço.</p>';
+                return;
+            }
+
+            list.innerHTML = '';
+            myFleets.forEach(f => {
+                const item = document.createElement('div');
+                item.className = 'flex items-center justify-between bg-slate-950/70 border border-slate-800/80 px-2.5 py-1.5 rounded-lg text-[11px]';
+                item.innerHTML = `
+                    <span class="text-slate-300 truncate">${f.originName} ➔ <strong class="text-white">${f.destName}</strong></span>
+                    <span class="font-mono text-sky-400 shrink-0 ml-2">${f.ships}n • ${f.turnsLeft}t</span>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function renderLogsList() {
+            const list = document.getElementById('galactic-log-list');
+            list.innerHTML = '';
+            if (gameState.logs.length === 0) {
+                list.innerHTML = '<p class="text-slate-600 italic">Nenhum evento registrado.</p>';
+                return;
+            }
+
+            const typeBorders = {
+                conquest: 'border-l-emerald-400 bg-emerald-950/20',
+                defense: 'border-l-amber-400 bg-amber-950/20',
+                reinforce: 'border-l-sky-400 bg-sky-950/20',
+                elimination: 'border-l-rose-500 bg-rose-950/30',
+                victory: 'border-l-purple-400 bg-purple-950/30',
+                info: 'border-l-slate-500 bg-slate-900/50'
+            };
+
+            gameState.logs.forEach(entry => {
+                const div = document.createElement('div');
+                div.className = `p-2.5 rounded-r-lg border-l-2 ${typeBorders[entry.type] || typeBorders.info} text-slate-200 leading-snug`;
+                div.innerHTML = `
+                    <span class="text-[10px] font-mono text-slate-500 block mb-0.5">Turno ${entry.turn}</span>
+                    <span>${entry.text}</span>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        function renderChatMessages(msgs) {
+            const list = document.getElementById('chat-messages-list');
+            list.innerHTML = '';
+            if (msgs.length === 0) {
+                list.innerHTML = '<p class="text-slate-500 italic text-center py-4">Canal de comunicação aberto.</p>';
+                return;
+            }
+            msgs.forEach(m => {
+                const style = getPlayerStyle(m.slotId);
+                const div = document.createElement('div');
+                div.className = 'bg-slate-900/80 p-2 rounded-lg border border-slate-800';
+                div.innerHTML = `
+                    <span class="font-bold text-[11px] ${style.text}">${m.sender}: </span>
+                    <span class="text-slate-200 break-words">${escapeHTML(m.text)}</span>
+                `;
+                list.appendChild(div);
+            });
+            list.scrollTop = list.scrollHeight;
+        }
+
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+            }[tag]));
+        }
+
+        function renderStandingsModal() {
+            const tbody = document.getElementById('standings-table-body');
+            tbody.innerHTML = '';
+
+            const stats = gameState.players.map(p => {
+                const ownedPlanets = gameState.planets.filter(pl => pl.ownerId === p.slotId);
+                const garrisonShips = ownedPlanets.reduce((s, pl) => s + pl.ships, 0);
+                const totalProd = ownedPlanets.reduce((s, pl) => s + pl.production, 0);
+                const transitCount = gameState.fleets.filter(f => f.ownerId === p.slotId).length;
+                return { player: p, planets: ownedPlanets.length, ships: garrisonShips, prod: totalProd, transitCount };
+            }).sort((a, b) => b.planets - a.planets || b.ships - a.ships);
+
+            stats.forEach(st => {
+                const style = getPlayerStyle(st.player.slotId);
+                const tr = document.createElement('tr');
+                tr.className = st.player.eliminated ? 'opacity-45' : '';
+                tr.innerHTML = `
+                    <td class="py-2.5 px-2 font-bold flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${style.color}"></span>
+                        <span class="text-white">${st.player.name}</span>
+                        ${st.player.eliminated ? '<span class="text-[10px] text-rose-400">(Eliminado)</span>' : ''}
+                    </td>
+                    <td class="py-2.5 px-2 text-center font-mono font-bold text-white">${st.planets}</td>
+                    <td class="py-2.5 px-2 text-right font-mono text-sky-300">${st.ships}</td>
+                    <td class="py-2.5 px-2 text-right font-mono text-emerald-400">+${st.prod}</td>
+                    <td class="py-2.5 px-2 text-right font-mono text-slate-400">${st.transitCount}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function showGameOverModal() {
+            const modal = document.getElementById('modal-gameover');
+            if (!modal.classList.contains('hidden')) return;
+
+            const winner = getPlayerBySlot(gameState.winnerId);
+            const iWon = gameState.mode === 'hotseat'
+                ? Boolean(winner)
+                : (winner && winner.slotId === localUI.mySlotId);
+
+            sfx.victory();
+            document.getElementById('gameover-icon').textContent = iWon ? '👑' : '💥';
+            document.getElementById('gameover-subtitle').textContent = iWon ? 'Supremacia Galáctica' : 'Fim de Campanha';
+            document.getElementById('gameover-title').textContent = winner ? `${winner.name} Venceu!` : 'Empate Cósmico!';
+            document.getElementById('gameover-desc').textContent = iWon
+                ? 'Todos os sistemas estelares agora obedecem ao seu comando.'
+                : 'Os impérios rivais dominaram este setor da galáxia.';
+            document.getElementById('gameover-turns').textContent = `${gameState.turn - 1} Turnos`;
+            document.getElementById('gameover-planets').textContent = gameState.planets.length;
+
+            modal.classList.remove('hidden');
+        }
+
+        // =========================================================================
+        // 13. EVENT LISTENERS DOS CONTROLES DE UI
+        // =========================================================================
+        function activateSideTab(tabName) {
+            document.querySelectorAll('.side-tab').forEach(b => {
+                const isTarget = b.getAttribute('data-side-tab') === tabName;
+                b.className = `side-tab py-2.5 transition ${isTarget ? 'active text-sky-400 border-b-2 border-sky-400' : 'text-slate-400 hover:text-slate-200'}`;
+            });
+            document.querySelectorAll('.side-content').forEach(c => c.classList.add('hidden'));
+            document.getElementById(`side-${tabName}`).classList.remove('hidden');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initFirebase();
+
+            // Mostrar/Ocultar opções personalizadas nos seletores de preset de mapa
+            document.querySelectorAll('.map-preset-select').forEach(sel => {
+                sel.addEventListener('change', () => {
+                    const prefix = sel.getAttribute('data-prefix');
+                    const customBox = document.getElementById(`${prefix}-custom-box`);
+                    if (customBox) {
+                        customBox.classList.toggle('hidden', sel.value !== 'custom');
+                    }
+                });
+            });
+
+            // Botão para recolher/expandir painel lateral e maximizar ainda mais o mapa
+            document.getElementById('btn-toggle-sidebar').addEventListener('click', () => {
+                const sidebar = document.getElementById('game-sidebar');
+                localUI.sidebarCollapsed = !localUI.sidebarCollapsed;
+                sidebar.classList.toggle('hidden', localUI.sidebarCollapsed);
+                setTimeout(resizeCanvas, 20);
+            });
+
+            // Abas do Lobby
+            document.querySelectorAll('.lobby-tab').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    sfx.select();
+                    const target = btn.getAttribute('data-tab');
+                    document.querySelectorAll('.lobby-tab').forEach(b => {
+                        b.className = 'lobby-tab py-2.5 px-3 rounded-lg font-semibold text-xs sm:text-sm transition text-slate-400 hover:text-white';
+                    });
+                    btn.className = 'lobby-tab active py-2.5 px-3 rounded-lg font-semibold text-xs sm:text-sm transition bg-sky-600 text-white shadow-lg';
+
+                    document.querySelectorAll('.tab-content').forEach(tc => tc.classList.add('hidden'));
+                    document.getElementById(`tab-${target}`).classList.remove('hidden');
+                });
+            });
+
+            // Botões de Início de Jogo
+            document.getElementById('btn-start-solo').addEventListener('click', startSoloGame);
+            document.getElementById('btn-start-hotseat').addEventListener('click', startHotseatGame);
+            document.getElementById('btn-create-room').addEventListener('click', createOnlineRoom);
+            document.getElementById('btn-join-room').addEventListener('click', joinOnlineRoom);
+
+            // Sala de Espera Online
+            document.getElementById('btn-leave-waiting').addEventListener('click', leaveOnlineRoom);
+            document.getElementById('btn-start-online-game').addEventListener('click', startOnlineMatchAsHost);
+            document.getElementById('btn-copy-code').addEventListener('click', () => {
+                const code = document.getElementById('waiting-room-code').textContent;
+                const tempInput = document.createElement('input');
+                tempInput.value = code;
+                document.body.appendChild(tempInput);
+                tempInput.select();
+                document.execCommand('copy');
+                tempInput.remove();
+                showToast(`Código ${code} copiado!`, 'success');
+            });
+
+            // Controles de Áudio & Regras
+            document.getElementById('btn-mute-lobby').addEventListener('click', () => sfx.toggleMute());
+            document.getElementById('btn-mute-game').addEventListener('click', () => sfx.toggleMute());
+
+            document.getElementById('btn-how-to-play').addEventListener('click', () => document.getElementById('modal-rules').classList.remove('hidden'));
+            document.getElementById('btn-close-rules').addEventListener('click', () => document.getElementById('modal-rules').classList.add('hidden'));
+            document.getElementById('btn-got-it-rules').addEventListener('click', () => document.getElementById('modal-rules').classList.add('hidden'));
+
+            // Abas do Painel Lateral
+            document.querySelectorAll('.side-tab').forEach(btn => {
+                btn.addEventListener('click', () => activateSideTab(btn.getAttribute('data-side-tab')));
+            });
+
+            // Sincronização Slider e Input Numérico de Naves
+            const slider = document.getElementById('ship-count-slider');
+            const numInput = document.getElementById('ship-count-input');
+            slider.addEventListener('input', () => { numInput.value = slider.value; });
+            numInput.addEventListener('input', () => {
+                const max = Number(slider.max);
+                let val = Math.max(1, Math.min(max, Number(numInput.value) || 1));
+                slider.value = val;
+            });
+
+            // Botões de Porcentagem (25%, 50%, 75%, 100%)
+            document.querySelectorAll('.pct-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const pct = Number(btn.getAttribute('data-pct'));
+                    const max = Number(slider.max);
+                    const val = Math.max(1, Math.floor(max * pct));
+                    slider.value = val;
+                    numInput.value = val;
+                });
+            });
+
+            // Confirmar Ordem de Frota
+            document.getElementById('btn-queue-fleet').addEventListener('click', () => {
+                const orig = gameState.planets.find(p => p.id === localUI.selectedOriginId);
+                const dest = gameState.planets.find(p => p.id === localUI.selectedDestId);
+                if (!orig || !dest) return;
+
+                const maxAvail = getAvailableShipsForPlanet(orig);
+                const ships = Math.min(maxAvail, Math.max(1, Number(numInput.value) || 1));
+                if (ships <= 0) return;
+
+                // Agrupar se já existe ordem idêntica origem -> destino neste turno
+                const existing = localUI.queuedOrders.find(o => o.originId === orig.id && o.destId === dest.id);
+                if (existing) {
+                    existing.ships += ships;
+                } else {
+                    localUI.queuedOrders.push({
+                        id: `ord_${Date.now()}_${Math.random()}`,
+                        originId: orig.id,
+                        destId: dest.id,
+                        ships
+                    });
+                }
+
+                sfx.launch();
+                localUI.selectedDestId = null;
+                if (getAvailableShipsForPlanet(orig) <= 0) {
+                    localUI.selectedOriginId = null;
+                }
+                renderCommandPanel();
+                renderQueuedOrdersList();
+                drawCanvas();
+            });
+
+            document.getElementById('btn-clear-selection').addEventListener('click', () => {
+                sfx.cancel();
+                localUI.selectedOriginId = null;
+                localUI.selectedDestId = null;
+                renderCommandPanel();
+                drawCanvas();
+            });
+
+            // Finalizar Turno
+            document.getElementById('btn-end-turn').addEventListener('click', handleEndTurn);
+
+            // Modal Hotseat Ready
+            document.getElementById('btn-hotseat-ready').addEventListener('click', () => {
+                document.getElementById('modal-hotseat-privacy').classList.add('hidden');
+                sfx.select();
+                renderGameUI();
+            });
+
+            // Modal Classificação (Standings)
+            document.getElementById('btn-standings').addEventListener('click', () => {
+                renderStandingsModal();
+                document.getElementById('modal-standings').classList.remove('hidden');
+            });
+            document.getElementById('btn-close-standings').addEventListener('click', () => {
+                document.getElementById('modal-standings').classList.add('hidden');
+            });
+
+            // Sair da Partida
+            document.getElementById('btn-exit-game').addEventListener('click', () => {
+                if (gameState.mode === 'online') {
+                    leaveOnlineRoom();
+                } else {
+                    gameState.status = 'lobby';
+                    switchScreen('lobby');
+                }
+            });
+
+            document.getElementById('btn-gameover-menu').addEventListener('click', () => {
+                document.getElementById('modal-gameover').classList.add('hidden');
+                if (gameState.mode === 'online') {
+                    leaveOnlineRoom();
+                } else {
+                    gameState.status = 'lobby';
+                    switchScreen('lobby');
+                }
+            });
+
+            // Chat Multiplayer
+            document.getElementById('chat-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const input = document.getElementById('chat-input');
+                const text = input.value.trim();
+                if (!text || !db || !gameState.roomCode) return;
+
+                const me = getPlayerBySlot(localUI.mySlotId);
+                input.value = '';
+                try {
+                    const chatCol = collection(db, 'artifacts', appId, 'public', 'data', `konquest_chat_${gameState.roomCode}`);
+                    await addDoc(chatCol, {
+                        sender: me ? me.name : 'Comandante',
+                        slotId: localUI.mySlotId,
+                        text,
+                        createdAt: Date.now()
+                    });
+                } catch (err) {
+                    console.error('Erro ao enviar mensagem:', err);
+                }
+            });
+
+            // Responsividade do Canvas
+            window.addEventListener('resize', () => {
+                if (!document.getElementById('screen-game').classList.contains('hidden')) {
+                    resizeCanvas();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
