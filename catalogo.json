@@ -1,6 +1,23 @@
 {
-  "atualizado_em": "2026-12-14T22:53:09.085Z",
-  "jogos": [],
+  "atualizado_em": "2026-12-14T22:56:04.351Z",
+  "jogos": [
+    "anatomia_portal.html",
+    "atletismo_em_acao_portal.html",
+    "batalha_naval_de_plano_cartesiano_3.html",
+    "biogenese_mestre_dna_portal.html",
+    "damas_brasileiras_oficial_online_local_3.html",
+    "encurralados_estrat_gia_cooperativa_infinita.html",
+    "esta_o_orbital_em_colapso.html",
+    "konquest_gal_ctico_estrat_gia_espacial_multiplayer_2.html",
+    "ligue 4.html",
+    "mancala_portal.html",
+    "o_ltimo_basti_o_defesa_cooperativa_2.html",
+    "opera_o_desarme_bunker_qu_mico.html",
+    "quebra_ossos_a_vila_sobrevivente_fps_3d.html",
+    "sudoku_portal.html",
+    "torre_de_han_i_interativa_tutor_2.html",
+    "xadrez_online_guia_para_iniciantes_3.html"
+  ],
   "aulainterativa": [
     "Modulo1-introdução.html",
     "Modulo2-teclado_atalhos.html",
