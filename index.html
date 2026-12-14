@@ -472,28 +472,29 @@ const SUPABASE_KEY = 'sb_publishable_QgFJOBIf2zlBdKMLUZDr-w_yCQ0VXWI';
     }
 
     async function carregarSessaoReal() {
+      const paramProfId = urlParams.get('prof_id');
+
+      // 1. Prioridade: Acesso direto vindo do Painel do Professor
+      if (isModoProfessor && paramProfId) {
+        ativarSessaoNoPortal({
+          id: paramProfId,
+          nome: paramProfNome,
+          apelido: gerarSlugUsuario(paramProfNome),
+          email: '',
+          turma_id: null,
+          turma: 'Acesso Total (Professor)',
+          foto_url: '',
+          status: 'ativo'
+        });
+        return;
+      }
+
+      // 2. Fluxo normal de login do Aluno
       let authUser = null;
       try {
         const { data: { session } } = await _supabase.auth.getSession();
         if (session && session.user) authUser = session.user;
       } catch (e) {}
-
-      if (isModoProfessor && authUser) {
-        const { data: profProfile } = await _supabase.from('profiles').select('*').eq('id', authUser.id).maybeSingle();
-        if (profProfile && (profProfile.role === 'professor' || profProfile.role === 'admin')) {
-          ativarSessaoNoPortal({
-            id: authUser.id,
-            nome: profProfile.nome_completo || paramProfNome,
-            apelido: profProfile.apelido || gerarSlugUsuario(profProfile.nome_completo || paramProfNome),
-            email: authUser.email || '',
-            turma_id: null,
-            turma: 'Acesso Total (Professor)',
-            foto_url: profProfile.avatar_url || '',
-            status: 'ativo'
-          });
-          return;
-        }
-      }
 
       if (!authUser) {
         exibirModalAutenticacao();
@@ -1300,22 +1301,25 @@ const SUPABASE_KEY = 'sb_publishable_QgFJOBIf2zlBdKMLUZDr-w_yCQ0VXWI';
       }
     }
 
-    function abrirJogoNoPortal(caminhoArquivo, titulo) {
+    async function abrirJogoNoPortal(caminhoArquivo, titulo) {
       if (!activeStudent) return exibirModalAutenticacao();
 
       let modal = document.getElementById('modal-jogo-ativo');
       if (!modal) {
         modal = document.createElement('div');
         modal.id = 'modal-jogo-ativo';
-        modal.className = 'fixed inset-0 z-50 bg-slate-950 flex flex-col';
+        modal.className = 'fixed inset-0 z-[9999] bg-slate-950 w-screen h-screen overflow-hidden';
         modal.innerHTML = `
-          <div class="bg-slate-900 border-b border-slate-800 px-4 py-2.5 flex items-center justify-between">
-            <span id="modal-jogo-titulo" class="font-bold text-sm text-amber-400"></span>
-            <button onclick="fecharJogoNoPortal()" class="bg-rose-600 hover:bg-rose-500 text-white font-bold px-3 py-1 rounded-lg text-xs cursor-pointer">
-              ✕ Sair do Jogo
+          <div class="fixed top-3 right-3 z-[10000] flex items-center gap-2 opacity-80 hover:opacity-100 transition-opacity">
+            <span id="modal-jogo-titulo" class="hidden sm:inline-block bg-slate-900/90 backdrop-blur border border-slate-700 text-amber-400 font-bold text-xs px-3 py-1.5 rounded-lg shadow-lg"></span>
+            <button onclick="alternarTelaCheiaJogo()" title="Tela Cheia" class="bg-slate-900/90 hover:bg-slate-800 backdrop-blur border border-slate-700 text-slate-200 font-bold px-3 py-1.5 rounded-lg text-xs shadow-lg cursor-pointer">
+              ⛶ Tela Cheia
+            </button>
+            <button onclick="fecharJogoNoPortal()" class="bg-rose-600/95 hover:bg-rose-500 text-white font-bold px-3.5 py-1.5 rounded-lg text-xs shadow-lg cursor-pointer">
+              ✕ Sair
             </button>
           </div>
-          <iframe id="iframe-jogo-ativo" class="w-full flex-1 border-0 bg-slate-950" allowfullscreen></iframe>
+          <iframe id="iframe-jogo-ativo" class="w-full h-full border-0 bg-slate-950 block" allow="fullscreen; autoplay" allowfullscreen></iframe>
         `;
         document.body.appendChild(modal);
       }
@@ -1330,14 +1334,48 @@ const SUPABASE_KEY = 'sb_publishable_QgFJOBIf2zlBdKMLUZDr-w_yCQ0VXWI';
       document.getElementById('modal-jogo-titulo').textContent = `🎮 ${titulo}`;
       document.getElementById('iframe-jogo-ativo').src = `${caminhoArquivo}?${params.toString()}`;
       modal.classList.remove('hidden');
+
+      // Avisa o Painel do Professor (caso esteja dentro do iframe) para expandir para tela cheia
+      if (window.parent !== window) {
+        window.parent.postMessage({ tipo: 'EXPANDIR_VISAO_ALUNO', expandir: true }, '*');
+      }
+
+      // Tenta entrar em Tela Cheia nativa automaticamente
+      try {
+        if (!document.fullscreenElement && modal.requestFullscreen) {
+          await modal.requestFullscreen();
+        }
+      } catch (e) {}
     }
 
-    function fecharJogoNoPortal() {
+    async function alternarTelaCheiaJogo() {
+      const modal = document.getElementById('modal-jogo-ativo');
+      if (!modal) return;
+      try {
+        if (!document.fullscreenElement) {
+          await modal.requestFullscreen();
+        } else {
+          await document.exitFullscreen();
+        }
+      } catch (e) {}
+    }
+
+    async function fecharJogoNoPortal() {
       const modal = document.getElementById('modal-jogo-ativo');
       if (modal) {
         document.getElementById('iframe-jogo-ativo').src = 'about:blank';
         modal.classList.add('hidden');
       }
+
+      if (window.parent !== window) {
+        window.parent.postMessage({ tipo: 'EXPANDIR_VISAO_ALUNO', expandir: false }, '*');
+      }
+
+      try {
+        if (document.fullscreenElement && document.exitFullscreen) {
+          await document.exitFullscreen();
+        }
+      } catch (e) {}
     }
 
     window.addEventListener('message', async (event) => {
