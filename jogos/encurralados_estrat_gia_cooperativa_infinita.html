@@ -1,0 +1,1570 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Encurralados • Estratégia Cooperativa Infinita</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      font-family: 'Nunito', sans-serif;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+    .btn-3d {
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.15s ease;
+      box-shadow: 0 4px 0 rgba(15, 23, 42, 0.35);
+    }
+    .btn-3d:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(15, 23, 42, 0.35);
+    }
+    canvas {
+      display: block;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 h-screen w-screen overflow-hidden relative">
+
+  <!-- ÁREA CENTRAL EM TELA CHEIA -->
+  <main class="relative w-full h-full flex items-center justify-center">
+    <div id="canvas-wrapper" class="relative w-full h-full flex items-center justify-center">
+      <canvas id="gameCanvas" class="w-full h-full bg-slate-950"></canvas>
+
+      <!-- HUD FLUTUANTE SUPERIOR -->
+      <header class="absolute top-3 left-3 right-3 z-20 pointer-events-none flex flex-wrap items-center justify-between gap-2">
+        <div class="pointer-events-auto bg-slate-900/85 backdrop-blur-md border-2 border-slate-700/80 px-3 py-1.5 rounded-2xl shadow-lg flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-slate-950 font-black text-base">
+            🌀
+          </div>
+          <h1 class="font-display text-sm sm:text-base font-bold text-white leading-tight hidden sm:block">
+            Encurralados
+          </h1>
+          <div class="bg-slate-800 border border-slate-600 px-2.5 py-1 rounded-xl text-xs font-extrabold flex items-center gap-1.5">
+            <span class="text-amber-400">ONDA</span>
+            <span id="hud-level" class="text-white">1</span>
+          </div>
+          <div class="bg-slate-800 border border-slate-600 px-2.5 py-1 rounded-xl text-xs font-extrabold flex items-center gap-1.5">
+            <span class="text-rose-400">PRESOS</span>
+            <span id="hud-trapped" class="text-white">0/0</span>
+          </div>
+          <div class="hidden md:flex items-center gap-2 text-xs font-extrabold pl-1">
+            <span id="p1-status" class="text-emerald-400">❤️ 1 VIDA</span>
+            <span id="coop-badge" class="bg-sky-500/20 text-sky-300 border border-sky-500/40 px-2 py-0.5 rounded-full text-[11px]">Solo</span>
+          </div>
+          <div id="hud-online-badge" class="hidden bg-emerald-950/90 border border-emerald-500/60 px-2 py-1 rounded-xl text-xs font-extrabold text-emerald-300 flex items-center gap-1">
+            <span>🌐</span>
+            <span id="hud-room-code" class="text-white tracking-wider">----</span>
+          </div>
+          <button onclick="cycleShirtColor()" title="Trocar cor da camisa"
+            class="bg-slate-800 hover:bg-slate-700 border border-slate-600 px-2 py-1 rounded-xl text-xs font-extrabold text-slate-200 flex items-center gap-1.5">
+            <span>👕</span>
+            <span id="hud-shirt-dot" class="w-3 h-3 rounded-full border border-white inline-block" style="background:#38bdf8"></span>
+          </button>
+        </div>
+
+        <!-- Botões Rápidos Flutuantes -->
+        <div class="pointer-events-auto flex flex-wrap items-center gap-1.5 bg-slate-900/85 backdrop-blur-md border-2 border-slate-700/80 p-1.5 rounded-2xl shadow-lg">
+          <button onclick="prevLevel()" title="Onda Anterior"
+            class="btn-3d bg-slate-700 hover:bg-slate-600 text-white font-extrabold px-2.5 py-1.5 rounded-xl border border-slate-500 text-xs">
+            ◀
+          </button>
+          <button onclick="restartLevel()" title="Reiniciar Onda"
+            class="btn-3d bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold px-2.5 py-1.5 rounded-xl border border-amber-300 text-xs">
+            ↺
+          </button>
+          <button onclick="nextLevel()" title="Próxima Onda"
+            class="btn-3d bg-slate-700 hover:bg-slate-600 text-white font-extrabold px-2.5 py-1.5 rounded-xl border border-slate-500 text-xs">
+            ▶
+          </button>
+          <button onclick="openOnlineLobby()" title="Cooperativo Online"
+            class="btn-3d bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold px-2.5 py-1.5 rounded-xl border border-emerald-400 text-xs">
+            🌐 <span class="hidden sm:inline">Online</span>
+          </button>
+          <button id="btn-zoom" onclick="cycleZoom()" title="Alternar Zoom da Câmera"
+            class="btn-3d bg-sky-700 hover:bg-sky-600 text-white font-extrabold px-2.5 py-1.5 rounded-xl border border-sky-400 text-xs">
+            🔍 Auto
+          </button>
+          <button id="btn-sound" onclick="toggleSound()" title="Alternar Efeitos Sonoros"
+            class="btn-3d bg-slate-700 hover:bg-slate-600 text-white font-extrabold px-2.5 py-1.5 rounded-xl border border-slate-500 text-xs">
+            🔊
+          </button>
+          <button onclick="openHelpModal()" title="Como Jogar"
+            class="btn-3d bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold px-2.5 py-1.5 rounded-xl border border-indigo-400 text-xs">
+            ❓
+          </button>
+        </div>
+      </header>
+
+      <!-- PAINEL DISCRETO DE JOGADORES NO CANTO INFERIOR ESQUERDO -->
+      <div id="p2-card" class="hidden sm:flex absolute bottom-3 left-3 z-20 bg-slate-900/80 backdrop-blur-md border border-slate-700/80 px-3 py-1.5 rounded-2xl items-center gap-2.5 text-xs font-extrabold opacity-85">
+        <span class="text-sky-300">Setas ↑←↓→</span>
+        <span class="text-slate-600">|</span>
+        <span class="text-emerald-300">Equipe: <span id="p2-status">1/4 JOGADORES</span></span>
+      </div>
+
+      <!-- CONTROLES TOUCH FLUTUANTES (MOBILE / TABLET) -->
+      <div class="lg:hidden absolute bottom-4 right-4 z-20 bg-slate-900/75 backdrop-blur-md p-2.5 rounded-3xl border-2 border-slate-700/80 shadow-xl">
+        <div class="text-center mb-1">
+          <span id="touch-player-label" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-sky-500 text-slate-950">
+            Você (J1)
+          </span>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5 w-[144px]">
+          <div></div>
+          <button onclick="handleTouchMove(0, -1)" class="btn-3d bg-slate-700/90 active:bg-sky-500 text-white font-black h-11 rounded-xl text-lg">↑</button>
+          <div></div>
+          <button onclick="handleTouchMove(-1, 0)" class="btn-3d bg-slate-700/90 active:bg-sky-500 text-white font-black h-11 rounded-xl text-lg">←</button>
+          <button onclick="handleTouchMove(0, 1)" class="btn-3d bg-slate-700/90 active:bg-sky-500 text-white font-black h-11 rounded-xl text-lg">↓</button>
+          <button onclick="handleTouchMove(1, 0)" class="btn-3d bg-slate-700/90 active:bg-sky-500 text-white font-black h-11 rounded-xl text-lg">→</button>
+        </div>
+      </div>
+
+      <!-- Overlay de Início / Vitória / Derrota -->
+      <div id="overlay-screen" class="absolute inset-0 bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center p-5 text-center z-30">
+        <div id="overlay-icon" class="text-5xl sm:text-6xl mb-2">🌀🧱</div>
+        <h2 id="overlay-title" class="font-display text-2xl sm:text-3xl font-bold text-white mb-1">
+          Encurralados • Desafio Infinito
+        </h2>
+        <p id="overlay-desc" class="text-xs sm:text-sm text-slate-300 font-semibold max-w-md mb-3 leading-relaxed">
+          Modo Infinito: comece com bastante blocos e enfrente ondas cada vez mais difíceis! Use as Setas Direcionais para empurrar blocos (1 por vez) e cercar todos os inimigos. Você tem 1 vida!
+        </p>
+
+        <!-- Badge de XP do Portal -->
+        <div id="overlay-xp-pill" class="hidden mb-3 px-4 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-xs font-extrabold text-emerald-300">
+          +15 XP registrados no Portal!
+        </div>
+
+        <!-- Seletor de Cor de Camisa -->
+        <div class="bg-slate-900/90 border border-slate-700 rounded-2xl px-4 py-2.5 mb-4 flex flex-col items-center gap-1.5">
+          <span class="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider">👕 Escolha a cor da sua camisa</span>
+          <div id="shirt-picker" class="flex items-center justify-center gap-2"></div>
+        </div>
+
+        <!-- Painel de Modo Solo ou Cooperativo Online -->
+        <div id="mode-selector" class="w-full max-w-md space-y-3 mb-5">
+          <div class="flex flex-wrap items-center justify-center gap-2">
+            <button onclick="selectPlayMode('solo')" id="btn-mode-solo"
+              class="btn-3d bg-sky-500 text-slate-950 font-extrabold px-4 py-2 rounded-2xl border-2 border-sky-300 text-xs sm:text-sm">
+              👤 Solo Offline
+            </button>
+            <button onclick="selectPlayMode('online')" id="btn-mode-online"
+              class="btn-3d bg-slate-800 text-slate-200 font-extrabold px-4 py-2 rounded-2xl border-2 border-slate-600 text-xs sm:text-sm">
+              🌐 Coop Online
+            </button>
+          </div>
+
+          <!-- Controles de Sala Online -->
+          <div id="online-lobby-box" class="hidden bg-slate-900/90 border-2 border-emerald-500/40 rounded-2xl p-3.5 space-y-2.5 text-left">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <button onclick="createOnlineRoom()"
+                class="btn-3d bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-3.5 py-1.5 rounded-xl border-2 border-emerald-300 text-xs">
+                ➕ Criar Sala
+              </button>
+              <div class="flex items-center gap-1.5">
+                <input id="input-room-code" type="text" maxlength="6" placeholder="CÓDIGO"
+                  class="w-24 bg-slate-800 border-2 border-slate-600 focus:border-sky-400 outline-none rounded-xl px-2.5 py-1 text-center font-black text-xs text-white uppercase tracking-widest" />
+                <button onclick="joinOnlineRoom()"
+                  class="btn-3d bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold px-3 py-1.5 rounded-xl border-2 border-sky-300 text-xs">
+                  Entrar
+                </button>
+              </div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] font-bold">
+              <span id="online-status-text" class="text-slate-400">Crie uma sala ou digite o código do amigo.</span>
+              <button id="btn-copy-code" onclick="copyRoomCode()" class="hidden text-amber-400 hover:underline font-extrabold">
+                📋 Copiar Código
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <button id="overlay-action-btn" onclick="startCurrentLevel()"
+          class="btn-3d bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-7 py-3 rounded-2xl border-2 border-emerald-300 text-base sm:text-lg">
+          ▶ Começar Missão
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- MODAL DE REGRAS -->
+  <div id="help-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-800 border-4 border-indigo-500 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b-2 border-slate-700 pb-3">
+        <h2 class="font-display text-xl sm:text-2xl font-bold text-white">
+          📜 Como Jogar Encurralados
+        </h2>
+        <button onclick="closeHelpModal()" class="btn-3d bg-slate-700 text-white font-black w-9 h-9 rounded-xl">✕</button>
+      </div>
+      <ul class="space-y-2.5 text-xs sm:text-sm text-slate-200 font-semibold leading-relaxed">
+        <li>♾️ <strong>Modo Infinito Progressivo:</strong> As primeiras ondas possuem alta densidade de blocos (34%) para facilitar os cercos; a cada onda vencida surgem mais Piões e menos blocos!</li>
+        <li>🧱 <strong>Empurre 1 bloco por vez:</strong> Use as <strong>Setas Direcionais</strong> para andar e empurrar blocos. Você não pode empurrar dois blocos encostados nem blocos contra a borda.</li>
+        <li>🎯 <strong>Perseguição Inteligente:</strong> Os Piões avançam em linha reta até o jogador mais próximo e contornam obstáculos até ficarem totalmente sem saída.</li>
+        <li>❤️ <strong>1 Vida & Coop Online (até 4 Jogadores):</strong> Cada jogador possui 1 vida. No modo <strong>Coop Online</strong>, compartilhe o código da sala para até 4 amigos jogarem juntos!</li>
+      </ul>
+      <button onclick="closeHelpModal()" class="w-full btn-3d bg-indigo-500 hover:bg-indigo-400 text-white font-extrabold py-3 rounded-2xl border-2 border-indigo-300">
+        Entendi, vamos jogar!
+      </button>
+    </div>
+  </div>
+
+  <!-- SCRIPT DO JOGO COM FIREBASE FIRESTORE PARA COOP ONLINE E SUPABASE PARA XP -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 0. PONTE SUPABASE & XP DO PORTAL DO ALUNO
+    // =========================================================================
+    const SUPABASE_URL = 'https://iivgusjzerzqrdgctcvo.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_QgFJOBIf2zlBdKMLUZDr-w_yCQ0VXWI';
+    const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+    const PortalBridge = (() => {
+      const params = new URLSearchParams(window.location.search);
+      const alunoId = (params.get('id') || '').trim();
+      const portalNome = (params.get('nome') || '').trim();
+      const localKey = `portal_conquistas_${alunoId || 'guest'}`;
+
+      function getCache() {
+        try { return JSON.parse(localStorage.getItem(localKey) || '{}'); } catch { return {}; }
+      }
+      function setCache(d) {
+        try { localStorage.setItem(localKey, JSON.stringify(d)); } catch {}
+      }
+      async function getRegistro(jogoId, chaveModo) {
+        const cache = getCache();
+        const k = `${jogoId}:${chaveModo}`;
+        if (sb && alunoId) {
+          const { data } = await sb.from('jogo_conquistas').select('*')
+            .eq('aluno_id', alunoId).eq('jogo_id', jogoId).eq('chave_modo', chaveModo).maybeSingle();
+          if (data) { cache[k] = data; setCache(cache); return data; }
+        }
+        return cache[k] || null;
+      }
+      async function salvarRegistro(jogoId, chaveModo, payload) {
+        const cache = getCache();
+        const k = `${jogoId}:${chaveModo}`;
+        const reg = {
+          aluno_id: alunoId || 'guest',
+          jogo_id: jogoId,
+          chave_modo: chaveModo,
+          ...payload,
+          atualizado_em: new Date().toISOString()
+        };
+        cache[k] = reg;
+        setCache(cache);
+        if (sb && alunoId) {
+          await sb.from('jogo_conquistas').upsert(reg, { onConflict: 'aluno_id,jogo_id,chave_modo' });
+        }
+      }
+      function enviarXP(jogoId, xp, detalhe) {
+        if (xp <= 0) return;
+        window.parent?.postMessage({ tipo: 'JOGO_XP', jogoId, xp: Math.round(xp), detalhe }, '*');
+      }
+      return { alunoId, portalNome, getRegistro, salvarRegistro, enviarXP };
+    })();
+
+    // =========================================================================
+    // 1. ÁUDIO SINTETIZADO (WEB AUDIO API)
+    // =========================================================================
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playTone(freq, dur = 0.12, type = 'sine', delay = 0) {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+      gain.gain.setValueAtTime(0.12, ctx.currentTime + delay);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + delay);
+      osc.stop(ctx.currentTime + delay + dur);
+    }
+
+    function playStepSound() { playTone(260, 0.04, 'triangle'); }
+    function playPushSound() { playTone(150, 0.1, 'square'); playTone(190, 0.08, 'triangle', 0.04); }
+    function playTrapSound() { playTone(440, 0.1, 'sine'); playTone(660, 0.16, 'sine', 0.08); }
+    function playHitSound() { playTone(180, 0.22, 'sawtooth'); playTone(110, 0.3, 'sawtooth', 0.14); }
+    function playWinSound() {
+      playTone(523.25, 0.13, 'sine', 0);
+      playTone(659.25, 0.13, 'sine', 0.11);
+      playTone(783.99, 0.13, 'sine', 0.22);
+      playTone(1046.5, 0.3, 'sine', 0.33);
+    }
+
+    window.toggleSound = function () {
+      soundEnabled = !soundEnabled;
+      document.getElementById('btn-sound').textContent = soundEnabled ? '🔊' : '🔇';
+    };
+
+    window.openHelpModal = function () { document.getElementById('help-modal').classList.remove('hidden'); };
+    window.closeHelpModal = function () { document.getElementById('help-modal').classList.add('hidden'); };
+
+    // =========================================================================
+    // 2. CONFIGURAÇÃO DA ARENA 39x39 E GERADOR DE ONDAS INFINITAS
+    // =========================================================================
+    const GRID_SIZE = 39;
+
+    function getWaveConfig(waveIdx) {
+      const wave = waveIdx + 1;
+      const blockDensity = Math.max(0.10, 0.34 - waveIdx * 0.018);
+
+      const totalEnemies = wave === 1 ? 2 : Math.min(28, 2 + Math.ceil(wave * 1.35));
+      const enemies = [];
+      for (let i = 0; i < totalEnemies; i++) {
+        if (wave === 1) {
+          enemies.push('P');
+        } else if (wave <= 3) {
+          enemies.push(i % 3 === 0 ? 'V' : i % 4 === 0 ? 'C' : 'P');
+        } else {
+          const roll = (i + wave) % 5;
+          if (roll === 0 || roll === 1) enemies.push('V');
+          else if (roll === 2 || roll === 3) enemies.push('C');
+          else enemies.push('P');
+        }
+      }
+
+      const speedMultiplier = wave === 1 ? 1.35 : Math.max(0.65, 1 - (waveIdx - 1) * 0.025);
+
+      return {
+        wave,
+        name: `Onda ${wave} • ${totalEnemies} Piões`,
+        blockDensity,
+        enemies,
+        speedMultiplier
+      };
+    }
+
+    // =========================================================================
+    // 3. ESTADO DO JOGO E FIREBASE COOP ONLINE (ATÉ 4 JOGADORES)
+    // =========================================================================
+    const MAX_PLAYERS = 4;
+    let currentLevelIdx = 0;
+    let playMode = 'solo';
+    let localRole = 0;
+    let roomCode = null;
+    let roomUnsubscribe = null;
+    let firebaseReady = false;
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'cerco-pioes-coop';
+
+    let gameRunning = false;
+    let levelCompleted = false;
+    let gameOver = false;
+    let zoomLevel = 1.0;
+    const ZOOM_OPTIONS = [1.0, 1.6, 2.2, 2.8];
+
+    const SHIRT_COLORS = [
+      { name: 'Azul Celeste', hex: '#38bdf8' },
+      { name: 'Verde Esmeralda', hex: '#34d399' },
+      { name: 'Amarelo Ouro', hex: '#fbbf24' },
+      { name: 'Rosa Choque', hex: '#f472b6' },
+      { name: 'Laranja Vivo', hex: '#fb923c' },
+      { name: 'Roxo Neon', hex: '#c084fc' },
+      { name: 'Branco Neve', hex: '#f8fafc' }
+    ];
+    let selectedShirtColor = SHIRT_COLORS[0].hex;
+
+    let walls = [];
+    let blocks = [];
+    let players = [];
+    let enemies = [];
+    let particles = [];
+    let previousTrappedCount = 0;
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    let tileSize = 16;
+
+    async function initFirebase() {
+      try {
+        if (typeof __firebase_config === 'undefined') return;
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        currentUser = auth.currentUser;
+        firebaseReady = !!currentUser;
+      } catch (err) {
+        console.error('Erro ao iniciar modo online:', err);
+      }
+    }
+
+    function resizeCanvas() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      canvas.width = w;
+      canvas.height = h;
+      const baseSize = Math.min(w, h);
+      tileSize = (baseSize / GRID_SIZE) * zoomLevel;
+    }
+
+    window.cycleZoom = function () {
+      const idx = ZOOM_OPTIONS.indexOf(zoomLevel);
+      zoomLevel = ZOOM_OPTIONS[(idx + 1) % ZOOM_OPTIONS.length];
+      document.getElementById('btn-zoom').textContent = zoomLevel === 1.0 ? '🔍 Auto' : `🔍 ${zoomLevel.toFixed(1)}x`;
+      resizeCanvas();
+      playStepSound();
+    };
+
+    function renderShirtPicker() {
+      const picker = document.getElementById('shirt-picker');
+      if (!picker) return;
+      picker.innerHTML = SHIRT_COLORS.map(c => {
+        const active = c.hex === selectedShirtColor;
+        return `<button type="button" onclick="selectShirtColor('${c.hex}')" title="${c.name}"
+          class="w-7 h-7 rounded-full transition-transform ${active ? 'scale-125 ring-2 ring-white ring-offset-2 ring-offset-slate-900' : 'opacity-75 hover:opacity-100'}"
+          style="background:${c.hex}"></button>`;
+      }).join('');
+      const hudDot = document.getElementById('hud-shirt-dot');
+      if (hudDot) hudDot.style.background = selectedShirtColor;
+    }
+
+    window.selectShirtColor = function (hex) {
+      selectedShirtColor = hex;
+      if (players[localRole]) {
+        players[localRole].color = hex;
+      }
+      renderShirtPicker();
+      playStepSound();
+      if (playMode === 'online') syncRoomState(true);
+    };
+
+    window.cycleShirtColor = function () {
+      const idx = SHIRT_COLORS.findIndex(c => c.hex === selectedShirtColor);
+      const next = SHIRT_COLORS[(idx + 1) % SHIRT_COLORS.length];
+      window.selectShirtColor(next.hex);
+    };
+
+    window.addEventListener('resize', resizeCanvas);
+
+    window.selectPlayMode = function (mode) {
+      playMode = mode;
+      const btnSolo = document.getElementById('btn-mode-solo');
+      const btnOnline = document.getElementById('btn-mode-online');
+      const lobbyBox = document.getElementById('online-lobby-box');
+
+      if (mode === 'solo') {
+        btnSolo.className = 'btn-3d bg-sky-500 text-slate-950 font-extrabold px-4 py-2 rounded-2xl border-2 border-sky-300 text-xs sm:text-sm';
+        btnOnline.className = 'btn-3d bg-slate-800 text-slate-200 font-extrabold px-4 py-2 rounded-2xl border-2 border-slate-600 text-xs sm:text-sm';
+        lobbyBox.classList.add('hidden');
+        leaveOnlineRoom();
+        localRole = 0;
+        document.getElementById('hud-online-badge').classList.add('hidden');
+      } else {
+        btnOnline.className = 'btn-3d bg-emerald-400 text-slate-950 font-extrabold px-4 py-2 rounded-2xl border-2 border-emerald-200 text-xs sm:text-sm';
+        btnSolo.className = 'btn-3d bg-slate-800 text-slate-200 font-extrabold px-4 py-2 rounded-2xl border-2 border-slate-600 text-xs sm:text-sm';
+        lobbyBox.classList.remove('hidden');
+      }
+      updatePlayerCardsUI();
+    };
+
+    window.openOnlineLobby = function () {
+      selectPlayMode('online');
+      showOverlay(
+        '🌐🤝',
+        'Cooperativo Online',
+        'Crie uma sala ou digite o código do seu parceiro para jogarem juntos na arena gigante!',
+        roomCode ? '▶ Voltar à Partida' : '▶ Iniciar Solo',
+        () => startCurrentLevel()
+      );
+    };
+
+    function leaveOnlineRoom() {
+      if (roomUnsubscribe) {
+        roomUnsubscribe();
+        roomUnsubscribe = null;
+      }
+      roomCode = null;
+    }
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 5; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    window.createOnlineRoom = async function () {
+      const statusEl = document.getElementById('online-status-text');
+      if (!firebaseReady || !currentUser) {
+        statusEl.textContent = 'Conectando ao servidor online... tente novamente em 1s.';
+        await initFirebase();
+        if (!firebaseReady) return;
+      }
+
+      leaveOnlineRoom();
+      localRole = 0;
+      roomCode = generateRoomCode();
+      playMode = 'online';
+
+      generateArenaState(currentLevelIdx, true);
+
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'cerco_rooms', roomCode);
+      await setDoc(roomRef, serializeGameState());
+
+      document.getElementById('hud-online-badge').classList.remove('hidden');
+      document.getElementById('hud-room-code').textContent = roomCode;
+      document.getElementById('btn-copy-code').classList.remove('hidden');
+      statusEl.textContent = `Sala ${roomCode} criada! Compartilhe o código com J2.`;
+      updatePlayerCardsUI();
+      subscribeToRoom(roomCode);
+    };
+
+    window.joinOnlineRoom = async function () {
+      const input = document.getElementById('input-room-code');
+      const code = (input.value || '').trim().toUpperCase();
+      const statusEl = document.getElementById('online-status-text');
+
+      if (code.length < 4) {
+        statusEl.textContent = 'Digite um código de sala válido.';
+        return;
+      }
+      if (!firebaseReady || !currentUser) {
+        await initFirebase();
+        if (!firebaseReady) return;
+      }
+
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'cerco_rooms', code);
+      const snap = await getDoc(roomRef);
+      if (!snap.exists()) {
+        statusEl.textContent = `Sala ${code} não encontrada.`;
+        return;
+      }
+
+      leaveOnlineRoom();
+      localRole = 1;
+      roomCode = code;
+      playMode = 'online';
+
+      const data = snap.data();
+      applySerializedState(data);
+
+      let assignedRole = players.findIndex((p, idx) => idx > 0 && !p.connected);
+      if (assignedRole === -1) {
+        statusEl.textContent = `Sala ${code} está cheia (máximo ${MAX_PLAYERS} jogadores).`;
+        return;
+      }
+
+      localRole = assignedRole;
+      roomCode = code;
+      playMode = 'online';
+
+      players[localRole].connected = true;
+      players[localRole].alive = true;
+      players[localRole].color = selectedShirtColor;
+      if (PortalBridge.portalNome) {
+        players[localRole].name = PortalBridge.portalNome.slice(0, 12);
+      }
+
+      await updateDoc(roomRef, {
+        playersJson: JSON.stringify(players)
+      });
+
+      document.getElementById('hud-online-badge').classList.remove('hidden');
+      document.getElementById('hud-room-code').textContent = roomCode;
+      document.getElementById('btn-copy-code').classList.remove('hidden');
+      statusEl.textContent = `Conectado na sala ${roomCode} como J${localRole + 1}!`;
+      updatePlayerCardsUI();
+      subscribeToRoom(roomCode);
+      startCurrentLevel();
+    };
+
+    window.copyRoomCode = function () {
+      if (!roomCode) return;
+      const temp = document.createElement('textarea');
+      temp.value = roomCode;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      document.getElementById('online-status-text').textContent = `Código ${roomCode} copiado!`;
+    };
+
+    function subscribeToRoom(code) {
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'cerco_rooms', code);
+      roomUnsubscribe = onSnapshot(roomRef, (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        applySerializedState(data);
+        updatePlayerCardsUI();
+      }, (err) => {
+        console.error('Erro na sincronização da sala:', err);
+      });
+    }
+
+    function serializeGameState() {
+      return {
+        levelIdx: currentLevelIdx,
+        gameRunning,
+        levelCompleted,
+        gameOver,
+        blocksJson: JSON.stringify(blocks),
+        playersJson: JSON.stringify(players),
+        enemiesJson: JSON.stringify(enemies),
+        updatedAt: Date.now()
+      };
+    }
+
+    function applySerializedState(data) {
+      if (!data) return;
+      currentLevelIdx = data.levelIdx ?? currentLevelIdx;
+      document.getElementById('hud-level').textContent = `${currentLevelIdx + 1}`;
+
+      if (data.blocksJson) {
+        blocks = JSON.parse(data.blocksJson);
+      }
+      if (data.playersJson) {
+        const incomingPlayers = JSON.parse(data.playersJson);
+        incomingPlayers.forEach((ip, idx) => {
+          if (!players[idx]) {
+            players[idx] = { ...ip, renderX: ip.x, renderY: ip.y };
+          } else {
+            if (idx !== localRole || !gameRunning || data.gameOver || data.levelCompleted) {
+              players[idx].x = ip.x;
+              players[idx].y = ip.y;
+            }
+            if (ip.name) players[idx].name = ip.name;
+            if (ip.color) players[idx].color = ip.color;
+            players[idx].alive = ip.alive;
+            players[idx].connected = ip.connected;
+          }
+        });
+      }
+      if (data.enemiesJson && localRole > 0) {
+        const incomingEnemies = JSON.parse(data.enemiesJson);
+        incomingEnemies.forEach((ie, idx) => {
+          if (!enemies[idx]) {
+            enemies[idx] = { ...ie, renderX: ie.x, renderY: ie.y };
+          } else {
+            enemies[idx].x = ie.x;
+            enemies[idx].y = ie.y;
+            enemies[idx].dx = ie.dx;
+            enemies[idx].dy = ie.dy;
+            enemies[idx].trapped = ie.trapped;
+          }
+        });
+      }
+
+      updateTrappedStatus(false);
+
+      if (data.gameRunning && !gameRunning && !data.gameOver && !data.levelCompleted) {
+        document.getElementById('overlay-screen').classList.add('hidden');
+        gameRunning = true;
+      }
+
+      if (data.levelCompleted && !levelCompleted) {
+        levelCompleted = true;
+        handleVictoryOverlay();
+      } else if (data.gameOver && !gameOver) {
+        gameOver = true;
+        handleGameOverOverlay();
+      }
+    }
+
+    let lastSyncPush = 0;
+    async function syncRoomState(force = false) {
+      if (playMode !== 'online' || !roomCode || !db) return;
+      const now = Date.now();
+      if (!force && now - lastSyncPush < 90) return;
+      lastSyncPush = now;
+
+      try {
+        const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'cerco_rooms', roomCode);
+        if (localRole === 0) {
+          await updateDoc(roomRef, serializeGameState());
+        } else {
+          await updateDoc(roomRef, {
+            blocksJson: JSON.stringify(blocks),
+            playersJson: JSON.stringify(players),
+            updatedAt: now
+          });
+        }
+      } catch (e) {
+        console.error('Falha ao sincronizar movimento:', e);
+      }
+    }
+
+    function updatePlayerCardsUI() {
+      const badge = document.getElementById('coop-badge');
+      const touchLabel = document.getElementById('touch-player-label');
+      const connectedCount = players.filter(p => p && p.connected).length;
+      if (badge) badge.textContent = playMode === 'online' ? `Online ${connectedCount}/${MAX_PLAYERS} (${roomCode || 'Sala'})` : 'Solo';
+      if (touchLabel) touchLabel.textContent = `Você (J${localRole + 1})`;
+
+      const myPlayer = players[localRole] || players[0];
+      const p1Status = document.getElementById('p1-status');
+      if (myPlayer && p1Status) {
+        p1Status.textContent = myPlayer.alive ? '❤️ 1 VIDA' : '💀 ELIMINADO';
+        p1Status.className = myPlayer.alive ? 'text-emerald-400' : 'text-rose-400';
+      }
+
+      const p2Card = document.getElementById('p2-card');
+      const p2Status = document.getElementById('p2-status');
+      if (playMode === 'online') {
+        if (p2Card) {
+          p2Card.classList.remove('opacity-75');
+          p2Card.classList.add('border-emerald-500/60');
+        }
+        if (p2Status) {
+          const aliveCount = players.filter(p => p && p.connected && p.alive).length;
+          p2Status.textContent = `${aliveCount}/${connectedCount} VIVOS (MÁX ${MAX_PLAYERS})`;
+          p2Status.className = 'text-emerald-400';
+        }
+      } else {
+        if (p2Card) {
+          p2Card.classList.add('opacity-75');
+          p2Card.classList.remove('border-emerald-500/60');
+        }
+        if (p2Status) {
+          p2Status.textContent = 'SOLO (ATÉ 4 ONLINE)';
+          p2Status.className = 'text-slate-400';
+        }
+      }
+    }
+
+    // =========================================================================
+    // 4. GERAÇÃO DA ARENA 39x39 E CONTROLE DE FASES
+    // =========================================================================
+    function inBounds(x, y) {
+      return x >= 0 && x < GRID_SIZE && y >= 0 && y < GRID_SIZE;
+    }
+
+    function isEnemyAt(x, y, ignoreEnemy = null) {
+      return enemies.some(e => e !== ignoreEnemy && e.x === x && e.y === y);
+    }
+
+    function isPlayerAt(x, y) {
+      return players.some(p => p.connected && p.alive && p.x === x && p.y === y);
+    }
+
+    function generateArenaState(levelIdx, keepOnlinePlayers = false) {
+      const lvl = getWaveConfig(levelIdx);
+      walls = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(false));
+      blocks = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(false));
+
+      for (let i = 0; i < GRID_SIZE; i++) {
+        walls[0][i] = true;
+        walls[GRID_SIZE - 1][i] = true;
+        walls[i][0] = true;
+        walls[i][GRID_SIZE - 1] = true;
+      }
+
+      const center = Math.floor(GRID_SIZE / 2);
+      const wasConnected = [
+        true,
+        keepOnlinePlayers && players[1]?.connected,
+        keepOnlinePlayers && players[2]?.connected,
+        keepOnlinePlayers && players[3]?.connected
+      ];
+
+      const spawnOffsets = [
+        { dx: -1, dy: -1, color: '#38bdf8' },
+        { dx: 1, dy: -1, color: '#34d399' },
+        { dx: -1, dy: 1, color: '#fbbf24' },
+        { dx: 1, dy: 1, color: '#f472b6' }
+      ];
+
+      players = spawnOffsets.map((sp, idx) => {
+        let pName = `J${idx + 1}`;
+        if (idx === localRole && PortalBridge.portalNome) {
+          pName = PortalBridge.portalNome.slice(0, 12);
+        } else if (keepOnlinePlayers && players[idx]?.name) {
+          pName = players[idx].name;
+        }
+        return {
+          name: pName,
+          x: center + sp.dx,
+          y: center + sp.dy,
+          renderX: center + sp.dx,
+          renderY: center + sp.dy,
+          color: idx === localRole ? selectedShirtColor : (keepOnlinePlayers && players[idx]?.color ? players[idx].color : sp.color),
+          alive: true,
+          connected: idx === 0 ? true : (playMode === 'online' && (localRole === idx || Boolean(wasConnected[idx])))
+        };
+      });
+
+      const spawnCandidates = [
+        { x: 4, y: 4 },
+        { x: GRID_SIZE - 5, y: 4 },
+        { x: 4, y: GRID_SIZE - 5 },
+        { x: GRID_SIZE - 5, y: GRID_SIZE - 5 },
+        { x: center, y: 4 },
+        { x: center, y: GRID_SIZE - 5 },
+        { x: 4, y: center },
+        { x: GRID_SIZE - 5, y: center },
+        { x: 11, y: 4 },
+        { x: GRID_SIZE - 12, y: 4 },
+        { x: 11, y: GRID_SIZE - 5 },
+        { x: GRID_SIZE - 12, y: GRID_SIZE - 5 },
+        { x: 4, y: 11 },
+        { x: GRID_SIZE - 5, y: 11 },
+        { x: 4, y: GRID_SIZE - 12 },
+        { x: GRID_SIZE - 5, y: GRID_SIZE - 12 }
+      ];
+
+      const enemyConfigs = {
+        P: { color: '#f43f5e', coreColor: '#ffe4e6', moveInterval: 0.42, spinSpeed: 6 },
+        V: { color: '#f59e0b', coreColor: '#fef3c7', moveInterval: 0.28, spinSpeed: 10 },
+        C: { color: '#a855f7', coreColor: '#f3e8ff', moveInterval: 0.34, spinSpeed: 8 }
+      };
+
+      enemies = lvl.enemies.map((type, idx) => {
+        const baseSpot = spawnCandidates[idx % spawnCandidates.length];
+        const offset = Math.floor(idx / spawnCandidates.length);
+        const spot = {
+          x: Math.max(2, Math.min(GRID_SIZE - 3, baseSpot.x + (baseSpot.x < center ? offset : -offset))),
+          y: Math.max(2, Math.min(GRID_SIZE - 3, baseSpot.y))
+        };
+        const cfg = enemyConfigs[type] || enemyConfigs.P;
+        return {
+          type,
+          x: spot.x,
+          y: spot.y,
+          renderX: spot.x,
+          renderY: spot.y,
+          dx: 0,
+          dy: 0,
+          angle: Math.random() * Math.PI * 2,
+          spinSpeed: cfg.spinSpeed,
+          moveTimer: 0,
+          moveInterval: cfg.moveInterval * lvl.speedMultiplier,
+          color: cfg.color,
+          coreColor: cfg.coreColor,
+          trapped: false
+        };
+      });
+
+      for (let y = 2; y < GRID_SIZE - 2; y++) {
+        for (let x = 2; x < GRID_SIZE - 2; x++) {
+          const nearCenter = Math.hypot(x - center, y - center) < 4.5;
+          const nearEnemy = enemies.some(e => Math.hypot(x - e.x, y - e.y) < 3.0);
+          if (nearCenter || nearEnemy) continue;
+          if (Math.random() < lvl.blockDensity) {
+            blocks[y][x] = true;
+          }
+        }
+      }
+
+      previousTrappedCount = 0;
+      levelCompleted = false;
+      gameOver = false;
+    }
+
+    function showOverlay(icon, title, desc, btnText, onAction, xpText = '') {
+      const overlay = document.getElementById('overlay-screen');
+      document.getElementById('overlay-icon').textContent = icon;
+      document.getElementById('overlay-title').textContent = title;
+      document.getElementById('overlay-desc').textContent = desc;
+      const xpPill = document.getElementById('overlay-xp-pill');
+      if (xpPill) {
+        if (xpText) {
+          xpPill.textContent = xpText;
+          xpPill.classList.remove('hidden');
+        } else {
+          xpPill.classList.add('hidden');
+        }
+      }
+      const btn = document.getElementById('overlay-action-btn');
+      btn.textContent = btnText;
+      btn.onclick = onAction;
+      overlay.classList.remove('hidden');
+    }
+
+    function loadLevel(idx, autoStart = false) {
+      currentLevelIdx = Math.max(0, idx);
+      document.getElementById('hud-level').textContent = `${currentLevelIdx + 1}`;
+      generateArenaState(currentLevelIdx, true);
+      updateTrappedStatus(false);
+      updatePlayerCardsUI();
+
+      if (autoStart) {
+        document.getElementById('overlay-screen').classList.add('hidden');
+        gameRunning = true;
+      } else {
+        gameRunning = false;
+        const lvl = getWaveConfig(currentLevelIdx);
+        showOverlay(
+          '🌀🧱',
+          `Encurralados • ${lvl.name}`,
+          `Densidade de blocos: ${Math.round(lvl.blockDensity * 100)}%. Empurre blocos (1 por vez) para cercar todos os Piões. Você tem 1 vida!`,
+          '▶ Começar Onda',
+          () => startCurrentLevel()
+        );
+      }
+
+      if (playMode === 'online' && localRole === 0) {
+        syncRoomState(true);
+      }
+    }
+
+    window.startCurrentLevel = function () {
+      document.getElementById('overlay-screen').classList.add('hidden');
+      gameRunning = true;
+      playStepSound();
+      if (playMode === 'online' && localRole === 0) {
+        syncRoomState(true);
+      }
+    };
+
+    window.restartLevel = function () {
+      loadLevel(currentLevelIdx, true);
+    };
+
+    window.prevLevel = function () {
+      loadLevel(Math.max(0, currentLevelIdx - 1), true);
+    };
+
+    window.nextLevel = function () {
+      loadLevel(currentLevelIdx + 1, true);
+    };
+
+    function isCellTrapped(gx, gy) {
+      const dirs = [
+        { dx: 1, dy: 0 },
+        { dx: -1, dy: 0 },
+        { dx: 0, dy: 1 },
+        { dx: 0, dy: -1 }
+      ];
+      return dirs.every(d => {
+        const nx = gx + d.dx;
+        const ny = gy + d.dy;
+        if (!inBounds(nx, ny)) return true;
+        return walls[ny][nx] || blocks[ny][nx] || isEnemyAt(nx, ny);
+      });
+    }
+
+    async function handleVictoryOverlay() {
+      gameRunning = false;
+      playWinSound();
+      const waveNum = currentLevelIdx + 1;
+      const nextWave = getWaveConfig(currentLevelIdx + 1);
+
+      let xpGanho = Math.min(45, 15 + waveNum * 4);
+      let detalhe = `Encurralados (${playMode === 'online' ? 'Coop Online' : 'Solo'}): Onda ${waveNum} vencida`;
+      let bonusTag = '';
+
+      const reg = await PortalBridge.getRegistro('encurralados', 'progresso_ondas');
+      const isPrimeiraVitoria = !reg?.concluido;
+      const isNovaOndaMax = !reg || waveNum > (reg.maior_onda || 0);
+
+      if (isPrimeiraVitoria) {
+        xpGanho += 20;
+        detalhe += ' + Bônus 1ª Onda Vencida';
+        bonusTag = ' (Bônus 1ª Vitória!)';
+      } else if (isNovaOndaMax) {
+        bonusTag = ' (Novo Recorde de Onda!)';
+      }
+
+      if (isPrimeiraVitoria || isNovaOndaMax) {
+        await PortalBridge.salvarRegistro('encurralados', 'progresso_ondas', {
+          concluido: true,
+          maior_onda: Math.max(waveNum, reg?.maior_onda || 0)
+        });
+      }
+
+      PortalBridge.enviarXP('encurralados', xpGanho, detalhe);
+
+      showOverlay(
+        '🏆🌀',
+        `Onda ${waveNum} Vencida!`,
+        `Todos os Piões foram encurralados! Prepare-se para a ${nextWave.name} (${Math.round(nextWave.blockDensity * 100)}% de blocos).`,
+        '▶ Próxima Onda',
+        () => nextLevel(),
+        `+${xpGanho} XP registrados no Portal!${bonusTag}`
+      );
+    }
+
+    function handleGameOverOverlay() {
+      gameRunning = false;
+      playHitSound();
+      showOverlay(
+        '💥😱',
+        'Equipe Encurralada!',
+        `Um Pião alcançou todos os jogadores na Onda ${currentLevelIdx + 1}. Tente novamente!`,
+        '↺ Tentar Onda Novamente',
+        () => restartLevel()
+      );
+    }
+
+    function updateTrappedStatus(playEffects = true) {
+      let trappedCount = 0;
+      for (const e of enemies) {
+        const nowTrapped = isCellTrapped(e.x, e.y);
+        if (nowTrapped && !e.trapped && playEffects) {
+          playTrapSound();
+          spawnParticles(e.x, e.y, '#34d399', 12);
+        }
+        e.trapped = nowTrapped;
+        if (nowTrapped) trappedCount++;
+      }
+
+      document.getElementById('hud-trapped').textContent = `${trappedCount}/${enemies.length}`;
+
+      if (playEffects && enemies.length > 0 && trappedCount === enemies.length && !levelCompleted) {
+        levelCompleted = true;
+        handleVictoryOverlay();
+        if (playMode === 'online' && localRole === 0) syncRoomState(true);
+      }
+      previousTrappedCount = trappedCount;
+    }
+
+    function eliminatePlayer(player) {
+      if (!player || !player.alive) return;
+      player.alive = false;
+      playHitSound();
+      spawnParticles(player.x, player.y, player.color, 16);
+      updatePlayerCardsUI();
+
+      const anyAlive = players.some(p => p.connected && p.alive);
+      if (!anyAlive && !gameOver) {
+        gameOver = true;
+        handleGameOverOverlay();
+      }
+      if (playMode === 'online') syncRoomState(true);
+    }
+
+    function tryMovePlayer(playerIdx, dx, dy) {
+      const p = players[playerIdx];
+      if (!p || !p.connected || !p.alive || levelCompleted || gameOver) return;
+
+      const nx = p.x + dx;
+      const ny = p.y + dy;
+      if (!inBounds(nx, ny) || walls[ny][nx]) return;
+
+      if (isPlayerAt(nx, ny)) return;
+
+      const hitEnemy = enemies.find(e => e.x === nx && e.y === ny);
+      if (hitEnemy) {
+        if (!hitEnemy.trapped) {
+          eliminatePlayer(p);
+        }
+        return;
+      }
+
+      if (blocks[ny][nx]) {
+        const bx = nx + dx;
+        const by = ny + dy;
+        if (!inBounds(bx, by) || walls[by][bx] || blocks[by][bx] || isEnemyAt(bx, by) || isPlayerAt(bx, by)) {
+          return;
+        }
+        blocks[ny][nx] = false;
+        blocks[by][bx] = true;
+        p.x = nx;
+        p.y = ny;
+        playPushSound();
+        spawnParticles(bx, by, '#60a5fa', 6);
+      } else {
+        p.x = nx;
+        p.y = ny;
+        playStepSound();
+      }
+
+      updateTrappedStatus(true);
+      if (playMode === 'online') syncRoomState(true);
+    }
+
+    // =========================================================================
+    // 6. PERSEGUIÇÃO EM LINHA RETA COM CERCO COORDENADO E APROXIMAÇÃO MÁXIMA
+    // =========================================================================
+    function findPathStepBFS(enemy, goalX, goalY, avoidCells = null) {
+      if (enemy.x === goalX && enemy.y === goalY) return null;
+
+      const dirs = [
+        { dx: 1, dy: 0 },
+        { dx: -1, dy: 0 },
+        { dx: 0, dy: 1 },
+        { dx: 0, dy: -1 }
+      ];
+
+      const visited = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(false));
+      const queue = [];
+      visited[enemy.y][enemy.x] = true;
+
+      for (const d of dirs) {
+        const nx = enemy.x + d.dx;
+        const ny = enemy.y + d.dy;
+        if (
+          inBounds(nx, ny) &&
+          !walls[ny][nx] &&
+          !blocks[ny][nx] &&
+          !isEnemyAt(nx, ny, enemy)
+        ) {
+          if (nx === goalX && ny === goalY) return d;
+          visited[ny][nx] = true;
+          queue.push({ x: nx, y: ny, firstDir: d });
+        }
+      }
+
+      while (queue.length > 0) {
+        const curr = queue.shift();
+        for (const d of dirs) {
+          const nx = curr.x + d.dx;
+          const ny = curr.y + d.dy;
+          if (!inBounds(nx, ny) || visited[ny][nx]) continue;
+          if (walls[ny][nx] || blocks[ny][nx] || isEnemyAt(nx, ny, enemy)) continue;
+          if (avoidCells && avoidCells.has(`${nx},${ny}`) && !(nx === goalX && ny === goalY)) continue;
+
+          if (nx === goalX && ny === goalY) {
+            return curr.firstDir;
+          }
+          visited[ny][nx] = true;
+          queue.push({ x: nx, y: ny, firstDir: curr.firstDir });
+        }
+      }
+
+      return null;
+    }
+
+    function findClosestReachableStep(enemy, target) {
+      const dirs = [
+        { dx: 1, dy: 0 },
+        { dx: -1, dy: 0 },
+        { dx: 0, dy: 1 },
+        { dx: 0, dy: -1 }
+      ];
+
+      const visited = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(false));
+      const queue = [];
+      visited[enemy.y][enemy.x] = true;
+
+      let bestDist = Math.hypot(target.x - enemy.x, target.y - enemy.y);
+      let bestDir = null;
+
+      for (const d of dirs) {
+        const nx = enemy.x + d.dx;
+        const ny = enemy.y + d.dy;
+        if (
+          inBounds(nx, ny) &&
+          !walls[ny][nx] &&
+          !blocks[ny][nx] &&
+          !isEnemyAt(nx, ny, enemy)
+        ) {
+          visited[ny][nx] = true;
+          queue.push({ x: nx, y: ny, firstDir: d });
+          const dist = Math.hypot(target.x - nx, target.y - ny);
+          if (dist < bestDist - 0.001) {
+            bestDist = dist;
+            bestDir = d;
+          }
+        }
+      }
+
+      while (queue.length > 0) {
+        const curr = queue.shift();
+        for (const d of dirs) {
+          const nx = curr.x + d.dx;
+          const ny = curr.y + d.dy;
+          if (!inBounds(nx, ny) || visited[ny][nx]) continue;
+          if (walls[ny][nx] || blocks[ny][nx] || isEnemyAt(nx, ny, enemy)) continue;
+
+          visited[ny][nx] = true;
+          queue.push({ x: nx, y: ny, firstDir: curr.firstDir });
+
+          const dist = Math.hypot(target.x - nx, target.y - ny);
+          if (dist < bestDist - 0.001) {
+            bestDist = dist;
+            bestDir = curr.firstDir;
+          }
+        }
+      }
+
+      return bestDir;
+    }
+
+    function stepEnemy(enemy) {
+      if (enemy.trapped) return;
+
+      const aliveTargets = players.filter(p => p.connected && p.alive);
+      if (aliveTargets.length === 0) return;
+
+      let target = aliveTargets[0];
+      let minDist = Infinity;
+      for (const p of aliveTargets) {
+        const dist = Math.hypot(p.x - enemy.x, p.y - enemy.y);
+        if (dist < minDist) {
+          minDist = dist;
+          target = p;
+        }
+      }
+
+      const enemyIdx = enemies.indexOf(enemy);
+      const flankOffsets = [
+        { dx: 0, dy: 0 },
+        { dx: 2, dy: 0 },
+        { dx: -2, dy: 0 },
+        { dx: 0, dy: 2 },
+        { dx: 0, dy: -2 }
+      ];
+
+      let chosenDir = null;
+
+      if (minDist > 3.2) {
+        const flank = flankOffsets[enemyIdx % flankOffsets.length];
+        const goalX = Math.max(1, Math.min(GRID_SIZE - 2, target.x + flank.dx));
+        const goalY = Math.max(1, Math.min(GRID_SIZE - 2, target.y + flank.dy));
+        if (!walls[goalY][goalX] && !blocks[goalY][goalX]) {
+          chosenDir = findPathStepBFS(enemy, goalX, goalY);
+        }
+      }
+
+      if (!chosenDir) {
+        chosenDir = findPathStepBFS(enemy, target.x, target.y);
+      }
+
+      if (!chosenDir) {
+        chosenDir = findClosestReachableStep(enemy, target);
+      }
+
+      if (chosenDir) {
+        enemy.dx = chosenDir.dx;
+        enemy.dy = chosenDir.dy;
+        enemy.x += chosenDir.dx;
+        enemy.y += chosenDir.dy;
+
+        for (const p of aliveTargets) {
+          if (p.x === enemy.x && p.y === enemy.y) {
+            eliminatePlayer(p);
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // 7. PARTÍCULAS E RENDERIZAÇÃO NO CANVAS (39x39)
+    // =========================================================================
+    function spawnParticles(gx, gy, color, count = 8) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+        const speed = 1.5 + Math.random() * 2.5;
+        particles.push({
+          x: gx + 0.5,
+          y: gy + 0.5,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 0.4 + Math.random() * 0.2,
+          maxLife: 0.6,
+          color
+        });
+      }
+    }
+
+    let lastTimestamp = 0;
+    function gameLoop(timestamp) {
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000 || 0.016);
+      lastTimestamp = timestamp;
+
+      update(dt);
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    function update(dt) {
+      for (const p of players) {
+        p.renderX += (p.x - p.renderX) * Math.min(1, dt * 20);
+        p.renderY += (p.y - p.renderY) * Math.min(1, dt * 20);
+      }
+
+      let enemyMoved = false;
+      for (const e of enemies) {
+        e.renderX += (e.x - e.renderX) * Math.min(1, dt * 18);
+        e.renderY += (e.y - e.renderY) * Math.min(1, dt * 18);
+
+        if (!e.trapped) {
+          e.angle += e.spinSpeed * dt;
+          if (gameRunning && !levelCompleted && !gameOver && (playMode === 'solo' || localRole === 0)) {
+            e.moveTimer += dt;
+            if (e.moveTimer >= e.moveInterval) {
+              e.moveTimer = 0;
+              stepEnemy(e);
+              enemyMoved = true;
+            }
+          }
+        } else {
+          e.angle += 0.6 * dt;
+        }
+      }
+
+      if (enemyMoved && playMode === 'online' && localRole === 0) {
+        syncRoomState(false);
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const focusIdx = playMode === 'online' ? localRole : 0;
+      const focusPlayer = players[focusIdx] || players[0];
+      const worldPx = GRID_SIZE * tileSize;
+
+      let camX = 0;
+      let camY = 0;
+      if (worldPx > canvas.width && focusPlayer) {
+        const targetCx = (focusPlayer.renderX + 0.5) * tileSize;
+        const targetCy = (focusPlayer.renderY + 0.5) * tileSize;
+        camX = Math.max(0, Math.min(worldPx - canvas.width, targetCx - canvas.width / 2));
+        camY = Math.max(0, Math.min(worldPx - canvas.height, targetCy - canvas.height / 2));
+      } else {
+        camX = (worldPx - canvas.width) / 2;
+        camY = (worldPx - canvas.height) / 2;
+      }
+
+      ctx.save();
+      ctx.translate(-camX, -camY);
+
+      for (let y = 0; y < GRID_SIZE; y++) {
+        for (let x = 0; x < GRID_SIZE; x++) {
+          const px = x * tileSize;
+          const py = y * tileSize;
+          ctx.fillStyle = (x + y) % 2 === 0 ? '#0b1120' : '#111827';
+          ctx.fillRect(px, py, tileSize, tileSize);
+
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+          ctx.lineWidth = 0.5;
+          ctx.strokeRect(px, py, tileSize, tileSize);
+
+          if (walls[y][x]) {
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(px, py, tileSize, tileSize);
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(px + 0.5, py + 0.5, tileSize - 1, tileSize - 1);
+          } else if (blocks[y][x]) {
+            const pad = Math.max(0.8, tileSize * 0.06);
+            const size = tileSize - pad * 2;
+            ctx.fillStyle = '#2563eb';
+            roundRect(ctx, px + pad, py + pad, size, size, Math.max(2, tileSize * 0.22));
+            ctx.fill();
+
+            ctx.fillStyle = 'rgba(147, 197, 253, 0.28)';
+            roundRect(ctx, px + pad + 1, py + pad + 1, size - 2, size * 0.4, Math.max(1.5, tileSize * 0.15));
+            ctx.fill();
+
+            ctx.strokeStyle = '#93c5fd';
+            ctx.lineWidth = 1.1;
+            roundRect(ctx, px + pad + 0.5, py + pad + 0.5, size - 1, size - 1, Math.max(2, tileSize * 0.22));
+            ctx.stroke();
+          }
+        }
+      }
+
+      const aliveTargets = players.filter(p => p.connected && p.alive);
+      for (const e of enemies) {
+        const cx = (e.renderX + 0.5) * tileSize;
+        const cy = (e.renderY + 0.5) * tileSize;
+        const radius = Math.max(4, tileSize * 0.42);
+
+        if (!e.trapped && aliveTargets.length > 0) {
+          let nearest = aliveTargets[0];
+          let minD = Infinity;
+          for (const p of aliveTargets) {
+            const d = Math.hypot(p.renderX - e.renderX, p.renderY - e.renderY);
+            if (d < minD) {
+              minD = d;
+              nearest = p;
+            }
+          }
+          ctx.save();
+          ctx.strokeStyle = 'rgba(244, 63, 94, 0.22)';
+          ctx.setLineDash([3, 4]);
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo((nearest.renderX + 0.5) * tileSize, (nearest.renderY + 0.5) * tileSize);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        if (e.trapped) {
+          ctx.strokeStyle = '#34d399';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, radius + 2, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        ctx.rotate(e.angle);
+        ctx.fillStyle = e.trapped ? '#64748b' : e.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = e.coreColor;
+        ctx.lineWidth = Math.max(1.5, tileSize * 0.11);
+        for (let b = 0; b < 4; b++) {
+          ctx.rotate(Math.PI / 2);
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(radius * 0.85, 0);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      for (const p of players) {
+        if (!p.connected || !p.alive) continue;
+        const cx = (p.renderX + 0.5) * tileSize;
+        const cy = (p.renderY + 0.5) * tileSize;
+        const r = Math.max(5, tileSize * 0.42);
+
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+        ctx.beginPath();
+        ctx.ellipse(0, r * 0.18, r * 0.92, r * 0.58, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = p.color;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = Math.max(1.4, tileSize * 0.08);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 0.92, r * 0.54, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 0.96, r * 0.58, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#fde68a';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = Math.max(1.2, tileSize * 0.07);
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(0, -r * 0.05, r * 0.32, Math.PI * 1.1, Math.PI * 1.9);
+        ctx.fill();
+
+        if (playMode === 'online') {
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `900 ${Math.max(8, Math.floor(tileSize * 0.36))}px Nunito, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(p.name, 0, -r * 0.65);
+        }
+
+        ctx.restore();
+      }
+
+      for (const pt of particles) {
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x * tileSize, pt.y * tileSize, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      ctx.restore();
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    // =========================================================================
+    // 8. CONTROLES PELAS SETAS DIRECIONAIS E TOQUE
+    // =========================================================================
+    document.addEventListener('keydown', (e) => {
+      const key = e.key.toLowerCase();
+      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) {
+        e.preventDefault();
+      }
+
+      if (key === 'r' && document.activeElement?.tagName !== 'INPUT') {
+        restartLevel();
+        return;
+      }
+
+      if (!gameRunning) return;
+
+      const controlledIdx = playMode === 'online' ? localRole : 0;
+
+      if (key === 'arrowup') tryMovePlayer(controlledIdx, 0, -1);
+      else if (key === 'arrowdown') tryMovePlayer(controlledIdx, 0, 1);
+      else if (key === 'arrowleft') tryMovePlayer(controlledIdx, -1, 0);
+      else if (key === 'arrowright') tryMovePlayer(controlledIdx, 1, 0);
+    });
+
+    window.handleTouchMove = function (dx, dy) {
+      if (!gameRunning) return;
+      const controlledIdx = playMode === 'online' ? localRole : 0;
+      tryMovePlayer(controlledIdx, dx, dy);
+    };
+
+    // =========================================================================
+    // 9. INICIALIZAÇÃO
+    // =========================================================================
+    window.onload = async function () {
+      resizeCanvas();
+      renderShirtPicker();
+      selectPlayMode('solo');
+      loadLevel(0, false);
+      requestAnimationFrame(gameLoop);
+      await initFirebase();
+    };
+  </script>
+</body>
+</html>

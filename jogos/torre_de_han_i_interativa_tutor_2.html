@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Torre de Hanói Interativa — Lógica & Recursividade</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Tone.js para efeitos sonoros suaves -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Supabase SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #090d16;
+            color: #f8fafc;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Palco principal das torres */
+        .stage-container {
+            background: radial-gradient(circle at 50% 0%, #1e293b 0%, #0f172a 70%);
+            border: 1px solid #334155;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        }
+
+        /* Coluna / Torre clicável */
+        .peg-zone {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            height: 280px;
+            border-radius: 16px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            padding-bottom: 16px;
+        }
+
+        @media (min-width: 640px) {
+            .peg-zone {
+                height: 330px;
+            }
+        }
+
+        .peg-zone:hover {
+            background-color: rgba(255, 255, 255, 0.03);
+        }
+
+        /* Estados visuais da torre ao selecionar um disco */
+        .peg-valid-target {
+            background: linear-gradient(180deg, rgba(16, 185, 129, 0.04) 0%, rgba(16, 185, 129, 0.16) 100%) !important;
+            box-shadow: inset 0 0 0 2px rgba(16, 185, 129, 0.65), 0 0 20px rgba(16, 185, 129, 0.15);
+        }
+
+        .peg-invalid-target {
+            background: linear-gradient(180deg, rgba(239, 68, 68, 0.02) 0%, rgba(239, 68, 68, 0.1) 100%) !important;
+            box-shadow: inset 0 0 0 2px rgba(239, 68, 68, 0.4);
+        }
+
+        .peg-hint-from {
+            box-shadow: inset 0 0 0 2px rgba(251, 191, 36, 0.8), 0 0 25px rgba(251, 191, 36, 0.2) !important;
+            background: linear-gradient(180deg, rgba(251, 191, 36, 0.05) 0%, rgba(251, 191, 36, 0.15) 100%) !important;
+        }
+
+        .peg-hint-to {
+            box-shadow: inset 0 0 0 2px rgba(56, 189, 248, 0.85), 0 0 25px rgba(56, 189, 248, 0.25) !important;
+            background: linear-gradient(180deg, rgba(56, 189, 248, 0.05) 0%, rgba(56, 189, 248, 0.18) 100%) !important;
+        }
+
+        /* Haste vertical de madeira/metal */
+        .peg-rod {
+            position: absolute;
+            bottom: 16px;
+            width: 12px;
+            height: 215px;
+            border-radius: 999px 999px 0 0;
+            background: linear-gradient(90deg, #475569 0%, #94a3b8 40%, #334155 100%);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        @media (min-width: 640px) {
+            .peg-rod {
+                width: 14px;
+                height: 255px;
+            }
+        }
+
+        /* Base da torre */
+        .peg-base {
+            position: absolute;
+            bottom: 4px;
+            width: 88%;
+            height: 14px;
+            border-radius: 8px;
+            background: linear-gradient(180deg, #64748b 0%, #334155 100%);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.7);
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        /* Pilha de discos */
+        .disks-stack {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            display: flex;
+            flex-direction: column-reverse;
+            align-items: center;
+            gap: 3px;
+            pointer-events: none;
+        }
+
+        /* Disco individual */
+        .hanoi-disk {
+            height: 24px;
+            border-radius: 999px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 0.75rem;
+            color: rgba(255, 255, 255, 0.95);
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.45), inset 0 2px 3px rgba(255, 255, 255, 0.35), inset 0 -2px 4px rgba(0, 0, 0, 0.35);
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+        }
+
+        @media (min-width: 640px) {
+            .hanoi-disk {
+                height: 28px;
+                font-size: 0.8rem;
+            }
+        }
+
+        /* Disco selecionado flutuando no topo */
+        .disk-selected {
+            transform: translateY(-28px) scale(1.04) !important;
+            box-shadow: 0 16px 24px rgba(0, 0, 0, 0.65), 0 0 0 3px #facc15, inset 0 2px 4px rgba(255, 255, 255, 0.5) !important;
+        }
+
+        /* Animação de tremor quando tenta movimento inválido */
+        @keyframes shakeInvalid {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-6px); }
+            40% { transform: translateX(6px); }
+            60% { transform: translateX(-4px); }
+            80% { transform: translateX(4px); }
+        }
+
+        .shake-error {
+            animation: shakeInvalid 0.35s ease;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between bg-[#090d16] text-slate-100">
+
+    <!-- Cabeçalho -->
+    <header class="bg-slate-900/90 backdrop-blur border-b border-slate-800 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-500/20">
+                    <i data-lucide="layers" class="w-6 h-6 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg sm:text-xl tracking-tight text-white flex items-center gap-2">
+                        Torre de Hanói
+                        <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">Educativo</span>
+                    </h1>
+                    <p id="headerXpStatus" class="text-xs text-amber-400 font-medium hidden sm:block">Conclua cada nível (3 a 7 discos) para ganhar XP no Portal</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Botão Regras Básicas -->
+                <button onclick="openRulesModal()" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 font-medium text-sm transition cursor-pointer">
+                    <i data-lucide="book-open" class="w-4 h-4"></i>
+                    <span>Regras & Matemática</span>
+                </button>
+
+                <!-- Botão Som -->
+                <button id="soundToggleBtn" onclick="toggleSound()" title="Alternar Som" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer">
+                    <i id="soundIcon" data-lucide="volume-2" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Coluna Esquerda: Configurações e Tutor Inteligente (3 colunas) -->
+        <aside class="lg:col-span-3 flex flex-col gap-4 order-2 lg:order-1">
+            
+            <!-- Seletor de Quantidade de Discos -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                        <i data-lucide="sliders" class="w-4 h-4 text-amber-400"></i>
+                        Nível (Discos)
+                    </h2>
+                    <span id="diskCountBadge" class="text-xs font-bold px-2 py-0.5 rounded-md bg-slate-800 text-amber-300 border border-slate-700">3 Discos</span>
+                </div>
+
+                <div class="grid grid-cols-5 gap-1.5">
+                    <button onclick="setDiskCount(3)" id="btn-disks-3" class="disk-level-btn py-2 rounded-xl text-sm font-bold border transition cursor-pointer bg-amber-500/20 border-amber-500 text-amber-300 flex flex-col items-center">
+                        <span>3</span>
+                        <span id="xp-tag-3" class="text-[9px] font-semibold text-amber-400">XP</span>
+                    </button>
+                    <button onclick="setDiskCount(4)" id="btn-disks-4" class="disk-level-btn py-2 rounded-xl text-sm font-bold border border-slate-800 bg-slate-800/60 hover:bg-slate-800 text-slate-300 transition cursor-pointer flex flex-col items-center">
+                        <span>4</span>
+                        <span id="xp-tag-4" class="text-[9px] font-semibold text-amber-400">XP</span>
+                    </button>
+                    <button onclick="setDiskCount(5)" id="btn-disks-5" class="disk-level-btn py-2 rounded-xl text-sm font-bold border border-slate-800 bg-slate-800/60 hover:bg-slate-800 text-slate-300 transition cursor-pointer flex flex-col items-center">
+                        <span>5</span>
+                        <span id="xp-tag-5" class="text-[9px] font-semibold text-amber-400">XP</span>
+                    </button>
+                    <button onclick="setDiskCount(6)" id="btn-disks-6" class="disk-level-btn py-2 rounded-xl text-sm font-bold border border-slate-800 bg-slate-800/60 hover:bg-slate-800 text-slate-300 transition cursor-pointer flex flex-col items-center">
+                        <span>6</span>
+                        <span id="xp-tag-6" class="text-[9px] font-semibold text-amber-400">XP</span>
+                    </button>
+                    <button onclick="setDiskCount(7)" id="btn-disks-7" class="disk-level-btn py-2 rounded-xl text-sm font-bold border border-slate-800 bg-slate-800/60 hover:bg-slate-800 text-slate-300 transition cursor-pointer flex flex-col items-center">
+                        <span>7</span>
+                        <span id="xp-tag-7" class="text-[9px] font-semibold text-amber-400">XP</span>
+                    </button>
+                </div>
+
+                <!-- Fórmula Matemática -->
+                <div class="mt-3 p-3 rounded-xl bg-slate-950/70 border border-slate-800 text-xs space-y-1">
+                    <div class="flex items-center justify-between text-slate-400">
+                        <span>Fórmula ideal:</span>
+                        <span class="font-mono-code text-emerald-400 font-bold">2ⁿ - 1</span>
+                    </div>
+                    <div class="flex items-center justify-between text-slate-300">
+                        <span>Mínimo para <strong id="formulaN" class="text-white">3</strong> discos:</span>
+                        <span id="formulaResult" class="font-mono-code font-bold text-amber-300">7 jogadas</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tutor Inteligente & Dicas Visuais -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                        Tutor Recursivo
+                    </h2>
+                    <label class="inline-flex items-center cursor-pointer" title="Destacar torres válidas ao clicar">
+                        <input type="checkbox" id="visualGuidesToggle" checked onchange="renderGame()" class="sr-only peer">
+                        <div class="w-9 h-5 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all relative peer-checked:bg-emerald-500"></div>
+                    </label>
+                </div>
+
+                <div id="tutorFeedbackBox" class="p-3 rounded-xl bg-slate-800/70 border border-slate-700/70 min-h-[105px] flex flex-col justify-center">
+                    <div class="flex items-center gap-2 text-slate-200 font-semibold text-xs mb-1">
+                        <i data-lucide="info" class="w-4 h-4 text-sky-400 flex-shrink-0"></i>
+                        <span id="tutorTitle">Objetivo: Torre C</span>
+                    </div>
+                    <p id="tutorDesc" class="text-xs text-slate-400 leading-relaxed">
+                        Clique na <strong>Torre A</strong> para levantar o disco do topo e veja em verde onde ele pode ser colocado.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="showNextOptimalHint()" id="btnHint" class="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-sky-600/20 hover:bg-sky-600/30 border border-sky-500/40 text-sky-300 text-xs font-semibold transition cursor-pointer">
+                        <i data-lucide="lightbulb" class="w-3.5 h-3.5"></i>
+                        <span>Próximo Passo</span>
+                    </button>
+
+                    <button onclick="toggleAutoSolve()" id="btnAutoSolve" class="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition cursor-pointer">
+                        <i id="autoSolveIcon" data-lucide="play" class="w-3.5 h-3.5"></i>
+                        <span id="autoSolveText">Resolver Auto</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Legenda Visual -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">Guia Visual</h2>
+                <div class="space-y-2 text-xs text-slate-300">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-4 h-4 rounded bg-emerald-500/30 border border-emerald-400 flex-shrink-0"></span>
+                        <span>Torre válida para soltar o disco</span>
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-4 h-4 rounded bg-red-500/20 border border-red-400/60 flex-shrink-0"></span>
+                        <span>Inválida (disco maior sobre menor)</span>
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-4 h-4 rounded bg-amber-400/30 border border-amber-400 flex-shrink-0"></span>
+                        <span>Dica do Tutor (Origem → Destino)</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Coluna Central: Palco das Torres (6 colunas) -->
+        <section class="lg:col-span-6 flex flex-col items-center w-full order-1 lg:order-2">
+            
+            <!-- Placar Superior -->
+            <div class="w-full grid grid-cols-3 gap-2.5 mb-3">
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 text-center shadow">
+                    <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold block">Seus Movimentos</span>
+                    <span id="moveCountDisplay" class="text-xl sm:text-2xl font-extrabold font-mono-code text-white">0</span>
+                </div>
+
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 text-center shadow">
+                    <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold block">Mínimo Ideal</span>
+                    <span id="optimalMovesDisplay" class="text-xl sm:text-2xl font-extrabold font-mono-code text-amber-400">7</span>
+                </div>
+
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 text-center shadow">
+                    <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold block">Tempo</span>
+                    <span id="timerDisplay" class="text-xl sm:text-2xl font-extrabold font-mono-code text-sky-400">00:00</span>
+                </div>
+            </div>
+
+            <!-- Área Interativa das 3 Torres -->
+            <div class="stage-container w-full rounded-2xl p-3 sm:p-5">
+                <div class="grid grid-cols-3 gap-2 sm:gap-4">
+                    
+                    <!-- TORRE A (Origem) -->
+                    <div class="flex flex-col items-center">
+                        <div id="peg-0" onclick="handlePegClick(0)" class="peg-zone w-full">
+                            <div class="peg-rod"></div>
+                            <div id="stack-0" class="disks-stack"></div>
+                            <div class="peg-base"></div>
+                        </div>
+                        <div class="mt-2.5 text-center">
+                            <span class="inline-block px-2.5 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200">Torre A</span>
+                            <span class="block text-[10px] text-slate-500 mt-0.5">Início</span>
+                        </div>
+                    </div>
+
+                    <!-- TORRE B (Auxiliar) -->
+                    <div class="flex flex-col items-center">
+                        <div id="peg-1" onclick="handlePegClick(1)" class="peg-zone w-full">
+                            <div class="peg-rod"></div>
+                            <div id="stack-1" class="disks-stack"></div>
+                            <div class="peg-base"></div>
+                        </div>
+                        <div class="mt-2.5 text-center">
+                            <span class="inline-block px-2.5 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200">Torre B</span>
+                            <span class="block text-[10px] text-slate-500 mt-0.5">Auxiliar</span>
+                        </div>
+                    </div>
+
+                    <!-- TORRE C (Destino) -->
+                    <div class="flex flex-col items-center">
+                        <div id="peg-2" onclick="handlePegClick(2)" class="peg-zone w-full">
+                            <div class="peg-rod"></div>
+                            <div id="stack-2" class="disks-stack"></div>
+                            <div class="peg-base"></div>
+                        </div>
+                        <div class="mt-2.5 text-center">
+                            <span class="inline-block px-2.5 py-0.5 rounded-md bg-emerald-950 border border-emerald-700/60 text-xs font-bold text-emerald-300">Torre C</span>
+                            <span class="block text-[10px] text-emerald-500/80 mt-0.5">Objetivo</span>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Barra de Ações Abaixo do Palco -->
+            <div class="w-full grid grid-cols-2 gap-3 mt-3">
+                <button onclick="resetGame()" class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-sm font-semibold transition cursor-pointer">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    <span>Reiniciar Torre</span>
+                </button>
+                <button id="undoBtn" onclick="undoMove()" disabled class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-sm font-semibold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+                    <i data-lucide="undo-2" class="w-4 h-4"></i>
+                    <span>Desfazer Lance</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Coluna Direita: Algoritmo Recursivo & Histórico (3 colunas) -->
+        <aside class="lg:col-span-3 flex flex-col gap-4 order-3">
+            
+            <!-- Visualizador de Pensamento Recursivo -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-purple-400 mb-2.5 flex items-center gap-2">
+                    <i data-lucide="code-2" class="w-4 h-4"></i>
+                    Lógica Recursiva
+                </h2>
+                <p class="text-xs text-slate-400 mb-2.5 leading-relaxed">
+                    Para mover <strong id="codeN" class="text-white">3</strong> discos de <strong>A</strong> para <strong>C</strong>, dividimos em 3 sub-objetivos:
+                </p>
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 font-mono-code text-[11px] space-y-1.5 text-slate-300">
+                    <div id="step-rec-1" class="p-1.5 rounded bg-slate-900/90 border-l-2 border-sky-400">
+                        1. Mover <span id="subN1" class="text-amber-300 font-bold">2</span> discos: A → B
+                    </div>
+                    <div id="step-rec-2" class="p-1.5 rounded bg-slate-900/90 border-l-2 border-emerald-400">
+                        2. Mover disco <span id="subMax" class="text-emerald-300 font-bold">#3</span>: A → C
+                    </div>
+                    <div id="step-rec-3" class="p-1.5 rounded bg-slate-900/90 border-l-2 border-purple-400">
+                        3. Mover <span id="subN2" class="text-amber-300 font-bold">2</span> discos: B → C
+                    </div>
+                </div>
+            </div>
+
+            <!-- Histórico de Movimentos -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-col h-[235px]">
+                <div class="flex items-center justify-between mb-2.5">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                        <i data-lucide="list-ordered" class="w-4 h-4 text-emerald-400"></i>
+                        Registro de Passos
+                    </h2>
+                    <span id="historyBadge" class="text-xs text-slate-500">0 passos</span>
+                </div>
+
+                <div id="moveHistoryList" class="flex-1 overflow-y-auto space-y-1 text-xs font-mono-code pr-1">
+                    <div class="text-center text-slate-500 py-8 font-sans">
+                        Nenhum disco movido ainda.
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- MODAL 1: REGRAS E MATEMÁTICA DA TORRE DE HANÓI -->
+    <div id="rulesModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
+                        <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-lg text-white">Como Jogar Torre de Hanói</h3>
+                        <p class="text-xs text-slate-400">Regras simples, desafio profundo & XP</p>
+                    </div>
+                </div>
+                <button onclick="closeRulesModal()" class="p-2 rounded-xl hover:bg-slate-800 text-slate-400 hover:text-white transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 overflow-y-auto space-y-4 text-sm text-slate-300 leading-relaxed">
+                <div class="p-4 rounded-xl bg-emerald-950/40 border border-emerald-500/30">
+                    <h4 class="font-bold text-emerald-300 mb-1 flex items-center gap-2">
+                        <i data-lucide="target" class="w-4 h-4"></i> Objetivo do Desafio
+                    </h4>
+                    <p class="text-xs sm:text-sm">
+                        Transferir toda a pilha de discos da <strong>Torre A (Início)</strong> para a <strong>Torre C (Objetivo)</strong>, mantendo a mesma ordem piramidal (do maior na base ao menor no topo).
+                    </p>
+                </div>
+
+                <div class="p-4 rounded-xl bg-amber-950/40 border border-amber-500/30">
+                    <h4 class="font-bold text-amber-300 mb-1 flex items-center gap-2">
+                        <i data-lucide="star" class="w-4 h-4"></i> Pontuação XP no Portal do Aluno
+                    </h4>
+                    <p class="text-xs text-slate-300 leading-relaxed">
+                        • Cada nível (3 a 7 discos) concede <strong>+10 XP</strong> na primeira vez que você o concluir.<br>
+                        • Se concluir no número mínimo ideal de jogadas (<strong>2ⁿ - 1</strong>), você ganha o bônus máximo de <strong>+20 XP</strong>! (O botão "Resolver Auto" serve para estudo e não gera XP).
+                    </p>
+                </div>
+
+                <div class="space-y-2.5">
+                    <h4 class="font-bold text-white text-sm">📜 As 3 Regras de Ouro:</h4>
+                    <div class="p-3 rounded-xl bg-slate-800/70 border border-slate-700 flex items-start gap-3">
+                        <span class="w-6 h-6 rounded-full bg-amber-500/20 text-amber-300 font-bold text-xs flex items-center justify-center flex-shrink-0 mt-0.5">1</span>
+                        <p class="text-xs sm:text-sm">Você só pode mover <strong>um disco por vez</strong>.</p>
+                    </div>
+                    <div class="p-3 rounded-xl bg-slate-800/70 border border-slate-700 flex items-start gap-3">
+                        <span class="w-6 h-6 rounded-full bg-amber-500/20 text-amber-300 font-bold text-xs flex items-center justify-center flex-shrink-0 mt-0.5">2</span>
+                        <p class="text-xs sm:text-sm">Cada movimento consiste em pegar apenas o <strong>disco do topo</strong> de uma torre e colocá-lo no topo de outra torre.</p>
+                    </div>
+                    <div class="p-3 rounded-xl bg-slate-800/70 border border-slate-700 flex items-start gap-3">
+                        <span class="w-6 h-6 rounded-full bg-red-500/20 text-red-300 font-bold text-xs flex items-center justify-center flex-shrink-0 mt-0.5">3</span>
+                        <p class="text-xs sm:text-sm"><strong>Regra Principal:</strong> Um disco maior <strong>nunca</strong> pode ficar em cima de um disco menor!</p>
+                    </div>
+                </div>
+
+                <div class="p-4 rounded-xl bg-sky-950/40 border border-sky-500/30">
+                    <h4 class="font-bold text-sky-300 mb-1 flex items-center gap-2">
+                        <i data-lucide="calculator" class="w-4 h-4"></i> Curiosidade Matemática (2ⁿ - 1)
+                    </h4>
+                    <p class="text-xs text-slate-300">
+                        O número mínimo de movimentos cresce exponencialmente: para <strong>3 discos</strong> são necessários <strong>7 movimentos</strong>; para <strong>4 discos</strong>, <strong>15 movimentos</strong>; para <strong>7 discos</strong>, <strong>127 movimentos</strong>. Segundo a lenda, monges movendo 64 discos de ouro precisariam de <strong>18 quintilhões</strong> de movimentos (cerca de 585 bilhões de anos)!
+                    </p>
+                </div>
+            </div>
+
+            <div class="px-6 py-3.5 border-t border-slate-800 bg-slate-900 flex justify-end">
+                <button onclick="closeRulesModal()" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition cursor-pointer">
+                    Entendi, começar!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: VITÓRIA -->
+    <div id="victoryModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-md w-full text-center shadow-2xl space-y-4">
+            <div class="w-16 h-16 rounded-2xl bg-emerald-500/20 text-emerald-400 mx-auto flex items-center justify-center text-3xl shadow-lg">
+                🏆
+            </div>
+            <div>
+                <h3 class="font-extrabold text-2xl text-white">Torre Concluída!</h3>
+                <p id="victorySubtitle" class="text-sm text-slate-300 mt-1">Você resolveu o desafio com maestria!</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 bg-slate-950/80 p-3.5 rounded-xl border border-slate-800 text-xs">
+                <div>
+                    <span class="text-slate-400 block">Seus Movimentos</span>
+                    <strong id="vicMoves" class="text-lg font-mono-code text-white">7</strong>
+                </div>
+                <div>
+                    <span class="text-slate-400 block">Mínimo Ideal</span>
+                    <strong id="vicOptimal" class="text-lg font-mono-code text-amber-400">7</strong>
+                </div>
+            </div>
+
+            <div class="pt-2 flex gap-2.5">
+                <button onclick="closeVictoryModal(); resetGame();" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm transition cursor-pointer">
+                    Repetir Nível
+                </button>
+                <button id="nextLevelBtn" onclick="nextLevel()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition cursor-pointer">
+                    Próximo Nível (+1)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast de Notificação -->
+    <div id="toastNotification" class="fixed bottom-5 right-5 z-50 hidden bg-slate-800 border border-slate-700 text-white px-4 py-3 rounded-xl shadow-2xl text-sm flex items-center gap-2.5">
+        <i data-lucide="alert-circle" class="w-4 h-4 text-amber-400"></i>
+        <span id="toastMessage">Mensagem</span>
+    </div>
+
+    <script>
+        // ==========================================
+        // 0. PONTE SUPABASE & XP DO PORTAL DO ALUNO
+        // ==========================================
+        const SUPABASE_URL = 'https://iivgusjzerzqrdgctcvo.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_QgFJOBIf2zlBdKMLUZDr-w_yCQ0VXWI';
+        const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        const PortalBridge = (() => {
+            const params = new URLSearchParams(window.location.search);
+            const alunoId = (params.get('id') || '').trim();
+            const localKey = `portal_conquistas_${alunoId || 'guest'}`;
+
+            function getCache() {
+                try { return JSON.parse(localStorage.getItem(localKey) || '{}'); } catch { return {}; }
+            }
+            function setCache(d) {
+                try { localStorage.setItem(localKey, JSON.stringify(d)); } catch {}
+            }
+
+            async function getRegistro(jogoId, chaveModo) {
+                const cache = getCache();
+                const k = `${jogoId}:${chaveModo}`;
+                if (sb && alunoId) {
+                    const { data } = await sb.from('jogo_conquistas').select('*')
+                        .eq('aluno_id', alunoId).eq('jogo_id', jogoId).eq('chave_modo', chaveModo).maybeSingle();
+                    if (data) { cache[k] = data; setCache(cache); return data; }
+                }
+                return cache[k] || null;
+            }
+
+            async function salvarRegistro(jogoId, chaveModo, payload) {
+                const cache = getCache();
+                const k = `${jogoId}:${chaveModo}`;
+                const reg = {
+                    aluno_id: alunoId || 'guest',
+                    jogo_id: jogoId,
+                    chave_modo: chaveModo,
+                    ...payload,
+                    atualizado_em: new Date().toISOString()
+                };
+                cache[k] = reg;
+                setCache(cache);
+                if (sb && alunoId) {
+                    await sb.from('jogo_conquistas').upsert(reg, { onConflict: 'aluno_id,jogo_id,chave_modo' });
+                }
+            }
+
+            function enviarXP(jogoId, xp, detalhe) {
+                window.parent?.postMessage({ tipo: 'JOGO_XP', jogoId, xp, detalhe }, '*');
+            }
+
+            return {
+                getRegistro,
+                async avaliarVitoriaHanoi({ numDiscos, movimentos, minimoIdeal, usouAuto }) {
+                    if (usouAuto) {
+                        return 'Demonstração concluída! Resolva manualmente para conquistar XP.';
+                    }
+                    const chaveModo = `discos_${numDiscos}`;
+                    const perfeito = movimentos === minimoIdeal;
+                    const anterior = await getRegistro('hanoi', chaveModo);
+
+                    if (anterior && anterior.concluido) {
+                        if (perfeito && !anterior.perfeito) {
+                            await salvarRegistro('hanoi', chaveModo, { concluido: true, perfeito: true, melhor_movimentos: movimentos });
+                            enviarXP('hanoi', 10, `Torre de Hanói (${numDiscos} discos): atingiu perfeição (${movimentos} lances)`);
+                            return `✨ Recorde perfeito (${movimentos} lances) atingido! +10 XP de bônus conquistados!`;
+                        }
+                        return perfeito
+                            ? 'Perfeito! Você já conquistou o XP máximo deste nível. Avance para mais discos!'
+                            : `Você já recebeu o XP deste nível. Tente bater o mínimo de ${minimoIdeal} jogadas para +10 XP bônus!`;
+                    }
+
+                    const xpGanho = perfeito ? 20 : 10;
+                    await salvarRegistro('hanoi', chaveModo, { concluido: true, perfeito, melhor_movimentos: movimentos });
+                    enviarXP('hanoi', xpGanho, `Torre de Hanói (${numDiscos} discos) concluída${perfeito ? ' com perfeição' : ''}`);
+                    return perfeito
+                        ? `🏆 Perfeição absoluta (${movimentos} jogadas)! +20 XP conquistados!`
+                        : `🎉 Nível de ${numDiscos} discos concluído! +10 XP conquistados! (Faça em ${minimoIdeal} para +10 XP bônus)`;
+                }
+            };
+        })();
+
+        // ==========================================
+        // 1. CONFIGURAÇÃO E CORES DOS DISCOS
+        // ==========================================
+        const DISK_STYLES = {
+            1: { bg: 'linear-gradient(135deg, #f43f5e 0%, #be123c 100%)', widthPct: 30 },
+            2: { bg: 'linear-gradient(135deg, #f97316 0%, #c2410c 100%)', widthPct: 40 },
+            3: { bg: 'linear-gradient(135deg, #eab308 0%, #a16207 100%)', widthPct: 50 },
+            4: { bg: 'linear-gradient(135deg, #22c55e 0%, #15803d 100%)', widthPct: 60 },
+            5: { bg: 'linear-gradient(135deg, #06b6d4 0%, #0e7490 100%)', widthPct: 70 },
+            6: { bg: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)', widthPct: 80 },
+            7: { bg: 'linear-gradient(135deg, #a855f7 0%, #6b21a8 100%)', widthPct: 90 }
+        };
+
+        const PEG_NAMES = ['A', 'B', 'C'];
+
+        // ==========================================
+        // 2. ESTADO DO JOGO
+        // ==========================================
+        let numDisks = 3;
+        let pegs = [[], [], []]; // Cada array guarda números do maior (base) ao menor (topo)
+        let selectedPeg = null; // Índice 0, 1 ou 2
+        let moveCount = 0;
+        let moveHistory = []; // { from, to, disk }
+        let hintMove = null; // { from, to }
+        let soundEnabled = true;
+        let usedAutoSolve = false;
+
+        // Cronômetro
+        let secondsElapsed = 0;
+        let timerInterval = null;
+        let timerStarted = false;
+
+        // Solucionador Automático
+        let autoSolveQueue = [];
+        let autoSolveTimer = null;
+        let isAutoSolving = false;
+
+        async function refreshLevelBadges() {
+            for (let d = 3; d <= 7; d++) {
+                const reg = await PortalBridge.getRegistro('hanoi', `discos_${d}`);
+                const tag = document.getElementById(`xp-tag-${d}`);
+                if (!tag) continue;
+                if (reg?.perfeito) {
+                    tag.textContent = '★ 20XP';
+                    tag.className = 'text-[9px] font-bold text-emerald-400';
+                } else if (reg?.concluido) {
+                    tag.textContent = '✔ 10XP';
+                    tag.className = 'text-[9px] font-bold text-sky-400';
+                } else {
+                    tag.textContent = 'XP';
+                    tag.className = 'text-[9px] font-semibold text-amber-400';
+                }
+            }
+        }
+
+        // ==========================================
+        // 3. ÁUDIO COM TONE.JS
+        // ==========================================
+        let synth = null;
+        function playSound(type, diskSize = 3) {
+            if (!soundEnabled) return;
+            try {
+                if (!synth) {
+                    synth = new Tone.Synth({
+                        oscillator: { type: 'sine' },
+                        envelope: { attack: 0.01, decay: 0.12, sustain: 0, release: 0.08 }
+                    }).toDestination();
+                }
+                if (Tone.context.state !== 'running') Tone.start();
+
+                const notes = ['C4', 'D4', 'E4', 'G4', 'A4', 'C5', 'D5', 'E5'];
+                const note = notes[Math.max(0, Math.min(notes.length - 1, 8 - diskSize))];
+
+                if (type === 'select') synth.triggerAttackRelease('G4', '32n');
+                else if (type === 'move') synth.triggerAttackRelease(note, '16n');
+                else if (type === 'error') synth.triggerAttackRelease('F2', '16n');
+                else if (type === 'win') {
+                    synth.triggerAttackRelease('C5', '16n');
+                    setTimeout(() => synth.triggerAttackRelease('E5', '16n'), 120);
+                    setTimeout(() => synth.triggerAttackRelease('G5', '16n'), 240);
+                    setTimeout(() => synth.triggerAttackRelease('C6', '8n'), 360);
+                }
+            } catch (e) {}
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('soundIcon');
+            icon.setAttribute('data-lucide', soundEnabled ? 'volume-2' : 'volume-x');
+            lucide.createIcons();
+            showToast(soundEnabled ? 'Som ativado' : 'Som silenciado');
+        }
+
+        // ==========================================
+        // 4. CONTROLE DO JOGO E MOVIMENTOS
+        // ==========================================
+        function setDiskCount(n) {
+            stopAutoSolve();
+            numDisks = n;
+
+            document.querySelectorAll('.disk-level-btn').forEach(btn => {
+                btn.className = 'disk-level-btn py-2 rounded-xl text-sm font-bold border border-slate-800 bg-slate-800/60 hover:bg-slate-800 text-slate-300 transition cursor-pointer flex flex-col items-center';
+            });
+            const active = document.getElementById(`btn-disks-${n}`);
+            if (active) {
+                active.className = 'disk-level-btn py-2 rounded-xl text-sm font-bold border transition cursor-pointer bg-amber-500/20 border-amber-500 text-amber-300 flex flex-col items-center';
+            }
+
+            resetGame();
+        }
+
+        function resetGame() {
+            stopAutoSolve();
+            pegs = [[], [], []];
+            for (let d = numDisks; d >= 1; d--) {
+                pegs[0].push(d);
+            }
+            selectedPeg = null;
+            moveCount = 0;
+            moveHistory = [];
+            hintMove = null;
+            usedAutoSolve = false;
+
+            resetTimer();
+            updateMathPanel();
+            refreshLevelBadges();
+            updateTutor('Objetivo: Torre C', 'Clique na Torre A para levantar o disco do topo e veja em verde onde ele pode ser colocado.');
+            renderGame();
+        }
+
+        function canPlaceDisk(disk, targetPegIndex) {
+            const targetStack = pegs[targetPegIndex];
+            if (targetStack.length === 0) return true;
+            const topDisk = targetStack[targetStack.length - 1];
+            return disk < topDisk;
+        }
+
+        function handlePegClick(pegIndex) {
+            if (isAutoSolving) return;
+
+            if (selectedPeg === null) {
+                if (pegs[pegIndex].length === 0) {
+                    showToast(`A Torre ${PEG_NAMES[pegIndex]} está vazia!`);
+                    return;
+                }
+                selectedPeg = pegIndex;
+                hintMove = null;
+                const disk = pegs[pegIndex][pegs[pegIndex].length - 1];
+                playSound('select', disk);
+                updateTutor(
+                    `Disco #${disk} selecionado (Torre ${PEG_NAMES[pegIndex]})`,
+                    `Clique em uma torre destacada em verde para mover o Disco #${disk}, ou clique novamente na Torre ${PEG_NAMES[pegIndex]} para soltá-lo.`
+                );
+                renderGame();
+                return;
+            }
+
+            if (selectedPeg === pegIndex) {
+                selectedPeg = null;
+                updateTutor('Seleção cancelada', 'Escolha qualquer torre com discos para continuar.');
+                renderGame();
+                return;
+            }
+
+            const movingDisk = pegs[selectedPeg][pegs[selectedPeg].length - 1];
+            if (canPlaceDisk(movingDisk, pegIndex)) {
+                executeMove(selectedPeg, pegIndex);
+            } else {
+                playSound('error');
+                const pegEl = document.getElementById(`peg-${pegIndex}`);
+                pegEl.classList.remove('shake-error');
+                void pegEl.offsetWidth;
+                pegEl.classList.add('shake-error');
+
+                const targetTop = pegs[pegIndex][pegs[pegIndex].length - 1];
+                showToast(`Inválido! O Disco #${movingDisk} é maior que o Disco #${targetTop}.`);
+                updateTutor(
+                    '⚠️ Regra de Ouro Violada',
+                    `Você não pode colocar o Disco #${movingDisk} sobre o Disco #${targetTop}, pois ele é maior.`
+                );
+            }
+        }
+
+        function executeMove(fromPeg, toPeg) {
+            if (!timerStarted) startTimer();
+
+            const disk = pegs[fromPeg].pop();
+            pegs[toPeg].push(disk);
+            moveCount++;
+            moveHistory.push({ from: fromPeg, to: toPeg, disk });
+            selectedPeg = null;
+            hintMove = null;
+
+            playSound('move', disk);
+            renderGame();
+
+            if (pegs[2].length === numDisks) {
+                stopTimer();
+                stopAutoSolve();
+                playSound('win');
+                setTimeout(openVictoryModal, 350);
+            } else {
+                const remaining = numDisks - pegs[2].length;
+                updateTutor(
+                    `Disco #${disk}: Torre ${PEG_NAMES[fromPeg]} → ${PEG_NAMES[toPeg]}`,
+                    `Ótimo! Faltam ${remaining} disco(s) para completar a Torre C.`
+                );
+            }
+        }
+
+        function undoMove() {
+            if (moveHistory.length === 0 || isAutoSolving) return;
+            const last = moveHistory.pop();
+            const disk = pegs[last.to].pop();
+            pegs[last.from].push(disk);
+            moveCount = Math.max(0, moveCount - 1);
+            selectedPeg = null;
+            hintMove = null;
+
+            playSound('select', disk);
+            updateTutor('Movimento desfeito', `O Disco #${disk} voltou para a Torre ${PEG_NAMES[last.from]}.`);
+            renderGame();
+        }
+
+        // ==========================================
+        // 5. ALGORITMO SOLUCIONADOR E TUTOR RECURSIVO
+        // ==========================================
+        function computeOptimalPathFromCurrentState() {
+            const pos = {};
+            for (let p = 0; p < 3; p++) {
+                for (const d of pegs[p]) pos[d] = p;
+            }
+
+            const moves = [];
+            function moveDiskTo(disk, target) {
+                const current = pos[disk];
+                if (current === target) return;
+                const aux = 3 - current - target;
+
+                for (let smaller = disk - 1; smaller >= 1; smaller--) {
+                    moveDiskTo(smaller, aux);
+                }
+
+                moves.push({ from: current, to: target, disk });
+                pos[disk] = target;
+            }
+
+            for (let d = numDisks; d >= 1; d--) {
+                moveDiskTo(d, 2);
+            }
+
+            return moves;
+        }
+
+        function showNextOptimalHint() {
+            if (pegs[2].length === numDisks) return;
+            stopAutoSolve();
+            selectedPeg = null;
+
+            const path = computeOptimalPathFromCurrentState();
+            if (path.length > 0) {
+                const next = path[0];
+                hintMove = { from: next.from, to: next.to };
+                playSound('select', next.disk);
+                updateTutor(
+                    `💡 Dica do Tutor: Mova o Disco #${next.disk}`,
+                    `Tire o Disco #${next.disk} da Torre ${PEG_NAMES[next.from]} (amarelo) e coloque na Torre ${PEG_NAMES[next.to]} (azul).`
+                );
+                renderGame();
+            }
+        }
+
+        function toggleAutoSolve() {
+            if (isAutoSolving) {
+                stopAutoSolve();
+                updateTutor('Demonstração pausada', 'Você pode continuar jogando manualmente de onde parou.');
+                return;
+            }
+
+            if (pegs[2].length === numDisks) {
+                resetGame();
+            }
+
+            usedAutoSolve = true;
+            selectedPeg = null;
+            hintMove = null;
+            autoSolveQueue = computeOptimalPathFromCurrentState();
+
+            if (autoSolveQueue.length === 0) return;
+
+            isAutoSolving = true;
+            document.getElementById('autoSolveText').textContent = 'Pausar';
+            document.getElementById('autoSolveIcon').setAttribute('data-lucide', 'pause');
+            lucide.createIcons();
+
+            const stepInterval = numDisks >= 6 ? 320 : 520;
+            autoSolveTimer = setInterval(() => {
+                if (autoSolveQueue.length === 0) {
+                    stopAutoSolve();
+                    return;
+                }
+                const next = autoSolveQueue.shift();
+                executeMove(next.from, next.to);
+            }, stepInterval);
+        }
+
+        function stopAutoSolve() {
+            isAutoSolving = false;
+            if (autoSolveTimer) {
+                clearInterval(autoSolveTimer);
+                autoSolveTimer = null;
+            }
+            const txt = document.getElementById('autoSolveText');
+            const ico = document.getElementById('autoSolveIcon');
+            if (txt) txt.textContent = 'Resolver Auto';
+            if (ico) {
+                ico.setAttribute('data-lucide', 'play');
+                lucide.createIcons();
+            }
+            const undoBtn = document.getElementById('undoBtn');
+            if (undoBtn) undoBtn.disabled = (moveHistory.length === 0);
+        }
+
+        // ==========================================
+        // 6. RENDERIZAÇÃO DA INTERFACE
+        // ==========================================
+        function renderGame() {
+            const guidesEnabled = document.getElementById('visualGuidesToggle').checked;
+            const movingDisk = selectedPeg !== null ? pegs[selectedPeg][pegs[selectedPeg].length - 1] : null;
+
+            for (let p = 0; p < 3; p++) {
+                const pegEl = document.getElementById(`peg-${p}`);
+                const stackEl = document.getElementById(`stack-${p}`);
+
+                pegEl.classList.remove('peg-valid-target', 'peg-invalid-target', 'peg-hint-from', 'peg-hint-to');
+
+                if (selectedPeg !== null && p !== selectedPeg && guidesEnabled) {
+                    if (canPlaceDisk(movingDisk, p)) {
+                        pegEl.classList.add('peg-valid-target');
+                    } else {
+                        pegEl.classList.add('peg-invalid-target');
+                    }
+                }
+
+                if (hintMove) {
+                    if (hintMove.from === p) pegEl.classList.add('peg-hint-from');
+                    if (hintMove.to === p) pegEl.classList.add('peg-hint-to');
+                }
+
+                stackEl.innerHTML = '';
+                pegs[p].forEach((diskSize, idx) => {
+                    const isTop = idx === pegs[p].length - 1;
+                    const isSelected = (selectedPeg === p && isTop);
+                    const style = DISK_STYLES[diskSize];
+
+                    const diskDiv = document.createElement('div');
+                    diskDiv.className = `hanoi-disk ${isSelected ? 'disk-selected' : ''}`;
+                    diskDiv.style.width = `${style.widthPct}%`;
+                    diskDiv.style.background = style.bg;
+                    diskDiv.textContent = diskSize;
+                    stackEl.appendChild(diskDiv);
+                });
+            }
+
+            document.getElementById('moveCountDisplay').textContent = moveCount;
+            document.getElementById('undoBtn').disabled = (moveHistory.length === 0 || isAutoSolving);
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const list = document.getElementById('moveHistoryList');
+            const badge = document.getElementById('historyBadge');
+            badge.textContent = `${moveHistory.length} passos`;
+
+            if (moveHistory.length === 0) {
+                list.innerHTML = `<div class="text-center text-slate-500 py-8 font-sans">Nenhum disco movido ainda.</div>`;
+                return;
+            }
+
+            list.innerHTML = moveHistory.map((m, i) => `
+                <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-800/50 text-slate-300">
+                    <span class="text-slate-500">#${i + 1}</span>
+                    <span>Disco <strong class="text-white">${m.disk}</strong></span>
+                    <span class="text-emerald-400 font-bold">${PEG_NAMES[m.from]} → ${PEG_NAMES[m.to]}</span>
+                </div>
+            `).join('');
+            list.scrollTop = list.scrollHeight;
+        }
+
+        function updateMathPanel() {
+            const optimal = Math.pow(2, numDisks) - 1;
+            document.getElementById('diskCountBadge').textContent = `${numDisks} Discos`;
+            document.getElementById('formulaN').textContent = numDisks;
+            document.getElementById('formulaResult').textContent = `${optimal} jogadas`;
+            document.getElementById('optimalMovesDisplay').textContent = optimal;
+
+            document.getElementById('codeN').textContent = numDisks;
+            document.getElementById('subN1').textContent = numDisks - 1;
+            document.getElementById('subMax').textContent = `#${numDisks}`;
+            document.getElementById('subN2').textContent = numDisks - 1;
+        }
+
+        function updateTutor(title, desc) {
+            document.getElementById('tutorTitle').textContent = title;
+            document.getElementById('tutorDesc').innerHTML = desc;
+        }
+
+        // ==========================================
+        // 7. CRONÔMETRO, MODAIS E UTILITÁRIOS
+        // ==========================================
+        function startTimer() {
+            if (timerStarted) return;
+            timerStarted = true;
+            timerInterval = setInterval(() => {
+                secondsElapsed++;
+                const mins = String(Math.floor(secondsElapsed / 60)).padStart(2, '0');
+                const secs = String(secondsElapsed % 60).padStart(2, '0');
+                document.getElementById('timerDisplay').textContent = `${mins}:${secs}`;
+            }, 1000);
+        }
+
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        function resetTimer() {
+            stopTimer();
+            secondsElapsed = 0;
+            timerStarted = false;
+            document.getElementById('timerDisplay').textContent = '00:00';
+        }
+
+        function openRulesModal() {
+            document.getElementById('rulesModal').classList.remove('hidden');
+        }
+        function closeRulesModal() {
+            document.getElementById('rulesModal').classList.add('hidden');
+        }
+
+        async function openVictoryModal() {
+            const optimal = Math.pow(2, numDisks) - 1;
+            document.getElementById('vicMoves').textContent = moveCount;
+            document.getElementById('vicOptimal').textContent = optimal;
+
+            const sub = document.getElementById('victorySubtitle');
+            sub.textContent = await PortalBridge.avaliarVitoriaHanoi({
+                numDiscos: numDisks,
+                movimentos: moveCount,
+                minimoIdeal: optimal,
+                usouAuto: usedAutoSolve
+            });
+            refreshLevelBadges();
+
+            const nextBtn = document.getElementById('nextLevelBtn');
+            if (numDisks >= 7) {
+                nextBtn.classList.add('hidden');
+            } else {
+                nextBtn.classList.remove('hidden');
+            }
+
+            document.getElementById('victoryModal').classList.remove('hidden');
+        }
+
+        function closeVictoryModal() {
+            document.getElementById('victoryModal').classList.add('hidden');
+        }
+
+        function nextLevel() {
+            closeVictoryModal();
+            if (numDisks < 7) {
+                setDiskCount(numDisks + 1);
+            }
+        }
+
+        let toastTimeout = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toastNotification');
+            document.getElementById('toastMessage').textContent = msg;
+            toast.classList.remove('hidden');
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => toast.classList.add('hidden'), 3000);
+        }
+
+        // Fechamento de modais com clique fora ou tecla Escape
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeRulesModal();
+                closeVictoryModal();
+            }
+        });
+        ['rulesModal', 'victoryModal'].forEach(id => {
+            const modal = document.getElementById(id);
+            if (modal) {
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) {
+                        if (id === 'rulesModal') closeRulesModal();
+                        if (id === 'victoryModal') closeVictoryModal();
+                    }
+                });
+            }
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            resetGame();
+        });
+    </script>
+</body>
+</html>

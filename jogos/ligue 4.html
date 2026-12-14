@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lig 4 - Conecta 4 Online & IA</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Orbitron & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Orbitron:wght@600;700;900&display=swap" rel="stylesheet">
+    <!-- Supabase SDK (Ponte de XP & Conquistas do Portal) -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Orbitron', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #060913;
+            color: #e2e8f0;
+            user-select: none;
+            overflow-x: hidden;
+        }
+
+        .arena-bg {
+            background:
+                radial-gradient(circle at 18% 20%, rgba(239, 68, 68, 0.08) 0%, transparent 45%),
+                radial-gradient(circle at 82% 80%, rgba(250, 204, 21, 0.08) 0%, transparent 45%),
+                radial-gradient(circle at 50% 50%, rgba(15, 23, 42, 0.92) 0%, #060913 100%);
+        }
+
+        .glass-panel {
+            background: rgba(13, 19, 36, 0.82);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(148, 163, 184, 0.15);
+            box-shadow: 0 10px 35px rgba(0, 0, 0, 0.5);
+        }
+
+        .glass-panel-bright {
+            background: rgba(20, 30, 56, 0.9);
+            backdrop-filter: blur(14px);
+            border: 1px solid rgba(56, 189, 248, 0.28);
+        }
+
+        .btn-game {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .btn-game:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+        }
+        .btn-game:active:not(:disabled) {
+            transform: translateY(0px);
+        }
+
+        /* Tabuleiro estilo clássico azul metálico 3D */
+        .board-frame {
+            background: linear-gradient(145deg, #1d4ed8 0%, #1e3a8a 55%, #172554 100%);
+            box-shadow:
+                0 20px 50px rgba(0, 0, 0, 0.7),
+                inset 0 2px 4px rgba(147, 197, 253, 0.45),
+                inset 0 -4px 8px rgba(15, 23, 42, 0.8);
+            border: 2px solid rgba(96, 165, 250, 0.4);
+        }
+
+        .board-cell-hole {
+            background: radial-gradient(circle at 35% 35%, #060913 0%, #0b1120 75%, #1e293b 100%);
+            box-shadow:
+                inset 0 4px 8px rgba(0, 0, 0, 0.85),
+                0 1px 1px rgba(147, 197, 253, 0.35);
+        }
+
+        .disc-red {
+            background: radial-gradient(circle at 32% 30%, #fca5a5 0%, #ef4444 35%, #b91c1c 80%, #7f1d1d 100%);
+            box-shadow:
+                inset 0 2px 4px rgba(255, 255, 255, 0.45),
+                inset 0 -3px 6px rgba(69, 10, 10, 0.75),
+                0 3px 8px rgba(0, 0, 0, 0.55);
+        }
+
+        .disc-yellow {
+            background: radial-gradient(circle at 32% 30%, #fef08a 0%, #facc15 38%, #ca8a04 82%, #713f12 100%);
+            box-shadow:
+                inset 0 2px 4px rgba(255, 255, 255, 0.55),
+                inset 0 -3px 6px rgba(66, 32, 6, 0.7),
+                0 3px 8px rgba(0, 0, 0, 0.55);
+        }
+
+        @keyframes dropBounce {
+            0% { transform: translateY(var(--drop-start, -260px)); }
+            72% { transform: translateY(0px); }
+            86% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+
+        .animate-disc-drop {
+            animation: dropBounce 0.36s cubic-bezier(0.25, 0.8, 0.4, 1) forwards;
+        }
+
+        @keyframes winPulse {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 0 3px #ffffff, 0 0 22px #38bdf8; }
+            50% { transform: scale(1.08); box-shadow: 0 0 0 4px #ffffff, 0 0 34px #38bdf8; }
+        }
+
+        .disc-winner {
+            animation: winPulse 1s infinite ease-in-out;
+            z-index: 10;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(9, 13, 26, 0.6); }
+        ::-webkit-scrollbar-thumb { background: rgba(71, 85, 105, 0.6); border-radius: 999px; }
+    </style>
+</head>
+<body class="arena-bg min-h-screen flex flex-col font-sans antialiased">
+
+    <!-- Notificações Toast -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+    <!-- ===================================================================== -->
+    <!-- TELA 1: LOBBY / MENU PRINCIPAL                                        -->
+    <!-- ===================================================================== -->
+    <div id="screen-lobby" class="flex-1 flex items-center justify-center p-4 sm:p-6">
+        <div class="glass-panel rounded-2xl max-w-3xl w-full p-6 sm:p-8 border border-sky-500/20 relative overflow-hidden">
+            <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-rose-500 via-amber-400 to-sky-400 opacity-85"></div>
+
+            <!-- Cabeçalho -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7">
+                <div>
+                    <div class="flex items-center gap-3 flex-wrap">
+                        <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-rose-500/25 to-amber-500/25 border border-amber-400/40 flex items-center justify-center shadow-lg">
+                            <div class="grid grid-cols-2 gap-1">
+                                <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                                <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                            </div>
+                        </div>
+                        <h1 class="font-display text-2xl sm:text-4xl font-black tracking-wider bg-gradient-to-r from-rose-400 via-amber-300 to-sky-300 bg-clip-text text-transparent">
+                            LIG 4
+                        </h1>
+                        <span id="portal-wins-badge" class="hidden text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                            🏆 0 Vitórias no Portal
+                        </span>
+                    </div>
+                    <p class="text-slate-400 text-sm mt-1">Conecta 4 • Estratégia Clássica em Linha, Coluna ou Diagonal</p>
+                </div>
+
+                <div class="flex items-center gap-2 self-start sm:self-center">
+                    <button id="btn-rules" class="px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-medium border border-slate-700 transition">
+                        Regras
+                    </button>
+                    <button id="btn-mute-lobby" class="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700 transition" title="Alternar Áudio">
+                        <span class="sound-icon">🔊</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Nome do Jogador -->
+            <div class="mb-6 bg-slate-900/65 p-4 rounded-xl border border-slate-800">
+                <label for="player-name-input" class="block text-xs font-semibold uppercase tracking-wider text-sky-400 mb-1.5">Seu Nome de Jogador</label>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input type="text" id="player-name-input" maxlength="18" placeholder="Ex: Estrategista"
+                        class="flex-1 bg-slate-950/80 border border-slate-700 focus:border-sky-400 rounded-xl px-4 py-2.5 text-white placeholder-slate-500 outline-none transition">
+                    <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-400">
+                        <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse" id="conn-dot"></span>
+                        <span id="conn-text">Conectando ao servidor...</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Abas de Modo -->
+            <div class="grid grid-cols-3 gap-2 p-1.5 bg-slate-950/85 rounded-xl border border-slate-800 mb-6">
+                <button data-tab="solo" class="lobby-tab active py-2.5 px-3 rounded-lg font-semibold text-xs sm:text-sm transition bg-sky-600 text-white shadow-lg">
+                    🤖 Solo vs IA
+                </button>
+                <button data-tab="online" class="lobby-tab py-2.5 px-3 rounded-lg font-semibold text-xs sm:text-sm transition text-slate-400 hover:text-white">
+                    🌐 Online
+                </button>
+                <button data-tab="local" class="lobby-tab py-2.5 px-3 rounded-lg font-semibold text-xs sm:text-sm transition text-slate-400 hover:text-white">
+                    👥 2 Jogadores
+                </button>
+            </div>
+
+            <!-- TAB 1: SOLO VS IA -->
+            <div id="tab-solo" class="tab-content space-y-5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="bg-slate-900/60 p-4 rounded-xl border border-slate-800">
+                        <label class="block text-xs font-semibold text-slate-400 uppercase mb-2">Dificuldade da IA</label>
+                        <select id="solo-diff" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none focus:border-sky-400">
+                            <option value="easy">Recruta (Fácil)</option>
+                            <option value="medium" selected>Estrategista (Médio)</option>
+                            <option value="hard">Grão-Mestre (Difícil)</option>
+                        </select>
+                    </div>
+                    <div class="bg-slate-900/60 p-4 rounded-xl border border-slate-800">
+                        <label class="block text-xs font-semibold text-slate-400 uppercase mb-2">Sua Cor de Ficha</label>
+                        <select id="solo-color" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none focus:border-sky-400">
+                            <option value="1" selected>🔴 Vermelho (Começa jogando)</option>
+                            <option value="2">🟡 Amarelo (Segundo a jogar)</option>
+                        </select>
+                    </div>
+                </div>
+                <button id="btn-start-solo" class="btn-game w-full py-3.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-display font-bold tracking-wider text-sm sm:text-base shadow-lg shadow-sky-500/25">
+                    INICIAR PARTIDA CONTRA IA
+                </button>
+            </div>
+
+            <!-- TAB 2: MULTIPLAYER ONLINE -->
+            <div id="tab-online" class="tab-content hidden space-y-5">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div class="bg-slate-900/60 p-5 rounded-xl border border-slate-800 flex flex-col justify-between space-y-4">
+                        <div>
+                            <h3 class="font-display font-bold text-emerald-400 text-sm uppercase tracking-wider mb-2">Criar Nova Sala</h3>
+                            <p class="text-xs text-slate-400 leading-relaxed">
+                                Crie uma sala privada e compartilhe o código gerado com seu oponente para jogar em tempo real.
+                            </p>
+                        </div>
+                        <button id="btn-create-room" class="btn-game w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-display font-bold text-xs sm:text-sm tracking-wider">
+                            + CRIAR SALA ONLINE
+                        </button>
+                    </div>
+
+                    <div class="bg-slate-900/60 p-5 rounded-xl border border-slate-800 flex flex-col justify-between space-y-4">
+                        <div>
+                            <h3 class="font-display font-bold text-purple-400 text-sm uppercase tracking-wider mb-2">Entrar com Código</h3>
+                            <input type="text" id="room-code-input" placeholder="EX: LIG4-42" maxlength="12"
+                                class="w-full bg-slate-950 border border-slate-700 focus:border-purple-400 rounded-xl px-4 py-2.5 text-center font-mono text-lg uppercase tracking-widest text-white outline-none">
+                        </div>
+                        <button id="btn-join-room" class="btn-game w-full py-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-display font-bold text-xs sm:text-sm tracking-wider">
+                            ENTRAR NA SALA
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: LOCAL 2 JOGADORES -->
+            <div id="tab-local" class="tab-content hidden space-y-5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="bg-slate-900/60 p-4 rounded-xl border border-slate-800">
+                        <label class="block text-xs font-semibold text-rose-400 uppercase mb-1.5">🔴 Jogador 1 (Vermelho)</label>
+                        <input type="text" id="local-p1-name" maxlength="16" placeholder="Jogador 1"
+                            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white outline-none">
+                    </div>
+                    <div class="bg-slate-900/60 p-4 rounded-xl border border-slate-800">
+                        <label class="block text-xs font-semibold text-amber-400 uppercase mb-1.5">🟡 Jogador 2 (Amarelo)</label>
+                        <input type="text" id="local-p2-name" maxlength="16" value="Jogador 2"
+                            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white outline-none">
+                    </div>
+                </div>
+                <button id="btn-start-local" class="btn-game w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white font-display font-bold tracking-wider text-sm sm:text-base shadow-lg">
+                    INICIAR DUELO LOCAL
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TELA 2: SALA DE ESPERA ONLINE                                         -->
+    <!-- ===================================================================== -->
+    <div id="screen-waiting" class="hidden flex-1 flex items-center justify-center p-4 sm:p-6">
+        <div class="glass-panel rounded-2xl max-w-lg w-full p-6 sm:p-8 border border-purple-500/30 space-y-6 text-center">
+            <div>
+                <span class="text-xs font-bold uppercase tracking-widest text-purple-400">Sala Multiplayer Lig 4</span>
+                <div class="flex items-center justify-center gap-3 mt-2">
+                    <h2 id="waiting-room-code" class="font-display text-3xl font-black text-white tracking-wider">LIG4-00</h2>
+                    <button id="btn-copy-code" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-sky-300 border border-slate-700 transition">
+                        Copiar
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-slate-900/75 rounded-xl p-4 border border-slate-800 space-y-2.5 text-left">
+                <div class="flex items-center justify-between text-sm">
+                    <span class="flex items-center gap-2 font-semibold text-white">
+                        <span class="w-3.5 h-3.5 rounded-full disc-red inline-block"></span>
+                        <span id="wait-p1-name">Anfitrião</span>
+                    </span>
+                    <span class="text-xs px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold">Conectado</span>
+                </div>
+                <div class="flex items-center justify-between text-sm">
+                    <span class="flex items-center gap-2 font-semibold text-slate-300">
+                        <span class="w-3.5 h-3.5 rounded-full disc-yellow inline-block"></span>
+                        <span id="wait-p2-name">Aguardando oponente...</span>
+                    </span>
+                    <span id="wait-p2-status" class="text-xs px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 animate-pulse">Aguardando</span>
+                </div>
+            </div>
+
+            <button id="btn-leave-waiting" class="w-full py-2.5 rounded-xl bg-rose-950/60 hover:bg-rose-900/80 text-rose-300 text-xs font-semibold border border-rose-800/50 transition">
+                Cancelar e Voltar
+            </button>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TELA 3: ARENA DE JOGO                                                 -->
+    <!-- ===================================================================== -->
+    <div id="screen-game" class="hidden flex-1 flex flex-col min-h-screen">
+        <!-- Barra Superior -->
+        <header class="glass-panel border-b border-slate-800/80 px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 z-20">
+            <div class="flex items-center gap-2.5">
+                <span class="font-display font-black text-base sm:text-xl bg-gradient-to-r from-rose-400 to-amber-300 bg-clip-text text-transparent">
+                    LIG 4
+                </span>
+                <span id="hud-room-badge" class="hidden px-2 py-0.5 rounded bg-purple-500/20 border border-purple-500/40 text-xs font-mono text-purple-300"></span>
+            </div>
+
+            <!-- Indicador de Turno Central -->
+            <div id="turn-pill" class="flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-slate-900/95 border border-slate-700 shadow-lg">
+                <span id="turn-disc-dot" class="w-3.5 h-3.5 rounded-full disc-red"></span>
+                <span id="turn-status-text" class="text-xs sm:text-sm font-bold text-white">Sua vez</span>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <button id="btn-mute-game" class="p-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700 transition" title="Áudio">
+                    <span class="sound-icon">🔊</span>
+                </button>
+                <button id="btn-exit-game" class="px-3 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900 text-xs font-semibold text-rose-300 border border-rose-800/60 transition">
+                    Sair
+                </button>
+            </div>
+        </header>
+
+        <!-- Conteúdo Central -->
+        <main class="flex-1 flex flex-col lg:flex-row items-center justify-center gap-6 p-3 sm:p-6 max-w-6xl w-full mx-auto">
+            
+            <!-- Coluna Principal: Placar + Tabuleiro -->
+            <div class="flex flex-col items-center w-full max-w-[520px]">
+                
+                <!-- Placar dos Jogadores -->
+                <div class="grid grid-cols-2 gap-3 w-full mb-3">
+                    <div id="card-p1" class="glass-panel rounded-xl p-2.5 sm:p-3 flex items-center justify-between border-2 border-rose-500/70 transition">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-5 h-5 rounded-full disc-red shrink-0"></span>
+                            <div class="min-w-0">
+                                <span id="hud-p1-name" class="font-bold text-xs sm:text-sm text-white block truncate">Jogador 1</span>
+                                <span class="text-[10px] text-rose-300 uppercase font-semibold">Vermelho</span>
+                            </div>
+                        </div>
+                        <span id="hud-p1-score" class="font-display font-black text-lg sm:text-xl text-white pl-2">0</span>
+                    </div>
+
+                    <div id="card-p2" class="glass-panel rounded-xl p-2.5 sm:p-3 flex items-center justify-between border border-slate-800 transition">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-5 h-5 rounded-full disc-yellow shrink-0"></span>
+                            <div class="min-w-0">
+                                <span id="hud-p2-name" class="font-bold text-xs sm:text-sm text-white block truncate">Jogador 2</span>
+                                <span class="text-[10px] text-amber-300 uppercase font-semibold">Amarelo</span>
+                            </div>
+                        </div>
+                        <span id="hud-p2-score" class="font-display font-black text-lg sm:text-xl text-white pl-2">0</span>
+                    </div>
+                </div>
+
+                <!-- Indicador de Coluna (Preview da Ficha antes de soltar) -->
+                <div id="hover-preview-row" class="grid grid-cols-7 gap-1.5 sm:gap-2.5 w-full px-2.5 sm:px-4 mb-1.5 h-8 sm:h-10">
+                    <!-- Preenchido via JS -->
+                </div>
+
+                <!-- Tabuleiro 7x6 -->
+                <div id="board-container" class="board-frame rounded-2xl p-2.5 sm:p-4 w-full aspect-[7/6] grid grid-cols-7 grid-rows-6 gap-1.5 sm:gap-2.5 relative">
+                    <!-- 42 células geradas via JS -->
+                </div>
+
+                <!-- Barra de Ação Pós-Jogo -->
+                <div id="post-game-bar" class="hidden w-full mt-4 glass-panel-bright rounded-2xl p-4 border border-sky-400/40 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div class="text-center sm:text-left">
+                        <h3 id="result-title" class="font-display font-black text-base sm:text-lg text-white">Vitória!</h3>
+                        <p id="result-subtitle" class="text-xs text-slate-300">4 fichas conectadas!</p>
+                        <span id="result-xp-badge" class="hidden inline-block mt-1 px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-[11px] font-bold text-emerald-300">
+                            +25 XP no Portal!
+                        </span>
+                    </div>
+                    <button id="btn-rematch" class="btn-game px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-display font-bold text-xs tracking-wider shadow-lg shrink-0">
+                        JOGAR NOVAMENTE
+                    </button>
+                </div>
+            </div>
+
+            <!-- Chat Online (Visível apenas no modo Online) -->
+            <aside id="online-chat-panel" class="hidden glass-panel rounded-2xl w-full lg:w-72 h-64 lg:h-[440px] flex flex-col p-3.5 border border-slate-800">
+                <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
+                    <span class="font-display font-bold text-xs uppercase tracking-wider text-sky-400">💬 Chat da Sala</span>
+                    <span class="text-[10px] text-slate-500">Ao vivo</span>
+                </div>
+                <div id="chat-messages" class="flex-1 overflow-y-auto space-y-1.5 text-xs pr-1 mb-2">
+                    <p class="text-slate-500 italic text-center py-4">Diga olá ao seu oponente!</p>
+                </div>
+                <form id="chat-form" class="flex gap-1.5">
+                    <input type="text" id="chat-input" maxlength="120" placeholder="Mensagem..."
+                        class="flex-1 bg-slate-950 border border-slate-700 focus:border-sky-400 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none">
+                    <button type="submit" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">
+                        Enviar
+                    </button>
+                </form>
+            </aside>
+        </main>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL: REGRAS                                                         -->
+    <!-- ===================================================================== -->
+    <div id="modal-rules" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-panel-bright rounded-2xl max-w-md w-full p-6 border border-sky-500/30 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="font-display font-bold text-lg text-sky-400">Como Jogar Lig 4</h3>
+                <button id="btn-close-rules" class="text-slate-400 hover:text-white text-lg font-bold px-2">✕</button>
+            </div>
+            <div class="space-y-2.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
+                <p>Cada jogador escolhe uma cor (<strong class="text-rose-400">Vermelho</strong> ou <strong class="text-amber-300">Amarelo</strong>) e alterna turnos soltando uma ficha por vez em qualquer uma das <strong>7 colunas</strong>.</p>
+                <p>A ficha cai até a posição livre mais baixa da coluna escolhida.</p>
+                <p><strong class="text-white">Vitória:</strong> Vence quem primeiro alinhar <strong>4 fichas da mesma cor</strong> na horizontal, vertical ou diagonal. Se todas as 42 casas forem preenchidas sem vencedor, a partida termina em empate.</p>
+            </div>
+            <button id="btn-got-it-rules" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs uppercase tracking-wider">Entendido</button>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- SCRIPT PRINCIPAL                                                      -->
+    <!-- ===================================================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, addDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // =========================================================================
+        // 1. PONTE SUPABASE & XP DO PORTAL DO ALUNO
+        // =========================================================================
+        const SUPABASE_URL = 'https://iivgusjzerzqrdgctcvo.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imlpdmd1c2p6ZXJ6cXJkZ2N0Y3ZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0Nzg5NzksImV4cCI6MjEwOTA1NDk3OX0.ewJXSEfaCRGOT9SKiggf6pbrieDNOPgdG39pEoRa5Qc';
+        const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+        const PortalBridge = (() => {
+            const params = new URLSearchParams(window.location.search);
+            const alunoId = (params.get('id') || '').trim();
+            const portalNome = (params.get('nome') || '').trim();
+            const localKey = `portal_conquistas_${alunoId || 'guest'}`;
+
+            function getCache() {
+                try { return JSON.parse(localStorage.getItem(localKey) || '{}'); } catch { return {}; }
+            }
+            function setCache(d) {
+                try { localStorage.setItem(localKey, JSON.stringify(d)); } catch {}
+            }
+
+            async function getRegistro(jogoId, chaveModo) {
+                const cache = getCache();
+                const k = `${jogoId}:${chaveModo}`;
+                if (sb && alunoId) {
+                    const { data } = await sb.from('jogo_conquistas').select('*')
+                        .eq('aluno_id', alunoId).eq('jogo_id', jogoId).eq('chave_modo', chaveModo).maybeSingle();
+                    if (data) { cache[k] = data; setCache(cache); return data; }
+                }
+                return cache[k] || null;
+            }
+
+            async function salvarRegistro(jogoId, chaveModo, payload) {
+                const cache = getCache();
+                const k = `${jogoId}:${chaveModo}`;
+                const reg = {
+                    aluno_id: alunoId || 'guest',
+                    jogo_id: jogoId,
+                    chave_modo: chaveModo,
+                    ...payload,
+                    atualizado_em: new Date().toISOString()
+                };
+                cache[k] = reg;
+                setCache(cache);
+                if (sb && alunoId) {
+                    await sb.from('jogo_conquistas').upsert(reg, { onConflict: 'aluno_id,jogo_id,chave_modo' });
+                }
+            }
+
+            function enviarXP(jogoId, xp, detalhe) {
+                if (xp <= 0) return;
+                window.parent?.postMessage({ tipo: 'JOGO_XP', jogoId, xp: Math.round(xp), detalhe }, '*');
+            }
+
+            return { alunoId, portalNome, getRegistro, salvarRegistro, enviarXP };
+        })();
+
+        // =========================================================================
+        // 2. CONSTANTES & ESTADO DO JOGO
+        // =========================================================================
+        const ROWS = 6;
+        const COLS = 7;
+
+        let firebaseApp = null;
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'lig4-portal-default';
+        let roomUnsub = null;
+        let chatUnsub = null;
+
+        let state = {
+            mode: 'solo',       // 'solo' | 'online' | 'local'
+            roomCode: null,
+            board: createEmptyBoard(),
+            turn: 1,            // 1 = Vermelho, 2 = Amarelo
+            mySlot: 1,          // Slot do usuário local (1 ou 2)
+            aiSlot: 2,
+            aiDiff: 'medium',
+            p1Name: 'Jogador 1',
+            p2Name: 'Jogador 2',
+            scores: { 1: 0, 2: 0 },
+            status: 'playing',  // 'playing' | 'finished'
+            winner: null,       // 1 | 2 | 0 (Empate)
+            winCells: [],       // [[r, c], ...]
+            lastMove: null,     // { r, c }
+            aiThinking: false,
+            xpAwarded: false
+        };
+
+        let hoveredCol = 3;
+
+        function createEmptyBoard() {
+            return Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+        }
+
+        // =========================================================================
+        // 3. ÁUDIO SINTETIZADO (WEB AUDIO API)
+        // =========================================================================
+        const sfx = {
+            muted: false,
+            ctx: null,
+            ensure() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+            },
+            tone(freq, type = 'sine', dur = 0.1, vol = 0.08) {
+                if (this.muted) return;
+                try {
+                    this.ensure();
+                    if (!this.ctx) return;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + dur);
+                } catch (_) {}
+            },
+            drop() {
+                this.tone(320, 'triangle', 0.08, 0.09);
+                setTimeout(() => this.tone(190, 'sine', 0.11, 0.1), 55);
+            },
+            win() {
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                    setTimeout(() => this.tone(f, 'triangle', 0.25, 0.09), i * 110);
+                });
+            },
+            toggleMute() {
+                this.muted = !this.muted;
+                document.querySelectorAll('.sound-icon').forEach(el => el.textContent = this.muted ? '🔇' : '🔊');
+            }
+        };
+
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                info: 'border-sky-400/50 text-sky-100 bg-slate-900/95',
+                success: 'border-emerald-400/50 text-emerald-100 bg-emerald-950/95',
+                warning: 'border-amber-400/50 text-amber-100 bg-amber-950/95',
+                error: 'border-rose-400/50 text-rose-100 bg-rose-950/95'
+            };
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-2xl backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                setTimeout(() => el.remove(), 300);
+            }, 3000);
+        }
+
+        function switchScreen(name) {
+            ['lobby', 'waiting', 'game'].forEach(s => {
+                document.getElementById(`screen-${s}`).classList.toggle('hidden', s !== name);
+            });
+        }
+
+        // =========================================================================
+        // 4. FIREBASE MULTIPLAYER ONLINE
+        // =========================================================================
+        async function initFirebase() {
+            const dot = document.getElementById('conn-dot');
+            const text = document.getElementById('conn-text');
+            try {
+                if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+                    dot.className = 'w-2 h-2 rounded-full bg-slate-500';
+                    text.textContent = 'Modo Offline (Solo & Local ativos)';
+                    return;
+                }
+                firebaseApp = initializeApp(JSON.parse(__firebase_config));
+                auth = getAuth(firebaseApp);
+                db = getFirestore(firebaseApp);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, user => {
+                    currentUser = user;
+                    if (user) {
+                        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                        text.textContent = 'Conectado ao Servidor Online';
+                    }
+                });
+            } catch (e) {
+                dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+                text.textContent = 'Offline (Solo e 2 Jogadores ativos)';
+            }
+        }
+
+        function getPlayerName() {
+            const val = document.getElementById('player-name-input').value.trim();
+            return val || PortalBridge.portalNome || `Jogador ${Math.floor(100 + Math.random() * 899)}`;
+        }
+
+        async function createOnlineRoom() {
+            if (!db || !currentUser) {
+                showToast('Conexão online indisponível no momento.', 'error');
+                return;
+            }
+            const name = getPlayerName();
+            const code = `LIG4-${Math.floor(10 + Math.random() * 89)}`;
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'lig4_rooms', code);
+
+            await setDoc(roomRef, {
+                roomCode: code,
+                status: 'waiting',
+                p1Uid: currentUser.uid,
+                p1Name: name,
+                p2Uid: null,
+                p2Name: null,
+                boardJson: JSON.stringify(createEmptyBoard()),
+                turn: 1,
+                scores: { 1: 0, 2: 0 },
+                winner: null,
+                winCellsJson: '[]',
+                lastMove: null,
+                updatedAt: Date.now()
+            });
+
+            state.mode = 'online';
+            state.roomCode = code;
+            state.mySlot = 1;
+            subscribeRoom(code);
+            switchScreen('waiting');
+            showToast(`Sala ${code} criada! Compartilhe o código.`, 'success');
+        }
+
+        async function joinOnlineRoom() {
+            if (!db || !currentUser) {
+                showToast('Conexão online indisponível no momento.', 'error');
+                return;
+            }
+            const code = document.getElementById('room-code-input').value.trim().toUpperCase();
+            if (!code) {
+                showToast('Digite o código da sala.', 'warning');
+                return;
+            }
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'lig4_rooms', code);
+            const snap = await getDoc(roomRef);
+            if (!snap.exists()) {
+                showToast('Sala não encontrada.', 'error');
+                return;
+            }
+            const data = snap.data();
+            const name = getPlayerName();
+
+            if (data.p1Uid === currentUser.uid) {
+                state.mySlot = 1;
+            } else if (data.p2Uid === currentUser.uid) {
+                state.mySlot = 2;
+            } else if (!data.p2Uid) {
+                await updateDoc(roomRef, {
+                    p2Uid: currentUser.uid,
+                    p2Name: name,
+                    status: 'playing',
+                    updatedAt: Date.now()
+                });
+                state.mySlot = 2;
+            } else {
+                showToast('Esta sala já está cheia.', 'warning');
+                return;
+            }
+
+            state.mode = 'online';
+            state.roomCode = code;
+            subscribeRoom(code);
+            switchScreen(data.p2Uid || !data.p2Uid ? 'game' : 'waiting');
+        }
+
+        function subscribeRoom(code) {
+            if (roomUnsub) roomUnsub();
+            if (chatUnsub) chatUnsub();
+
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'lig4_rooms', code);
+            let prevMoveKey = null;
+
+            roomUnsub = onSnapshot(roomRef, snap => {
+                if (!snap.exists()) {
+                    showToast('A sala foi encerrada.', 'warning');
+                    leaveOnlineRoom();
+                    return;
+                }
+                const d = snap.data();
+                document.getElementById('waiting-room-code').textContent = d.roomCode;
+                document.getElementById('wait-p1-name').textContent = d.p1Name || 'Anfitrião';
+
+                if (d.status === 'waiting') {
+                    document.getElementById('wait-p2-name').textContent = 'Aguardando oponente...';
+                    return;
+                }
+
+                if (document.getElementById('screen-game').classList.contains('hidden')) {
+                    switchScreen('game');
+                }
+
+                const newMoveKey = d.lastMove ? `${d.lastMove.r},${d.lastMove.c},${d.turn}` : null;
+                if (newMoveKey && newMoveKey !== prevMoveKey) {
+                    sfx.drop();
+                }
+                prevMoveKey = newMoveKey;
+
+                const wasFinished = state.status === 'finished';
+                state.board = JSON.parse(d.boardJson || '[]');
+                state.turn = d.turn;
+                state.p1Name = d.p1Name;
+                state.p2Name = d.p2Name;
+                state.scores = d.scores || { 1: 0, 2: 0 };
+                state.status = d.status;
+                state.winner = d.winner;
+                state.winCells = JSON.parse(d.winCellsJson || '[]');
+                state.lastMove = d.lastMove;
+
+                if (d.status === 'playing' && wasFinished) {
+                    state.xpAwarded = false;
+                }
+
+                renderGame();
+
+                if (d.status === 'finished' && !wasFinished) {
+                    handleMatchFinished();
+                }
+            });
+
+            const chatCol = collection(db, 'artifacts', appId, 'public', 'data', `lig4_chat_${code}`);
+            chatUnsub = onSnapshot(chatCol, snap => {
+                const msgs = [];
+                snap.forEach(docSnap => msgs.push(docSnap.data()));
+                msgs.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                renderChat(msgs);
+            });
+        }
+
+        function leaveOnlineRoom() {
+            if (roomUnsub) { roomUnsub(); roomUnsub = null; }
+            if (chatUnsub) { chatUnsub(); chatUnsub = null; }
+            state.roomCode = null;
+            switchScreen('lobby');
+        }
+
+        // =========================================================================
+        // 5. REGRAS DO LIG 4 & INTELIGÊNCIA ARTIFICIAL (MINIMAX + ALPHA-BETA)
+        // =========================================================================
+        function getDropRow(board, col) {
+            for (let r = ROWS - 1; r >= 0; r--) {
+                if (board[r][col] === 0) return r;
+            }
+            return -1;
+        }
+
+        function checkWin(board, player) {
+            // Horizontal
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c <= COLS - 4; c++) {
+                    if (board[r][c] === player && board[r][c+1] === player && board[r][c+2] === player && board[r][c+3] === player) {
+                        return [[r, c], [r, c+1], [r, c+2], [r, c+3]];
+                    }
+                }
+            }
+            // Vertical
+            for (let r = 0; r <= ROWS - 4; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (board[r][c] === player && board[r+1][c] === player && board[r+2][c] === player && board[r+3][c] === player) {
+                        return [[r, c], [r+1, c], [r+2, c], [r+3, c]];
+                    }
+                }
+            }
+            // Diagonal /
+            for (let r = 3; r < ROWS; r++) {
+                for (let c = 0; c <= COLS - 4; c++) {
+                    if (board[r][c] === player && board[r-1][c+1] === player && board[r-2][c+2] === player && board[r-3][c+3] === player) {
+                        return [[r, c], [r-1, c+1], [r-2, c+2], [r-3, c+3]];
+                    }
+                }
+            }
+            // Diagonal \
+            for (let r = 0; r <= ROWS - 4; r++) {
+                for (let c = 0; c <= COLS - 4; c++) {
+                    if (board[r][c] === player && board[r+1][c+1] === player && board[r+2][c+2] === player && board[r+3][c+3] === player) {
+                        return [[r, c], [r+1, c+1], [r+2, c+2], [r+3, c+3]];
+                    }
+                }
+            }
+            return null;
+        }
+
+        function isBoardFull(board) {
+            return board[0].every(cell => cell !== 0);
+        }
+
+        function evaluateWindow(windowArr, aiPiece, humanPiece) {
+            let score = 0;
+            const aiCount = windowArr.filter(v => v === aiPiece).length;
+            const emptyCount = windowArr.filter(v => v === 0).length;
+            const humanCount = windowArr.filter(v => v === humanPiece).length;
+
+            if (aiCount === 4) score += 100;
+            else if (aiCount === 3 && emptyCount === 1) score += 5;
+            else if (aiCount === 2 && emptyCount === 2) score += 2;
+
+            if (humanCount === 3 && emptyCount === 1) score -= 4;
+            return score;
+        }
+
+        function scorePosition(board, aiPiece, humanPiece) {
+            let score = 0;
+            // Preferência pela coluna central
+            const centerCol = Math.floor(COLS / 2);
+            let centerCount = 0;
+            for (let r = 0; r < ROWS; r++) if (board[r][centerCol] === aiPiece) centerCount++;
+            score += centerCount * 3;
+
+            // Horizontal
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c <= COLS - 4; c++) {
+                    score += evaluateWindow([board[r][c], board[r][c+1], board[r][c+2], board[r][c+3]], aiPiece, humanPiece);
+                }
+            }
+            // Vertical
+            for (let c = 0; c < COLS; c++) {
+                for (let r = 0; r <= ROWS - 4; r++) {
+                    score += evaluateWindow([board[r][c], board[r+1][c], board[r+2][c], board[r+3][c]], aiPiece, humanPiece);
+                }
+            }
+            // Diagonais
+            for (let r = 0; r <= ROWS - 4; r++) {
+                for (let c = 0; c <= COLS - 4; c++) {
+                    score += evaluateWindow([board[r][c], board[r+1][c+1], board[r+2][c+2], board[r+3][c+3]], aiPiece, humanPiece);
+                    score += evaluateWindow([board[r+3][c], board[r+2][c+1], board[r+1][c+2], board[r][c+3]], aiPiece, humanPiece);
+                }
+            }
+            return score;
+        }
+
+        function minimax(board, depth, alpha, beta, maximizingPlayer, aiPiece, humanPiece) {
+            const validCols = [3, 2, 4, 1, 5, 0, 6].filter(c => getDropRow(board, c) !== -1);
+            if (checkWin(board, aiPiece)) return { col: null, score: 100000 + depth };
+            if (checkWin(board, humanPiece)) return { col: null, score: -100000 - depth };
+            if (validCols.length === 0 || depth === 0) {
+                return { col: null, score: scorePosition(board, aiPiece, humanPiece) };
+            }
+
+            if (maximizingPlayer) {
+                let value = -Infinity;
+                let bestCol = validCols[0];
+                for (const col of validCols) {
+                    const row = getDropRow(board, col);
+                    board[row][col] = aiPiece;
+                    const newScore = minimax(board, depth - 1, alpha, beta, false, aiPiece, humanPiece).score;
+                    board[row][col] = 0;
+                    if (newScore > value) {
+                        value = newScore;
+                        bestCol = col;
+                    }
+                    alpha = Math.max(alpha, value);
+                    if (alpha >= beta) break;
+                }
+                return { col: bestCol, score: value };
+            } else {
+                let value = Infinity;
+                let bestCol = validCols[0];
+                for (const col of validCols) {
+                    const row = getDropRow(board, col);
+                    board[row][col] = humanPiece;
+                    const newScore = minimax(board, depth - 1, alpha, beta, true, aiPiece, humanPiece).score;
+                    board[row][col] = 0;
+                    if (newScore < value) {
+                        value = newScore;
+                        bestCol = col;
+                    }
+                    beta = Math.min(beta, value);
+                    if (alpha >= beta) break;
+                }
+                return { col: bestCol, score: value };
+            }
+        }
+
+        function chooseAIMove() {
+            const validCols = [];
+            for (let c = 0; c < COLS; c++) if (getDropRow(state.board, c) !== -1) validCols.push(c);
+            if (validCols.length === 0) return -1;
+
+            if (state.aiDiff === 'easy' && Math.random() < 0.55) {
+                return validCols[Math.floor(Math.random() * validCols.length)];
+            }
+            const depth = state.aiDiff === 'easy' ? 1 : (state.aiDiff === 'medium' ? 3 : 5);
+            const copy = state.board.map(r => [...r]);
+            const result = minimax(copy, depth, -Infinity, Infinity, true, state.aiSlot, state.mySlot);
+            return result.col !== null ? result.col : validCols[0];
+        }
+
+        // =========================================================================
+        // 6. EXECUÇÃO DE JOGADAS E FLUXO DE PARTIDA
+        // =========================================================================
+        async function handleColumnClick(col) {
+            if (state.status !== 'playing' || state.aiThinking) return;
+
+            if (state.mode === 'solo' && state.turn !== state.mySlot) return;
+            if (state.mode === 'online' && state.turn !== state.mySlot) {
+                showToast('Aguarde a jogada do seu oponente.', 'info');
+                return;
+            }
+
+            const row = getDropRow(state.board, col);
+            if (row === -1) {
+                showToast('Esta coluna já está cheia!', 'warning');
+                return;
+            }
+
+            await applyMove(row, col, state.turn);
+        }
+
+        async function applyMove(row, col, playerSlot) {
+            const newBoard = state.board.map(r => [...r]);
+            newBoard[row][col] = playerSlot;
+
+            const winCells = checkWin(newBoard, playerSlot);
+            const draw = !winCells && isBoardFull(newBoard);
+            const nextTurn = playerSlot === 1 ? 2 : 1;
+            const newScores = { ...state.scores };
+            if (winCells) newScores[playerSlot] = (newScores[playerSlot] || 0) + 1;
+
+            const newStatus = (winCells || draw) ? 'finished' : 'playing';
+            const winner = winCells ? playerSlot : (draw ? 0 : null);
+            const lastMove = { r: row, c: col };
+
+            if (state.mode === 'online' && db && state.roomCode) {
+                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'lig4_rooms', state.roomCode);
+                await updateDoc(roomRef, {
+                    boardJson: JSON.stringify(newBoard),
+                    turn: nextTurn,
+                    scores: newScores,
+                    status: newStatus,
+                    winner,
+                    winCellsJson: JSON.stringify(winCells || []),
+                    lastMove,
+                    updatedAt: Date.now()
+                });
+                return;
+            }
+
+            // Solo ou Local
+            sfx.drop();
+            state.board = newBoard;
+            state.turn = nextTurn;
+            state.scores = newScores;
+            state.status = newStatus;
+            state.winner = winner;
+            state.winCells = winCells || [];
+            state.lastMove = lastMove;
+
+            renderGame();
+
+            if (state.status === 'finished') {
+                handleMatchFinished();
+            } else if (state.mode === 'solo' && state.turn === state.aiSlot) {
+                triggerAITurn();
+            }
+        }
+
+        function triggerAITurn() {
+            state.aiThinking = true;
+            renderGame();
+            setTimeout(async () => {
+                const aiCol = chooseAIMove();
+                state.aiThinking = false;
+                if (aiCol !== -1 && state.status === 'playing') {
+                    const aiRow = getDropRow(state.board, aiCol);
+                    if (aiRow !== -1) await applyMove(aiRow, aiCol, state.aiSlot);
+                }
+            }, 420);
+        }
+
+        async function handleRematch() {
+            state.xpAwarded = false;
+            document.getElementById('result-xp-badge').classList.add('hidden');
+
+            if (state.mode === 'online' && db && state.roomCode) {
+                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'lig4_rooms', state.roomCode);
+                await updateDoc(roomRef, {
+                    boardJson: JSON.stringify(createEmptyBoard()),
+                    turn: 1,
+                    status: 'playing',
+                    winner: null,
+                    winCellsJson: '[]',
+                    lastMove: null,
+                    updatedAt: Date.now()
+                });
+                return;
+            }
+
+            state.board = createEmptyBoard();
+            state.turn = 1;
+            state.status = 'playing';
+            state.winner = null;
+            state.winCells = [];
+            state.lastMove = null;
+            renderGame();
+
+            if (state.mode === 'solo' && state.turn === state.aiSlot) {
+                triggerAITurn();
+            }
+        }
+
+        // =========================================================================
+        // 7. RENDERIZAÇÃO DO TABULEIRO E INTERFACE
+        // =========================================================================
+        function buildBoardDOM() {
+            const previewRow = document.getElementById('hover-preview-row');
+            const boardEl = document.getElementById('board-container');
+            previewRow.innerHTML = '';
+            boardEl.innerHTML = '';
+
+            for (let c = 0; c < COLS; c++) {
+                const slot = document.createElement('div');
+                slot.className = 'flex items-center justify-center cursor-pointer';
+                slot.dataset.col = c;
+                slot.addEventListener('mouseenter', () => { hoveredCol = c; renderPreviewRow(); });
+                slot.addEventListener('click', () => handleColumnClick(c));
+                previewRow.appendChild(slot);
+            }
+
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'board-cell-hole rounded-full flex items-center justify-center cursor-pointer relative transition-transform';
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    cell.addEventListener('mouseenter', () => { hoveredCol = c; renderPreviewRow(); });
+                    cell.addEventListener('click', () => handleColumnClick(c));
+                    boardEl.appendChild(cell);
+                }
+            }
+        }
+
+        function renderPreviewRow() {
+            const previewRow = document.getElementById('hover-preview-row');
+            const canAct = state.status === 'playing' && !state.aiThinking &&
+                (state.mode === 'local' || state.turn === state.mySlot);
+
+            Array.from(previewRow.children).forEach((slot, c) => {
+                slot.innerHTML = '';
+                if (canAct && hoveredCol === c && getDropRow(state.board, c) !== -1) {
+                    const disc = document.createElement('div');
+                    disc.className = `w-6 h-6 sm:w-8 sm:h-8 rounded-full ${state.turn === 1 ? 'disc-red' : 'disc-yellow'} opacity-90 transition-transform scale-105`;
+                    slot.appendChild(disc);
+                }
+            });
+        }
+
+        function renderGame() {
+            document.getElementById('hud-p1-name').textContent = state.p1Name;
+            document.getElementById('hud-p2-name').textContent = state.p2Name;
+            document.getElementById('hud-p1-score').textContent = state.scores[1] || 0;
+            document.getElementById('hud-p2-score').textContent = state.scores[2] || 0;
+
+            const roomBadge = document.getElementById('hud-room-badge');
+            const chatPanel = document.getElementById('online-chat-panel');
+            if (state.mode === 'online' && state.roomCode) {
+                roomBadge.textContent = state.roomCode;
+                roomBadge.classList.remove('hidden');
+                chatPanel.classList.remove('hidden');
+            } else {
+                roomBadge.classList.add('hidden');
+                chatPanel.classList.add('hidden');
+            }
+
+            // Destaque no card do jogador ativo
+            const card1 = document.getElementById('card-p1');
+            const card2 = document.getElementById('card-p2');
+            card1.className = `glass-panel rounded-xl p-2.5 sm:p-3 flex items-center justify-between transition ${state.turn === 1 && state.status === 'playing' ? 'border-2 border-rose-500 shadow-lg shadow-rose-500/15' : 'border border-slate-800 opacity-75'}`;
+            card2.className = `glass-panel rounded-xl p-2.5 sm:p-3 flex items-center justify-between transition ${state.turn === 2 && state.status === 'playing' ? 'border-2 border-amber-400 shadow-lg shadow-amber-400/15' : 'border border-slate-800 opacity-75'}`;
+
+            // Pílula de turno superior
+            const dot = document.getElementById('turn-disc-dot');
+            const turnText = document.getElementById('turn-status-text');
+            dot.className = `w-3.5 h-3.5 rounded-full ${state.turn === 1 ? 'disc-red' : 'disc-yellow'}`;
+
+            if (state.status === 'finished') {
+                turnText.textContent = state.winner === 0 ? 'Empate!' : `Vitória de ${state.winner === 1 ? state.p1Name : state.p2Name}!`;
+            } else if (state.aiThinking) {
+                turnText.textContent = 'IA calculando jogada...';
+            } else if (state.mode === 'local') {
+                turnText.textContent = `Vez de ${state.turn === 1 ? state.p1Name : state.p2Name}`;
+            } else {
+                turnText.textContent = state.turn === state.mySlot ? 'Sua vez de jogar!' : `Vez de ${state.turn === 1 ? state.p1Name : state.p2Name}`;
+            }
+
+            // Renderizar células
+            const boardEl = document.getElementById('board-container');
+            const winSet = new Set(state.winCells.map(([r, c]) => `${r},${c}`));
+
+            Array.from(boardEl.children).forEach(cell => {
+                const r = Number(cell.dataset.row);
+                const c = Number(cell.dataset.col);
+                const val = state.board[r][c];
+                cell.innerHTML = '';
+
+                if (val !== 0) {
+                    const disc = document.createElement('div');
+                    const isLast = state.lastMove && state.lastMove.r === r && state.lastMove.c === c;
+                    const isWin = winSet.has(`${r},${c}`);
+                    disc.className = `w-[84%] h-[84%] rounded-full ${val === 1 ? 'disc-red' : 'disc-yellow'} ${isLast ? 'animate-disc-drop' : ''} ${isWin ? 'disc-winner' : ''}`;
+                    if (isLast) {
+                        disc.style.setProperty('--drop-start', `-${(r + 1) * 52}px`);
+                    }
+                    cell.appendChild(disc);
+                }
+            });
+
+            renderPreviewRow();
+            document.getElementById('post-game-bar').classList.toggle('hidden', state.status !== 'finished');
+        }
+
+        function renderChat(msgs) {
+            const box = document.getElementById('chat-messages');
+            if (!msgs.length) return;
+            box.innerHTML = msgs.map(m => `
+                <div class="bg-slate-950/80 px-2.5 py-1.5 rounded-lg border border-slate-800/80">
+                    <span class="font-bold text-sky-400">${m.sender}:</span>
+                    <span class="text-slate-200 break-words">${m.text}</span>
+                </div>
+            `).join('');
+            box.scrollTop = box.scrollHeight;
+        }
+
+        // =========================================================================
+        // 8. FIM DE PARTIDA & REGISTRO DE XP NO PORTAL
+        // =========================================================================
+        async function handleMatchFinished() {
+            const titleEl = document.getElementById('result-title');
+            const subEl = document.getElementById('result-subtitle');
+
+            if (state.winner === 0) {
+                titleEl.textContent = 'Empate Técnico!';
+                subEl.textContent = 'Tabuleiro completamente preenchido.';
+                return;
+            }
+
+            const winnerName = state.winner === 1 ? state.p1Name : state.p2Name;
+            const iWon = state.mode === 'local' ? true : (state.winner === state.mySlot);
+
+            titleEl.textContent = iWon ? `🎉 Vitória de ${winnerName}!` : `Vitória de ${winnerName}`;
+            subEl.textContent = '4 fichas conectadas em sequência!';
+            if (iWon) sfx.win();
+
+            if (iWon && state.mode !== 'local' && !state.xpAwarded) {
+                state.xpAwarded = true;
+                const chaveModo = state.mode === 'solo' ? `solo_${state.aiDiff}` : 'online_match';
+                const diffLabels = { easy: 'Recruta', medium: 'Estrategista', hard: 'Grão-Mestre' };
+                const modoDesc = state.mode === 'solo' ? `Solo (${diffLabels[state.aiDiff]})` : 'Multiplayer Online';
+
+                let xp = state.mode === 'solo' && state.aiDiff === 'hard' ? 35 : 25;
+                let detalhe = `Vitória no Lig 4 — ${modoDesc}`;
+                let bonusMsg = '';
+
+                const reg = await PortalBridge.getRegistro('lig4', chaveModo);
+                if (!reg?.concluido) {
+                    xp += 20;
+                    detalhe += ' + Bônus 1ª Vitória';
+                    bonusMsg = ' (Bônus 1ª Vitória!)';
+                }
+
+                await PortalBridge.salvarRegistro('lig4', chaveModo, {
+                    concluido: true,
+                    vitorias: (reg?.vitorias || 0) + 1
+                });
+
+                PortalBridge.enviarXP('lig4', xp, detalhe);
+
+                const xpBadge = document.getElementById('result-xp-badge');
+                xpBadge.textContent = `+${xp} XP registrados no Portal!${bonusMsg}`;
+                xpBadge.classList.remove('hidden');
+
+                refreshLobbyStats();
+            }
+        }
+
+        async function refreshLobbyStats() {
+            const chaves = ['solo_easy', 'solo_medium', 'solo_hard', 'online_match'];
+            let total = 0;
+            for (const c of chaves) {
+                const reg = await PortalBridge.getRegistro('lig4', c);
+                if (reg?.vitorias) total += reg.vitorias;
+            }
+            const badge = document.getElementById('portal-wins-badge');
+            if (total > 0) {
+                badge.textContent = `🏆 ${total} ${total === 1 ? 'Vitória' : 'Vitórias'} no Portal`;
+                badge.classList.remove('hidden');
+            }
+        }
+
+        // =========================================================================
+        // 9. EVENTOS DE INTERFACE & INICIALIZAÇÃO
+        // =========================================================================
+        document.querySelectorAll('.lobby-tab').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const tab = btn.dataset.tab;
+                document.querySelectorAll('.lobby-tab').forEach(b => {
+                    const active = b === btn;
+                    b.classList.toggle('bg-sky-600', active);
+                    b.classList.toggle('text-white', active);
+                    b.classList.toggle('shadow-lg', active);
+                    b.classList.toggle('text-slate-400', !active);
+                });
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('hidden', c.id !== `tab-${tab}`));
+            });
+        });
+
+        document.getElementById('btn-start-solo').addEventListener('click', () => {
+            const name = getPlayerName();
+            const diff = document.getElementById('solo-diff').value;
+            const myColor = Number(document.getElementById('solo-color').value);
+            const aiColor = myColor === 1 ? 2 : 1;
+            const aiLabels = { easy: 'IA Recruta', medium: 'IA Estrategista', hard: 'IA Grão-Mestre' };
+
+            state = {
+                mode: 'solo',
+                roomCode: null,
+                board: createEmptyBoard(),
+                turn: 1,
+                mySlot: myColor,
+                aiSlot: aiColor,
+                aiDiff: diff,
+                p1Name: myColor === 1 ? name : aiLabels[diff],
+                p2Name: myColor === 2 ? name : aiLabels[diff],
+                scores: { 1: 0, 2: 0 },
+                status: 'playing',
+                winner: null,
+                winCells: [],
+                lastMove: null,
+                aiThinking: false,
+                xpAwarded: false
+            };
+            document.getElementById('result-xp-badge').classList.add('hidden');
+            switchScreen('game');
+            renderGame();
+            if (state.turn === state.aiSlot) triggerAITurn();
+        });
+
+        document.getElementById('btn-start-local').addEventListener('click', () => {
+            const p1 = document.getElementById('local-p1-name').value.trim() || getPlayerName();
+            const p2 = document.getElementById('local-p2-name').value.trim() || 'Jogador 2';
+
+            state = {
+                mode: 'local',
+                roomCode: null,
+                board: createEmptyBoard(),
+                turn: 1,
+                mySlot: 1,
+                aiSlot: 0,
+                aiDiff: 'medium',
+                p1Name: p1,
+                p2Name: p2,
+                scores: { 1: 0, 2: 0 },
+                status: 'playing',
+                winner: null,
+                winCells: [],
+                lastMove: null,
+                aiThinking: false,
+                xpAwarded: false
+            };
+            document.getElementById('result-xp-badge').classList.add('hidden');
+            switchScreen('game');
+            renderGame();
+        });
+
+        document.getElementById('btn-create-room').addEventListener('click', createOnlineRoom);
+        document.getElementById('btn-join-room').addEventListener('click', joinOnlineRoom);
+        document.getElementById('btn-leave-waiting').addEventListener('click', leaveOnlineRoom);
+        document.getElementById('btn-rematch').addEventListener('click', handleRematch);
+
+        document.getElementById('btn-copy-code').addEventListener('click', () => {
+            if (state.roomCode) {
+                navigator.clipboard?.writeText(state.roomCode);
+                showToast(`Código ${state.roomCode} copiado!`, 'success');
+            }
+        });
+
+        document.getElementById('btn-exit-game').addEventListener('click', () => {
+            if (state.mode === 'online') leaveOnlineRoom();
+            else switchScreen('lobby');
+        });
+
+        document.getElementById('btn-rules').addEventListener('click', () => document.getElementById('modal-rules').classList.remove('hidden'));
+        document.getElementById('btn-close-rules').addEventListener('click', () => document.getElementById('modal-rules').classList.add('hidden'));
+        document.getElementById('btn-got-it-rules').addEventListener('click', () => document.getElementById('modal-rules').classList.add('hidden'));
+
+        document.getElementById('btn-mute-lobby').addEventListener('click', () => sfx.toggleMute());
+        document.getElementById('btn-mute-game').addEventListener('click', () => sfx.toggleMute());
+
+        document.getElementById('chat-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!db || !state.roomCode) return;
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if (!text) return;
+            input.value = '';
+            const sender = state.mySlot === 1 ? state.p1Name : state.p2Name;
+            await addDoc(collection(db, 'artifacts', appId, 'public', 'data', `lig4_chat_${state.roomCode}`), {
+                sender,
+                text,
+                createdAt: Date.now()
+            });
+        });
+
+        if (PortalBridge.portalNome) {
+            document.getElementById('player-name-input').value = PortalBridge.portalNome;
+            document.getElementById('local-p1-name').value = PortalBridge.portalNome;
+        }
+
+        buildBoardDOM();
+        initFirebase();
+        refreshLobbyStats();
+    </script>
+</body>
+</html>
