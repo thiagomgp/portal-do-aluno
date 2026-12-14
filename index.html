@@ -43,6 +43,7 @@
             <div class="text-[10px] text-emerald-400 font-medium leading-tight flex items-center gap-1 mt-0.5">
               <i class="fa-solid fa-users text-[9px]"></i>
               <span id="student-display-class">Carregando...</span>
+              <span id="header-student-xp" class="text-amber-400 font-bold"></span>
             </div>
           </div>
         </div>
@@ -173,7 +174,8 @@
             <p id="profile-header-turma" class="text-xs text-slate-400 mt-0.5">--</p>
           </div>
         </div>
-<!-- CARTÃO DE EXPERIÊNCIA (XP) E NÍVEL -->
+
+        <!-- CARTÃO DE EXPERIÊNCIA (XP) E NÍVEL -->
         <div class="bg-slate-950 border border-amber-500/30 rounded-xl p-4 space-y-2.5 shadow-inner">
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2">
@@ -194,6 +196,7 @@
             <div id="profile-xp-bar" class="h-full bg-gradient-to-r from-amber-500 to-emerald-400 transition-all duration-500" style="width: 0%;"></div>
           </div>
         </div>
+
         <form id="form-update-profile" onsubmit="atualizarPerfilAluno(event)" class="space-y-4">
           <h4 class="text-xs font-bold text-emerald-400 uppercase tracking-wider">Alterar Dados Pessoais & Foto</h4>
           <div>
@@ -223,7 +226,7 @@
           <h4 class="text-xs font-bold text-amber-400 uppercase tracking-wider">Alterar Senha de Acesso</h4>
           <div>
             <label class="block text-xs font-medium text-slate-400 mb-1">Nova Senha:</label>
-            <input type="password" id="profile-new-password" minlength="4" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-white text-xs focus:outline-none focus:border-amber-400" placeholder="Mínimo 4 caracteres" required>
+            <input type="password" id="profile-new-password" minlength="6" class="w-full p-2.5 bg-slate-950 border border-slate-800 rounded-lg text-white text-xs focus:outline-none focus:border-amber-400" placeholder="Mínimo 6 caracteres" required>
           </div>
           <button type="submit" class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-4 py-2 rounded-lg text-xs transition">Atualizar Senha</button>
         </form>
@@ -234,7 +237,6 @@
 
   <!-- OVERLAY FULLSCREEN DE EXECUÇÃO DA PROVA -->
   <div id="overlay-prova-fullscreen" class="fixed inset-0 bg-slate-950 z-50 hidden flex flex-col overflow-y-auto">
-    <!-- Barra Superior Fixa da Prova -->
     <div class="bg-slate-900 border-b border-amber-500/40 px-4 py-3 sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 id="exec-prova-titulo" class="text-base font-extrabold text-white">Avaliação</h2>
@@ -249,11 +251,10 @@
       </div>
     </div>
 
-    <!-- Container das Questões -->
     <div id="exec-prova-questoes-container" class="max-w-4xl w-full mx-auto p-4 sm:p-6 space-y-6 flex-1"></div>
   </div>
 
-  <!-- BLOQUEIO DE INFRAÇÃO DE FOCO (ALT+TAB / TECLA INICIAR / SAÍDA FULLSCREEN) -->
+  <!-- BLOQUEIO DE INFRAÇÃO DE FOCO -->
   <div id="bloqueio-infracao-foco" class="fixed inset-0 bg-rose-950/95 backdrop-blur-md z-[60] hidden flex items-center justify-center p-6 text-center">
     <div class="bg-slate-900 border-2 border-rose-500 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
       <div class="w-14 h-14 rounded-full bg-rose-500/20 text-rose-400 flex items-center justify-center mx-auto text-2xl">
@@ -272,7 +273,7 @@
     </div>
   </div>
 
-  <!-- OVERLAY DE EXECUÇÃO: ATIVIDADE MONITORADA (TEXTO LIVRE OU GOOGLE APPS) -->
+  <!-- OVERLAY DE EXECUÇÃO: ATIVIDADE MONITORADA -->
   <div id="tela-atividade-foco" class="fixed inset-0 bg-slate-950 z-50 hidden flex flex-col">
     <div class="bg-slate-900 border-b border-indigo-500/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <div>
@@ -293,7 +294,6 @@
       <strong class="text-indigo-400">Instruções:</strong> <span id="foco-aluno-instrucoes">--</span>
     </div>
 
-    <!-- MODO 1: EDITOR DE TEXTO LIVRE (SEM CORRETOR/AUTOCOMPLETAR NO CELULAR) -->
     <div id="foco-area-texto" class="hidden flex-1 flex flex-col p-4 max-w-4xl w-full mx-auto space-y-2">
       <div class="flex justify-between text-[11px] text-slate-400">
         <span>Escreva seu texto abaixo (salvamento automático ativo)</span>
@@ -313,7 +313,6 @@
       ></textarea>
     </div>
 
-    <!-- MODO 2: GOOGLE DOCS / SHEETS EMBUTIDO -->
     <div id="foco-area-google" class="hidden flex-1 w-full bg-white">
       <iframe id="foco-iframe-google" src="about:blank" class="w-full h-full border-0" allow="clipboard-read; clipboard-write"></iframe>
     </div>
@@ -363,8 +362,8 @@
           <input type="text" id="reg-apelido" class="w-full p-3 bg-slate-950 border border-slate-800 rounded-xl text-white text-xs focus:outline-none focus:border-emerald-400" placeholder="Ex: joao_9a">
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-400 mb-1">Senha *</label>
-          <input type="password" id="reg-password" minlength="4" class="w-full p-3 bg-slate-950 border border-slate-800 rounded-xl text-white text-xs focus:outline-none focus:border-emerald-400" placeholder="Mínimo 4 caracteres" required>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Senha * (mínimo 6 caracteres)</label>
+          <input type="password" id="reg-password" minlength="6" class="w-full p-3 bg-slate-950 border border-slate-800 rounded-xl text-white text-xs focus:outline-none focus:border-emerald-400" placeholder="Mínimo 6 caracteres" required>
         </div>
         <button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl text-xs transition shadow-lg cursor-pointer">Criar Conta e Entrar</button>
       </form>
@@ -381,6 +380,7 @@
     let activeStudent = null;
     let listaTurmasCache = [];
     let disciplinaAtualId = null;
+    let cacheCatalogoLocal = null;
 
     // Estado da Prova em Execução
     let provaEmAndamento = null;
@@ -395,8 +395,7 @@
 
     const urlParams = new URLSearchParams(window.location.search);
     const isModoProfessor = urlParams.get('modo') === 'professor';
-    const paramProfId = urlParams.get('prof_id') || '00000000-0000-0000-0000-000000000001';
-    const paramProfNome = urlParams.get('prof_nome') || 'Prof. Thiago';
+    const paramProfNome = urlParams.get('prof_nome') || 'Professor';
 
     document.addEventListener('DOMContentLoaded', async () => {
       await carregarTurmasSelects();
@@ -405,6 +404,18 @@
         await carregarPainelCompleto();
       }
     });
+
+    async function obterCatalogoArquivos() {
+      if (cacheCatalogoLocal) return cacheCatalogoLocal;
+      try {
+        const resp = await fetch(`catalogo.json?t=${Math.floor(Date.now() / 60000)}`);
+        if (resp.ok) {
+          cacheCatalogoLocal = await resp.json();
+          return cacheCatalogoLocal;
+        }
+      } catch (e) {}
+      return null;
+    }
 
     async function carregarPainelCompleto() {
       await Promise.all([
@@ -455,58 +466,56 @@
 
     function ativarSessaoNoPortal(alunoObj) {
       activeStudent = alunoObj;
-      if (alunoObj.id) localStorage.setItem('portal_aluno_profile_id', alunoObj.id);
-      localStorage.setItem('portal_aluno_cache', JSON.stringify(alunoObj));
       sessionStorage.setItem('active_student', JSON.stringify(alunoObj));
       fecharModalAutenticacao();
       preencherInterfaceUsuario();
     }
 
     async function carregarSessaoReal() {
-      if (isModoProfessor) {
-        const storageKeyPrefix = `prof_${paramProfId}_`;
-        const nomeSalvo = localStorage.getItem(storageKeyPrefix + 'nome') || paramProfNome;
-        const apelidoSalvo = localStorage.getItem(storageKeyPrefix + 'apelido') || nomeSalvo.toLowerCase().replace(/\s+/g, '_');
-        const avatarSalvo = localStorage.getItem(storageKeyPrefix + 'avatar') || '';
-
-        ativarSessaoNoPortal({
-          id: paramProfId,
-          nome: nomeSalvo,
-          apelido: apelidoSalvo,
-          email: 'sessao.professor@portal.com',
-          turma_id: null,
-          turma: 'Acesso Total (Professor)',
-          foto_url: avatarSalvo,
-          status: 'ativo'
-        });
-        return;
-      }
-
-      const localProfileId = localStorage.getItem('portal_aluno_profile_id');
       let authUser = null;
       try {
         const { data: { session } } = await _supabase.auth.getSession();
         if (session && session.user) authUser = session.user;
       } catch (e) {}
 
-      const studentId = authUser?.id || localProfileId;
-      if (!studentId) { exibirModalAutenticacao(); return; }
+      if (isModoProfessor && authUser) {
+        const { data: profProfile } = await _supabase.from('profiles').select('*').eq('id', authUser.id).maybeSingle();
+        if (profProfile && (profProfile.role === 'professor' || profProfile.role === 'admin')) {
+          ativarSessaoNoPortal({
+            id: authUser.id,
+            nome: profProfile.nome_completo || paramProfNome,
+            apelido: profProfile.apelido || gerarSlugUsuario(profProfile.nome_completo || paramProfNome),
+            email: authUser.email || '',
+            turma_id: null,
+            turma: 'Acesso Total (Professor)',
+            foto_url: profProfile.avatar_url || '',
+            status: 'ativo'
+          });
+          return;
+        }
+      }
+
+      if (!authUser) {
+        exibirModalAutenticacao();
+        return;
+      }
 
       try {
-        let { data: profile } = await _supabase.from('profiles').select('*').eq('id', studentId).maybeSingle();
-
-        if (!profile && authUser) {
-          const emailAuth = authUser.email || '';
-          const nomeAuth = authUser.user_metadata?.nome_completo || emailAuth.split('@')[0] || 'Aluno';
-          const novoPerfil = { id: authUser.id, nome_completo: nomeAuth, apelido: gerarSlugUsuario(nomeAuth), email: emailAuth, status: 'ativo' };
-          const { data: criado } = await _supabase.from('profiles').upsert([novoPerfil], { onConflict: 'id' }).select().maybeSingle();
-          profile = criado || novoPerfil;
-        }
+        let { data: profile } = await _supabase.from('profiles').select('*').eq('id', authUser.id).maybeSingle();
 
         if (!profile) {
-          localStorage.removeItem('portal_aluno_profile_id');
-          exibirModalAutenticacao();
-          return;
+          const emailAuth = authUser.email || '';
+          const nomeAuth = authUser.user_metadata?.nome_completo || emailAuth.split('@')[0] || 'Aluno';
+          const novoPerfil = {
+            id: authUser.id,
+            nome_completo: nomeAuth,
+            apelido: gerarSlugUsuario(nomeAuth),
+            email: emailAuth,
+            role: 'aluno',
+            status: 'ativo'
+          };
+          const { data: criado } = await _supabase.from('profiles').upsert([novoPerfil], { onConflict: 'id' }).select().maybeSingle();
+          profile = criado || novoPerfil;
         }
 
         let nomeTurma = "Sem Turma";
@@ -519,11 +528,11 @@
           id: profile.id,
           nome: profile.nome_completo || 'Aluno',
           apelido: profile.apelido || '',
-          email: profile.email || '',
+          email: profile.email || authUser.email || '',
           turma_id: profile.turma_id || null,
           turma: nomeTurma,
           foto_url: profile.avatar_url || '',
-          status: 'ativo'
+          status: profile.status || 'ativo'
         });
       } catch (err) {
         exibirModalAutenticacao();
@@ -552,7 +561,7 @@
       document.getElementById('profile-turma-select').value = activeStudent.turma_id || '';
       document.getElementById('profile-avatar-url').value = activeStudent.foto_url || '';
 
-      document.getElementById('label-auth-action').innerText = isModoProfessor ? "Trocar Conta" : "Sair";
+      document.getElementById('label-auth-action').innerText = isModoProfessor ? "Modo Professor" : "Sair";
     }
 
     async function atualizarPerfilAluno(e) {
@@ -563,25 +572,25 @@
       const novaTurmaId = document.getElementById('profile-turma-select').value || null;
       const novaFoto = document.getElementById('profile-avatar-url').value.trim();
 
-      if (isModoProfessor) {
-        const storageKeyPrefix = `prof_${activeStudent.id}_`;
-        localStorage.setItem(storageKeyPrefix + 'nome', novoNome);
-        localStorage.setItem(storageKeyPrefix + 'apelido', novoApelido);
-        localStorage.setItem(storageKeyPrefix + 'avatar', novaFoto);
-        activeStudent.nome = novoNome; activeStudent.apelido = novoApelido; activeStudent.foto_url = novaFoto;
-        preencherInterfaceUsuario();
-        alert('Perfil do professor atualizado!');
-        return;
-      }
+      const { error } = await _supabase.from('profiles').update({
+        nome_completo: novoNome,
+        apelido: novoApelido,
+        turma_id: isModoProfessor ? null : novaTurmaId,
+        avatar_url: novaFoto
+      }).eq('id', activeStudent.id);
 
-      const { error } = await _supabase.from('profiles').upsert([{
-        id: activeStudent.id, nome_completo: novoNome, apelido: novoApelido, turma_id: novaTurmaId, avatar_url: novaFoto, status: 'ativo'
-      }], { onConflict: 'id' });
-
-      if (error) alert('Erro ao salvar: ' + error.message);
-      else {
+      if (error) {
+        alert('Erro ao salvar: ' + error.message);
+      } else {
         const tObj = listaTurmasCache.find(t => String(t.id) === String(novaTurmaId));
-        ativarSessaoNoPortal({ ...activeStudent, nome: novoNome, apelido: novoApelido, turma_id: novaTurmaId, turma: tObj ? tObj.nome : 'Sem Turma', foto_url: novaFoto });
+        ativarSessaoNoPortal({
+          ...activeStudent,
+          nome: novoNome,
+          apelido: novoApelido,
+          turma_id: isModoProfessor ? null : novaTurmaId,
+          turma: isModoProfessor ? 'Acesso Total (Professor)' : (tObj ? tObj.nome : 'Sem Turma'),
+          foto_url: novaFoto
+        });
         await carregarPainelCompleto();
         alert('Perfil atualizado!');
       }
@@ -589,12 +598,16 @@
 
     async function atualizarSenhaAluno(e) {
       e.preventDefault();
-      if (isModoProfessor) return alert('Altere sua senha no Painel do Professor.');
       const novaSenha = document.getElementById('profile-new-password').value;
-      if (!novaSenha || novaSenha.length < 4) return alert('Mínimo 4 caracteres.');
-      await _supabase.from('profiles').update({ senha_acesso: novaSenha }).eq('id', activeStudent.id);
-      alert('Senha atualizada!');
-      document.getElementById('profile-new-password').value = '';
+      if (!novaSenha || novaSenha.length < 6) return alert('A senha deve ter no mínimo 6 caracteres.');
+
+      const { error } = await _supabase.auth.updateUser({ password: novaSenha });
+      if (error) {
+        alert('Erro ao atualizar senha: ' + error.message);
+      } else {
+        alert('Senha atualizada com segurança!');
+        document.getElementById('profile-new-password').value = '';
+      }
     }
 
     async function carregarDisciplinasTurma() {
@@ -726,6 +739,7 @@
       } else {
         boxProvas.innerHTML = `<div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">Nenhuma avaliação pendente cadastrada.</div>`;
       }
+
       const boxFoco = document.getElementById('sub-conteudo-foco');
       if (boxFoco) {
         let queryFoco = _supabase.from('atividades_foco').select('*').eq('disciplina_id', disciplinaId).eq('ativa', true).order('created_at', { ascending: false });
@@ -755,7 +769,7 @@
     }
 
     // ==========================================
-    // EXECUÇÃO DA PROVA EM FULLSCREEN + SEGURANÇA DE FOCO (LIMITE 1 INFRAÇÃO CRONOMETRADA)
+    // EXECUÇÃO DA PROVA EM FULLSCREEN + SEGURANÇA DE FOCO
     // ==========================================
     function embaralharArray(arr) {
       const copia = [...arr];
@@ -791,14 +805,12 @@
       const overlay = document.getElementById('overlay-prova-fullscreen');
       overlay.classList.remove('hidden');
 
-      // Solicita Tela Cheia imediatamente
       try {
         if (document.documentElement.requestFullscreen) {
           await document.documentElement.requestFullscreen();
         }
       } catch (e) {}
 
-      // Cronômetro da prova (se configurado)
       const timerEl = document.getElementById('exec-prova-timer');
       if (prova.tempo_minutos && prova.tempo_minutos > 0) {
         let segundosRestantes = prova.tempo_minutos * 60;
@@ -816,7 +828,6 @@
         timerEl.classList.add('hidden');
       }
 
-      // Ativa os 3 listeners de foco (Alt+Tab, Tecla Iniciar/Windows, ESC/Saída Fullscreen)
       setTimeout(() => {
         document.addEventListener('visibilitychange', onVisibilityChangeProva);
         window.addEventListener('blur', onWindowBlurProva);
@@ -840,7 +851,7 @@
 
     function registrarInfracaoFoco(motivo) {
       if (!provaEmAndamento || provaFinalizada || window.ignorandoBlurTransicao) return;
-      if (inicioInfracaoAtual !== null) return; // já está contabilizando a saída atual
+      if (inicioInfracaoAtual !== null) return;
 
       infracoesCount++;
       inicioInfracaoAtual = Date.now();
@@ -849,7 +860,6 @@
       badge.innerText = `Infrações: ${infracoesCount}/1`;
       badge.className = 'bg-rose-950 border border-rose-500 text-rose-300 px-3 py-1.5 rounded-lg text-xs font-extrabold';
 
-      // Limite = 1 infração. Na 2ª infração, encerra e entrega automaticamente!
       if (infracoesCount > 1) {
         infracoesLog.push({
           motivo: motivo + ' (Limite excedido — entrega automática)',
@@ -861,7 +871,6 @@
         return;
       }
 
-      // 1ª infração: bloqueia a tela e inicia cronômetro de tempo fora
       const bloqueio = document.getElementById('bloqueio-infracao-foco');
       document.getElementById('bloqueio-infracao-texto').innerText =
         `Motivo detectado: ${motivo}. Esta é sua única tolerância (1/1). Se sair novamente, a prova será encerrada e enviada automaticamente.`;
@@ -874,8 +883,7 @@
         document.getElementById('bloqueio-cronometro-fora').innerText = `Tempo fora da prova: ${segs}s`;
       }, 250);
 
-      // Salva registro parcial no banco imediatamente
-      salvarLogParcialInfracao(motivo, 0);
+      salvarLogParcialInfracao();
     }
 
     async function retornarParaFullscreenProva() {
@@ -892,7 +900,7 @@
 
         inicioInfracaoAtual = null;
         clearInterval(timerForaInterval);
-        await salvarLogParcialInfracao(ultimoMotivo, duracao);
+        await salvarLogParcialInfracao();
       }
 
       document.getElementById('bloqueio-infracao-foco').classList.add('hidden');
@@ -904,6 +912,7 @@
       } catch (e) {}
       setTimeout(() => { window.ignorandoBlurTransicao = false; }, 700);
     }
+
     async function salvarLogParcialInfracao() {
       if (!activeStudent || !provaEmAndamento || isModoProfessor) return;
       try {
@@ -1002,7 +1011,6 @@
         inicioInfracaoAtual = null;
       }
 
-      // Calcula nota automática
       let notaTotal = 0;
       const respostasColetadas = {};
 
@@ -1088,7 +1096,7 @@
     }
 
     // ==========================================
-    // EXECUÇÃO DE ATIVIDADE MONITORADA (TEXTO LIVRE & GOOGLE APPS)
+    // EXECUÇÃO DE ATIVIDADE MONITORADA (TABELA: atividade_monitoramento)
     // ==========================================
     let atividadeFocoAtual = null;
     let entregaFocoAtualId = null;
@@ -1114,7 +1122,7 @@
       document.getElementById('foco-area-google').classList.toggle('hidden', isTexto);
 
       const { data: existente } = await _supabase
-        .from('atividade_foco_entregas')
+        .from('atividade_monitoramento')
         .select('*')
         .eq('atividade_id', atividade.id)
         .eq('aluno_id', alunoId)
@@ -1122,19 +1130,19 @@
 
       if (existente) {
         entregaFocoAtualId = existente.id;
-        saidasTelaFoco = existente.saidas_tela || 0;
+        saidasTelaFoco = existente.total_saidas || existente.saidas_tela || 0;
         tempoForaFocoSegs = existente.tempo_fora_segundos || 0;
-        logsSaidasFoco = Array.isArray(existente.logs_saidas) ? existente.logs_saidas : [];
+        logsSaidasFoco = Array.isArray(existente.log_saidas) ? existente.log_saidas : [];
         document.getElementById('foco-contador-saidas').innerText = saidasTelaFoco;
         if (isTexto) document.getElementById('foco-textarea-resposta').value = existente.texto_resposta || '';
       } else {
         const { data: criada } = await _supabase
-          .from('atividade_foco_entregas')
+          .from('atividade_monitoramento')
           .insert([{
             atividade_id: atividade.id,
             aluno_id: alunoId,
             status: 'em_andamento',
-            iniciado_em: new Date().toISOString()
+            entrou_em: new Date().toISOString()
           }])
           .select()
           .single();
@@ -1153,7 +1161,6 @@
           }
         };
 
-        // Bloqueia sugestões do corretor/teclado preditivo do celular
         ta.onbeforeinput = (ev) => {
           if (atividade.bloquear_colar !== false) {
             const tiposBloqueados = ['insertReplacementText', 'insertFromPaste', 'insertFromDrop'];
@@ -1169,7 +1176,7 @@
           timerSalvamentoFoco = setTimeout(() => enviarPulsoAtividadeFoco('em_andamento'), 2500);
         };
       } else {
-        document.getElementById('foco-iframe-google').src = atividade.url_externa;
+        document.getElementById('foco-iframe-google').src = atividade.google_url || atividade.url_externa;
       }
 
       const tela = document.getElementById('tela-atividade-foco');
@@ -1190,20 +1197,18 @@
       if (!entregaFocoAtualId || !atividadeFocoAtual) return;
       const isTexto = atividadeFocoAtual.tipo === 'texto';
       const texto_resposta = isTexto ? document.getElementById('foco-textarea-resposta').value : null;
-      const palavras_count = isTexto ? atualizarContadorPalavrasFoco() : 0;
 
       const payload = {
         status,
         texto_resposta,
-        palavras_count,
-        saidas_tela: saidasTelaFoco,
+        total_saidas: saidasTelaFoco,
         tempo_fora_segundos: tempoForaFocoSegs,
-        logs_saidas: logsSaidasFoco,
-        updated_at: new Date().toISOString()
+        log_saidas: logsSaidasFoco,
+        ultimo_ping: new Date().toISOString()
       };
-      if (status === 'concluido') payload.concluido_em = new Date().toISOString();
+      if (status === 'concluido') payload.entregue_em = new Date().toISOString();
 
-      await _supabase.from('atividade_foco_entregas').update(payload).eq('id', entregaFocoAtualId);
+      await _supabase.from('atividade_monitoramento').update(payload).eq('id', entregaFocoAtualId);
     }
 
     document.addEventListener('visibilitychange', () => {
@@ -1237,37 +1242,43 @@
     }
 
     // ==========================================
-    // JOGOS AUTOMÁTICOS DA PASTA "jogos/" DO GITHUB + XP
+    // JOGOS VIA CATALOGO.JSON (SEM LIMITE DE API) + XP
     // ==========================================
     async function carregarJogosPortal() {
       const container = document.getElementById('lista-jogos-portal');
       if (!container) return;
 
-      container.innerHTML = `<div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-400 text-xs">Buscando jogos na pasta /jogos...</div>`;
+      container.innerHTML = `<div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-400 text-xs">Carregando jogos...</div>`;
 
       try {
-        const resp = await fetch('https://api.github.com/repos/thiagomgp/portal-do-aluno/contents/jogos');
-        if (!resp.ok) throw new Error('Pasta jogos não encontrada no repositório.');
+        const catalogo = await obterCatalogoArquivos();
+        let nomesHtml = [];
 
-        const arquivos = await resp.json();
-        const htmls = arquivos.filter(f => f.type === 'file' && f.name.endsWith('.html'));
+        if (catalogo && Array.isArray(catalogo.jogos)) {
+          nomesHtml = catalogo.jogos;
+        } else {
+          const resp = await fetch('https://api.github.com/repos/thiagomgp/portal-do-aluno/contents/jogos');
+          if (!resp.ok) throw new Error('Pasta jogos não encontrada.');
+          const arquivos = await resp.json();
+          nomesHtml = arquivos.filter(f => f.type === 'file' && f.name.endsWith('.html')).map(f => f.name);
+        }
 
-        if (htmls.length === 0) {
+        if (nomesHtml.length === 0) {
           container.innerHTML = `<div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-xs">Nenhum jogo disponível no momento.</div>`;
           return;
         }
 
-        container.innerHTML = htmls.map(arq => {
-          const tituloBonito = decodeURIComponent(arq.name.replace(/\.html$/i, ''))
+        container.innerHTML = nomesHtml.map(nomeArquivo => {
+          const tituloBonito = decodeURIComponent(nomeArquivo.replace(/\.html$/i, ''))
             .replace(/[-_]+/g, ' ')
             .replace(/\b\w/g, l => l.toUpperCase());
 
-          const icone = arq.name.toLowerCase().includes('palavra') ? '📚'
-            : arq.name.toLowerCase().includes('encurralado') ? '🌀'
+          const icone = nomeArquivo.toLowerCase().includes('palavra') ? '📚'
+            : nomeArquivo.toLowerCase().includes('encurralado') ? '🌀'
             : '🎮';
 
           return `
-            <div onclick="abrirJogoNoPortal('jogos/${arq.name}', '${tituloBonito.replace(/'/g, "\\'")}')"
+            <div onclick="abrirJogoNoPortal('jogos/${nomeArquivo}', '${tituloBonito.replace(/'/g, "\\'")}')"
               class="cursor-pointer bg-slate-900 border border-slate-800 hover:border-amber-500/50 p-5 rounded-2xl shadow-lg flex flex-col justify-between space-y-4 transition">
               <div class="flex items-center gap-3">
                 <div class="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-2xl shrink-0">
@@ -1329,16 +1340,12 @@
       }
     }
 
-    // Escuta os eventos de XP enviados pelos jogos dentro do iframe e grava apenas se superar o recorde anterior
     window.addEventListener('message', async (event) => {
       const dados = event.data;
       if (!dados || dados.tipo !== 'JOGO_XP') return;
 
+      const xpGanho = Number(dados.xp || 10);
       const jogoId = String(dados.jogoId || 'jogo');
-      // Aceita tanto 'pontuacao'/'fase' (novo formato) quanto 'xp' (formato antigo dos jogos)
-      const pontuacaoAtual = Number(dados.pontuacao ?? dados.fase ?? dados.xp ?? 0);
-
-      if (pontuacaoAtual <= 0) return;
 
       if (activeStudent && activeStudent.id && !isModoProfessor) {
         const moduloKey = `jogo_${jogoId}`;
@@ -1349,40 +1356,29 @@
           .eq('modulo_id', moduloKey)
           .maybeSingle();
 
-        const recordeAnterior = Number(prog?.etapa_atual || 0);
-
-        // Se NÃO superou o recorde anterior, avisa o aluno e não altera o banco nem o XP
-        if (pontuacaoAtual <= recordeAnterior) {
-          const toastAviso = document.createElement('div');
-          toastAviso.className = 'fixed bottom-5 right-5 z-[60] bg-slate-800 text-amber-300 font-bold text-xs px-4 py-2.5 rounded-xl shadow-2xl border border-amber-500/40';
-          toastAviso.textContent = `🏆 Pontuação: ${pontuacaoAtual} (Seu recorde é ${recordeAnterior}. Supere para ganhar mais XP!)`;
-          document.body.appendChild(toastAviso);
-          setTimeout(() => toastAviso.remove(), 3500);
-          return;
-        }
-
-        // Superou o recorde! Atualiza etapa_atual com o novo recorde
-        const diferenca = pontuacaoAtual - recordeAnterior;
+        const etapasNovas = (prog?.etapa_atual || 0) + 1;
         await _supabase.from('se_progresso').upsert([{
           aluno_id: activeStudent.id,
           modulo_id: moduloKey,
           status: 'concluido',
-          etapa_atual: pontuacaoAtual,
-          total_etapas: pontuacaoAtual,
+          etapa_atual: etapasNovas,
+          total_etapas: etapasNovas,
           updated_at: new Date().toISOString()
         }], { onConflict: 'aluno_id,modulo_id' });
 
-        // Recalcula o XP automaticamente com base no novo recorde
         await carregarExperienciaAluno();
-
-        const toast = document.createElement('div');
-        toast.className = 'fixed bottom-5 right-5 z-[60] bg-emerald-600 text-white font-extrabold text-xs px-4 py-2.5 rounded-xl shadow-2xl border border-emerald-300 animate-bounce';
-        toast.textContent = `🎉 Novo Recorde (${pontuacaoAtual})! +${diferenca} etapa(s) de XP conquistadas!`;
-        document.body.appendChild(toast);
-        setTimeout(() => toast.remove(), 3500);
       }
+
+      const toast = document.createElement('div');
+      toast.className = 'fixed bottom-5 right-5 z-[60] bg-emerald-600 text-white font-extrabold text-xs px-4 py-2.5 rounded-xl shadow-2xl border border-emerald-300 animate-bounce';
+      toast.textContent = `⭐ +${xpGanho} XP! ${dados.detalhe || ''}`;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
     });
 
+    // ==========================================
+    // AUTENTICAÇÃO SEGURA (SUPABASE AUTH + RPC)
+    // ==========================================
     function exibirModalAutenticacao() {
       activeStudent = null;
       document.getElementById('student-display-name').innerText = "Não autenticado";
@@ -1415,50 +1411,33 @@
       feedback.innerText = "Verificando credenciais...";
 
       try {
-        if (identificador.includes('@')) {
-          const { data, error } = await _supabase.auth.signInWithPassword({ email: identificador, password });
-          if (!error && data.user) {
-            const nomeFallback = data.user.user_metadata?.nome_completo || identificador.split('@')[0] || 'Aluno';
-            let { data: prof } = await _supabase.from('profiles').select('*').eq('id', data.user.id).maybeSingle();
-            if (!prof) {
-              const { data: criado } = await _supabase.from('profiles').upsert([{ id: data.user.id, nome_completo: nomeFallback, apelido: gerarSlugUsuario(nomeFallback), email: identificador, status: 'ativo' }], { onConflict: 'id' }).select().maybeSingle();
-              prof = criado;
-            }
-            const tObj = listaTurmasCache.find(t => String(t.id) === String(prof?.turma_id));
-            ativarSessaoNoPortal({ id: data.user.id, nome: prof?.nome_completo || nomeFallback, apelido: prof?.apelido || gerarSlugUsuario(nomeFallback), email: identificador, turma_id: prof?.turma_id || null, turma: tObj ? tObj.nome : 'Sem Turma', foto_url: prof?.avatar_url || '', status: 'ativo' });
-            await carregarPainelCompleto();
+        let emailParaLogin = identificador;
+
+        if (!identificador.includes('@')) {
+          const { data: emailEncontrado } = await _supabase.rpc('buscar_email_login', {
+            identificador_input: identificador
+          });
+
+          if (!emailEncontrado) {
+            feedback.className = "text-xs text-center p-3 rounded-lg font-medium bg-rose-950/80 border border-rose-800 text-rose-300";
+            feedback.innerText = "Aluno não encontrado. Verifique seu nome ou apelido.";
             return;
           }
+          emailParaLogin = emailEncontrado;
         }
 
-        const { data: perfis } = await _supabase.from('profiles').select('*');
-        const termoBusca = identificador.toLowerCase();
-        const perfilEncontrado = (perfis || []).find(p =>
-          (p.nome_completo && p.nome_completo.trim().toLowerCase() === termoBusca) ||
-          (p.apelido && p.apelido.trim().toLowerCase() === termoBusca) ||
-          (p.email && p.email.trim().toLowerCase() === termoBusca)
-        );
+        const { data, error } = await _supabase.auth.signInWithPassword({
+          email: emailParaLogin,
+          password: password
+        });
 
-        if (!perfilEncontrado) {
+        if (error || !data.user) {
           feedback.className = "text-xs text-center p-3 rounded-lg font-medium bg-rose-950/80 border border-rose-800 text-rose-300";
-          feedback.innerText = "Aluno não encontrado.";
+          feedback.innerText = "Senha incorreta ou usuário inválido.";
           return;
         }
 
-        let autenticado = perfilEncontrado.senha_acesso && perfilEncontrado.senha_acesso === password;
-        if (!autenticado && perfilEncontrado.email) {
-          const { data, error } = await _supabase.auth.signInWithPassword({ email: perfilEncontrado.email, password });
-          if (!error && data.user) autenticado = true;
-        }
-
-        if (!autenticado) {
-          feedback.className = "text-xs text-center p-3 rounded-lg font-medium bg-rose-950/80 border border-rose-800 text-rose-300";
-          feedback.innerText = "Senha incorreta.";
-          return;
-        }
-
-        const tObj = listaTurmasCache.find(t => String(t.id) === String(perfilEncontrado.turma_id));
-        ativarSessaoNoPortal({ id: perfilEncontrado.id, nome: perfilEncontrado.nome_completo || identificador, apelido: perfilEncontrado.apelido || '', email: perfilEncontrado.email || '', turma_id: perfilEncontrado.turma_id || null, turma: tObj ? tObj.nome : 'Sem Turma', foto_url: perfilEncontrado.avatar_url || '', status: 'ativo' });
+        await carregarSessaoReal();
         await carregarPainelCompleto();
       } catch (err) {
         feedback.className = "text-xs text-center p-3 rounded-lg font-medium bg-rose-950/80 border border-rose-800 text-rose-300";
@@ -1474,27 +1453,63 @@
       const password = document.getElementById('reg-password').value;
       const feedback = document.getElementById('auth-feedback-msg');
 
-      const novoId = crypto.randomUUID();
+      if (password.length < 6) {
+        feedback.classList.remove('hidden');
+        feedback.className = "text-xs text-center p-3 rounded-lg font-medium bg-rose-950/80 border border-rose-800 text-rose-300";
+        feedback.innerText = "A senha deve ter no mínimo 6 caracteres.";
+        return;
+      }
+
+      feedback.classList.remove('hidden');
+      feedback.className = "text-xs text-center p-3 rounded-lg font-medium bg-slate-800 text-slate-300";
+      feedback.innerText = "Criando conta segura...";
+
       const emailInterno = `${gerarSlugUsuario(apelido || nome)}.${Math.floor(1000 + Math.random() * 9000)}@aluno.portal.local`;
 
-      const { data: perfilCriado, error: errProfile } = await _supabase.from('profiles').insert([{
-        id: novoId, nome_completo: nome, apelido, email: emailInterno, turma_id: turmaId, senha_acesso: password, status: 'ativo'
-      }]).select().maybeSingle();
+      const { data: authData, error: authErr } = await _supabase.auth.signUp({
+        email: emailInterno,
+        password: password,
+        options: { data: { nome_completo: nome } }
+      });
+
+      if (authErr || !authData.user) {
+        feedback.className = "text-xs text-center p-3 rounded-lg font-medium bg-rose-950/80 border border-rose-800 text-rose-300";
+        feedback.innerText = "Erro ao criar conta: " + (authErr?.message || "Tente novamente");
+        return;
+      }
+
+      const { error: errProfile } = await _supabase.from('profiles').insert([{
+        id: authData.user.id,
+        nome_completo: nome,
+        apelido,
+        email: emailInterno,
+        turma_id: turmaId,
+        role: 'aluno',
+        status: 'ativo'
+      }]);
 
       if (errProfile) {
-        feedback.classList.remove('hidden');
         feedback.className = "text-xs text-center p-3 rounded-lg font-medium bg-rose-950/80 border border-rose-800 text-rose-300";
         feedback.innerText = "Erro ao salvar cadastro: " + errProfile.message;
         return;
       }
 
       const tObj = listaTurmasCache.find(t => String(t.id) === String(turmaId));
-      ativarSessaoNoPortal({ id: perfilCriado?.id || novoId, nome, apelido, email: emailInterno, turma_id: turmaId, turma: tObj ? tObj.nome : 'Sem Turma', foto_url: '', status: 'ativo' });
+      ativarSessaoNoPortal({
+        id: authData.user.id,
+        nome,
+        apelido,
+        email: emailInterno,
+        turma_id: turmaId,
+        turma: tObj ? tObj.nome : 'Sem Turma',
+        foto_url: '',
+        status: 'ativo'
+      });
       await carregarPainelCompleto();
     }
 
-    function tratarAcaoAuthHeader() {
-      if (activeStudent && !isModoProfessor) fazerLogout();
+    async function tratarAcaoAuthHeader() {
+      if (activeStudent && !isModoProfessor) await fazerLogout();
       else exibirModalAutenticacao();
     }
 
@@ -1545,15 +1560,25 @@
           }
         }
 
-        const res = await fetch('https://api.github.com/repos/thiagomgp/portal-do-aluno/contents/aulainterativa');
-        const arquivos = await res.json();
-        if (!Array.isArray(arquivos)) return;
+        const catalogo = await obterCatalogoArquivos();
+        let arquivosHtml = [];
 
-        const arquivosHtml = arquivos.filter(f => f.name.endsWith('.html')).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true }));
+        if (catalogo && Array.isArray(catalogo.aulainterativa)) {
+          arquivosHtml = catalogo.aulainterativa;
+        } else {
+          const res = await fetch('https://api.github.com/repos/thiagomgp/portal-do-aluno/contents/aulainterativa');
+          const arquivos = await res.json();
+          if (Array.isArray(arquivos)) {
+            arquivosHtml = arquivos
+              .filter(f => f.name.endsWith('.html'))
+              .map(f => f.name)
+              .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+          }
+        }
 
-        grid.innerHTML = arquivosHtml.map((file, index) => {
-          const rawNameNoExt = decodeURIComponent(file.name.replace('.html', ''));
-          const rawFileName = file.name.replace('.html', '');
+        grid.innerHTML = arquivosHtml.map((fileName, index) => {
+          const rawNameNoExt = decodeURIComponent(fileName.replace('.html', ''));
+          const rawFileName = fileName.replace('.html', '');
           const chaveNormalizada = normalizarChaveModulo(rawNameNoExt);
 
           let prog = progressosExatos[rawNameNoExt] || progressosExatos[rawFileName] || progressosNormalizados[chaveNormalizada] || null;
@@ -1592,7 +1617,7 @@
                   <p class="text-xs font-medium text-slate-400 mt-1.5 flex items-center gap-1.5"><i class="fa-solid fa-list-check text-emerald-400"></i><span>${subtextEtapa}</span></p>
                 </div>
               </div>
-              <button onclick="acessarModulo('aulainterativa/${file.name}')" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2.5 rounded-xl text-xs transition flex items-center justify-center gap-2">
+              <button onclick="acessarModulo('aulainterativa/${fileName}')" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2.5 rounded-xl text-xs transition flex items-center justify-center gap-2">
                 <span>${prog && (prog.status === 'concluido' || prog.etapa_atual > 0) ? 'Continuar / Revisar' : 'Iniciar Atividade'}</span>
                 <i class="fa-solid fa-arrow-right"></i>
               </button>
@@ -1638,7 +1663,7 @@
             : 'px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition flex items-center gap-2';
         }
       });
-      if (aba === 'perfil') carregarExperienciaAluno();      
+      if (aba === 'perfil') carregarExperienciaAluno();
     }
 
     async function carregarExperienciaAluno() {
@@ -1695,9 +1720,9 @@
       if (elHeader) elHeader.innerText = `• ⭐ ${xpTotal} XP`;
     }
 
-    function fazerLogout(e) {
+    async function fazerLogout(e) {
       if (e) e.preventDefault();
-      try { _supabase.auth.signOut(); } catch (err) {}
+      try { await _supabase.auth.signOut(); } catch (err) {}
       localStorage.removeItem('portal_aluno_profile_id');
       localStorage.removeItem('portal_aluno_cache');
       sessionStorage.clear();
