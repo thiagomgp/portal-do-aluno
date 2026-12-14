@@ -1,0 +1,2186 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xadrez Online — Mestre & Iniciante</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Tone.js para efeitos sonoros sintetizados suaves -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Supabase SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Cores e estilos do tabuleiro */
+        .board-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            aspect-ratio: 1 / 1;
+            padding: 12px;
+            border-radius: 16px;
+            background: linear-gradient(145deg, #3e2723 0%, #1c100b 50%, #2d1b15 100%);
+            box-shadow: 0 25px 35px -5px rgba(0, 0, 0, 0.75),
+                        0 10px 15px -6px rgba(0, 0, 0, 0.6),
+                        inset 0 1px 1px rgba(255, 224, 178, 0.25),
+                        inset 0 -2px 4px rgba(0, 0, 0, 0.8);
+            border: 2px solid #5d4037;
+        }
+
+        .board-grid {
+            position: relative;
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            grid-template-rows: repeat(8, 1fr);
+            width: 100%;
+            height: 100%;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.75);
+            border: 2px solid #120b08;
+        }
+
+        /* Tema Padrão: Madeira Natural Quente & Casas Pretas Ébano */
+        .theme-wood-black .sq-light {
+            background-color: #d9a773;
+            background-image:
+                repeating-linear-gradient(
+                    12deg,
+                    rgba(120, 65, 20, 0.06) 0px,
+                    rgba(120, 65, 20, 0.06) 2px,
+                    transparent 2px,
+                    transparent 7px
+                ),
+                linear-gradient(135deg, #e0b17e 0%, #cfa068 100%);
+            color: #27170c;
+        }
+
+        .theme-wood-black .sq-dark {
+            background-color: #161619;
+            background-image:
+                radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.04) 0%, transparent 70%),
+                linear-gradient(145deg, #1d1d21 0%, #101013 100%);
+            color: #d9a773;
+        }
+
+        /* Temas alternativos mantidos como opção */
+        .theme-emerald .sq-light { background-color: #ecfdf5; color: #065f46; }
+        .theme-emerald .sq-dark { background-color: #059669; color: #ecfdf5; }
+
+        .theme-slate .sq-light { background-color: #e2e8f0; color: #334155; }
+        .theme-slate .sq-dark { background-color: #475569; color: #f8fafc; }
+
+        .square {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background-color 0.15s ease, box-shadow 0.2s ease;
+        }
+
+        /* Destaques das casas */
+        .sq-selected {
+            box-shadow: inset 0 0 0 3px #facc15, inset 0 0 22px rgba(250, 204, 21, 0.65) !important;
+            background-color: rgba(250, 204, 21, 0.35) !important;
+        }
+
+        /* Brilho persistente na casa de origem e destino do último movimento */
+        .sq-last-from {
+            box-shadow: inset 0 0 18px rgba(245, 158, 11, 0.55), inset 0 0 0 2px rgba(251, 191, 36, 0.45) !important;
+        }
+
+        .sq-last-to {
+            box-shadow: inset 0 0 24px rgba(251, 191, 36, 0.8), inset 0 0 0 2.5px rgba(253, 224, 71, 0.85) !important;
+            animation: landingGlow 1.8s ease-in-out infinite alternate;
+        }
+
+        @keyframes landingGlow {
+            0% { box-shadow: inset 0 0 18px rgba(245, 158, 11, 0.6), inset 0 0 0 2px rgba(251, 191, 36, 0.65); }
+            100% { box-shadow: inset 0 0 30px rgba(253, 224, 71, 0.9), inset 0 0 0 3px rgba(254, 240, 138, 0.95); }
+        }
+
+        .sq-check {
+            background: radial-gradient(circle, rgba(239,68,68,0.95) 0%, rgba(185,28,28,0.8) 70%, transparent 100%) !important;
+            animation: pulseCheck 1.5s infinite;
+        }
+
+        @keyframes pulseCheck {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+        }
+
+        /* Indicadores de movimentos possíveis */
+        .move-dot {
+            width: 28%;
+            height: 28%;
+            background-color: rgba(251, 191, 36, 0.72);
+            border: 2px solid rgba(15, 23, 42, 0.55);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 15;
+            box-shadow: 0 0 8px rgba(251, 191, 36, 0.5);
+            transition: transform 0.15s ease;
+        }
+
+        .square:hover .move-dot {
+            transform: scale(1.25);
+            background-color: rgba(253, 224, 71, 0.95);
+        }
+
+        .capture-ring {
+            position: absolute;
+            inset: 6%;
+            border: 4px solid rgba(239, 68, 68, 0.85);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 15;
+            box-shadow: 0 0 10px rgba(239, 68, 68, 0.5);
+            animation: pulseRing 1.5s infinite;
+        }
+
+        @keyframes pulseRing {
+            0%, 100% { transform: scale(0.95); opacity: 0.85; }
+            50% { transform: scale(1.02); opacity: 1; }
+        }
+
+        /* Peças SVG com contraste reforçado para casas pretas e madeira */
+        .piece-svg {
+            width: 82%;
+            height: 82%;
+            z-index: 12;
+            transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+            filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.25));
+            pointer-events: none;
+        }
+
+        .square:hover .piece-svg {
+            transform: translateY(-2px) scale(1.05);
+        }
+
+        /* Coordenadas nas bordas do tabuleiro */
+        .coord-rank {
+            position: absolute;
+            top: 2px;
+            left: 3px;
+            font-size: 9px;
+            font-weight: 700;
+            opacity: 0.75;
+            pointer-events: none;
+        }
+
+        .coord-file {
+            position: absolute;
+            bottom: 1px;
+            right: 3px;
+            font-size: 9px;
+            font-weight: 700;
+            opacity: 0.75;
+            pointer-events: none;
+        }
+
+        /* Camada SVG sobreposta para a trilha luminosa do movimento */
+        .move-trail-overlay {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 11;
+        }
+
+        @keyframes beamDashFlow {
+            0% { stroke-dashoffset: 48; }
+            100% { stroke-dashoffset: 0; }
+        }
+
+        @keyframes beamPulseOpacity {
+            0%, 100% { opacity: 0.78; }
+            50% { opacity: 1; }
+        }
+
+        .trail-beam-flow {
+            animation: beamDashFlow 1.1s linear infinite, beamPulseOpacity 2s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between bg-slate-950 text-slate-100">
+
+    <!-- Cabeçalho -->
+    <header class="bg-slate-900/90 backdrop-blur border-b border-slate-800 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-emerald-600 flex items-center justify-center shadow-lg shadow-emerald-600/20">
+                    <i data-lucide="crown" class="w-6 h-6 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg sm:text-xl tracking-tight text-white flex items-center gap-2">
+                        Xadrez Online
+                        <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">PT-BR</span>
+                    </h1>
+                    <p id="headerXpStatus" class="text-xs text-amber-400 font-medium hidden sm:block">IA Fácil & Média: 1x XP cada • Online: +20 XP por vitória</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Botão Regras Básicas (Sempre visível) -->
+                <button onclick="openRulesModal()" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 font-medium text-sm transition cursor-pointer">
+                    <i data-lucide="book-open" class="w-4 h-4"></i>
+                    <span>Regras Básicas</span>
+                </button>
+
+                <!-- Botão Modo Online -->
+                <button onclick="openOnlineModal()" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-sm shadow-md shadow-emerald-600/20 transition cursor-pointer">
+                    <i data-lucide="globe" class="w-4 h-4"></i>
+                    <span>Jogar Online</span>
+                </button>
+
+                <!-- Botão Som -->
+                <button id="soundToggleBtn" onclick="toggleSound()" title="Alternar Som" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer">
+                    <i id="soundIcon" data-lucide="volume-2" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Coluna Esquerda: Controles de Modo e Dicas para Iniciantes (3 colunas no desktop) -->
+        <aside class="lg:col-span-3 flex flex-col gap-4 order-2 lg:order-1">
+            
+            <!-- Seletor de Modo de Jogo -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-2">
+                    <i data-lucide="gamepad-2" class="w-4 h-4 text-emerald-400"></i>
+                    Modo de Partida
+                </h2>
+                
+                <div class="flex flex-col gap-2">
+                    <button onclick="setGameMode('ai-easy')" id="btn-mode-ai-easy" class="mode-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium border transition text-left bg-emerald-600/20 border-emerald-500/50 text-emerald-300 cursor-pointer">
+                        <span class="flex items-center gap-2"><i data-lucide="bot" class="w-4 h-4"></i> Vs Computador (Fácil)</span>
+                        <span id="badge-ia-facil" class="text-[10px] font-bold text-amber-300">Valendo XP</span>
+                    </button>
+
+                    <button onclick="setGameMode('ai-medium')" id="btn-mode-ai-medium" class="mode-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium border border-slate-800 bg-slate-800/50 hover:bg-slate-800 text-slate-300 transition text-left cursor-pointer">
+                        <span class="flex items-center gap-2"><i data-lucide="cpu" class="w-4 h-4"></i> Vs Computador (Médio)</span>
+                        <span id="badge-ia-medio" class="text-[10px] font-bold text-amber-300">Valendo XP</span>
+                    </button>
+
+                    <button onclick="setGameMode('local')" id="btn-mode-local" class="mode-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium border border-slate-800 bg-slate-800/50 hover:bg-slate-800 text-slate-300 transition text-left cursor-pointer">
+                        <span class="flex items-center gap-2"><i data-lucide="users" class="w-4 h-4"></i> 2 Jogadores (Local)</span>
+                        <span class="text-[10px] text-slate-500">Sem XP</span>
+                    </button>
+
+                    <button onclick="openOnlineModal()" id="btn-mode-online" class="mode-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium border border-slate-800 bg-slate-800/50 hover:bg-slate-800 text-slate-300 transition text-left cursor-pointer">
+                        <span class="flex items-center gap-2"><i data-lucide="wifi" class="w-4 h-4 text-sky-400"></i> Sala Online Multiplayer</span>
+                        <span id="onlineBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 font-bold">+20 XP</span>
+                    </button>
+                </div>
+
+                <!-- Status da Sala Online (visível quando conectado) -->
+                <div id="onlineRoomCard" class="hidden mt-3 p-3 rounded-xl bg-sky-950/50 border border-sky-500/30 text-xs">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-sky-300 font-semibold">Sala Online:</span>
+                        <span id="playerColorBadge" class="px-2 py-0.5 rounded bg-slate-800 font-bold text-white">Brancas</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 mt-2">
+                        <input type="text" id="activeRoomCodeDisplay" readonly class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono text-sky-300 font-bold tracking-wider text-center">
+                        <button onclick="copyRoomCode()" title="Copiar Código" class="p-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white transition cursor-pointer">
+                            <i data-lucide="copy" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                    <p id="onlineOpponentStatus" class="text-[11px] text-slate-400 mt-2 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                        Aguardando oponente entrar...
+                    </p>
+                </div>
+            </div>
+
+            <!-- Assistente de Dicas para Iniciantes -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                        <i data-lucide="lightbulb" class="w-4 h-4"></i>
+                        Guia da Peça
+                    </h2>
+                    <label class="inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="beginnerHintsToggle" checked onchange="toggleBeginnerHints()" class="sr-only peer">
+                        <div class="w-9 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all relative peer-checked:bg-amber-500"></div>
+                    </label>
+                </div>
+
+                <div id="pieceHelperBox" class="p-3 rounded-xl bg-slate-800/70 border border-slate-700/70 min-h-[115px] flex flex-col justify-center">
+                    <div class="flex items-center gap-2 text-slate-300 font-semibold text-sm mb-1">
+                        <i data-lucide="mouse-pointer-click" class="w-4 h-4 text-amber-400"></i>
+                        <span id="helperPieceName">Selecione uma peça</span>
+                    </div>
+                    <p id="helperPieceDesc" class="text-xs text-slate-400 leading-relaxed">
+                        Clique em qualquer peça sua no tabuleiro para ver todas as casas disponíveis para movimento e captura.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Tema do Tabuleiro -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">Estilo do Tabuleiro</h2>
+                <div class="grid grid-cols-3 gap-2">
+                    <button id="theme-btn-wood-black" onclick="setBoardTheme('wood-black')" class="theme-btn flex flex-col items-center gap-1 p-2 rounded-xl border border-amber-500/60 hover:border-amber-400 bg-slate-800/80 text-xs transition cursor-pointer">
+                        <div class="w-6 h-6 rounded-md overflow-hidden grid grid-cols-2 border border-slate-600">
+                            <div class="bg-[#d9a773]"></div><div class="bg-[#161619]"></div>
+                            <div class="bg-[#161619]"></div><div class="bg-[#d9a773]"></div>
+                        </div>
+                        <span class="text-amber-300 font-medium text-center leading-tight">Ébano & Madeira</span>
+                    </button>
+                    <button id="theme-btn-emerald" onclick="setBoardTheme('emerald')" class="theme-btn flex flex-col items-center gap-1 p-2 rounded-xl border border-slate-700 hover:border-emerald-500 bg-slate-800/50 text-xs transition cursor-pointer">
+                        <div class="w-6 h-6 rounded-md overflow-hidden grid grid-cols-2 border border-slate-600">
+                            <div class="bg-[#ecfdf5]"></div><div class="bg-[#059669]"></div>
+                            <div class="bg-[#059669]"></div><div class="bg-[#ecfdf5]"></div>
+                        </div>
+                        <span>Esmeralda</span>
+                    </button>
+                    <button id="theme-btn-slate" onclick="setBoardTheme('slate')" class="theme-btn flex flex-col items-center gap-1 p-2 rounded-xl border border-slate-700 hover:border-sky-500 bg-slate-800/50 text-xs transition cursor-pointer">
+                        <div class="w-6 h-6 rounded-md overflow-hidden grid grid-cols-2 border border-slate-600">
+                            <div class="bg-[#e2e8f0]"></div><div class="bg-[#475569]"></div>
+                            <div class="bg-[#475569]"></div><div class="bg-[#e2e8f0]"></div>
+                        </div>
+                        <span>Ardósia</span>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Coluna Central: Tabuleiro de Xadrez (6 colunas no desktop) -->
+        <section class="lg:col-span-6 flex flex-col items-center justify-center order-1 lg:order-2 w-full">
+            
+            <!-- Barra Superior do Jogador (Pretas / Oponente) -->
+            <div class="w-full max-w-[600px] flex items-center justify-between bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 mb-2.5 shadow-md">
+                <div class="flex items-center gap-2.5">
+                    <div id="topPlayerAvatar" class="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center font-bold text-slate-300">
+                        ♚
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span id="topPlayerName" class="font-semibold text-sm text-slate-200">Pretas (Computador)</span>
+                            <span id="topTurnBadge" class="hidden text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 animate-pulse">Vez de jogar</span>
+                        </div>
+                        <div id="topCapturedPieces" class="flex items-center gap-0.5 h-5 text-sm text-slate-400 overflow-hidden"></div>
+                    </div>
+                </div>
+                <div id="topMaterialDiff" class="text-xs font-bold text-slate-400"></div>
+            </div>
+
+            <!-- Banner de Status / Xeque / Fim de Jogo -->
+            <div id="gameStatusBanner" class="w-full max-w-[600px] mb-2.5 px-4 py-2 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between text-sm">
+                <div class="flex items-center gap-2">
+                    <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                    <span id="statusText" class="font-medium text-slate-200">Vez das Brancas começarem</span>
+                </div>
+                <span id="moveCounterBadge" class="text-xs font-mono text-slate-400">Turno 1</span>
+            </div>
+
+            <!-- O Tabuleiro com Moldura de Madeira e Camada SVG de Brilho do Movimento -->
+            <div class="board-wrapper">
+                <div id="chessBoard" class="board-grid theme-wood-black"></div>
+                <svg id="moveTrailSvg" class="move-trail-overlay" viewBox="0 0 800 800" preserveAspectRatio="none"></svg>
+            </div>
+
+            <!-- Barra Inferior do Jogador (Brancas / Você) -->
+            <div class="w-full max-w-[600px] flex items-center justify-between bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 mt-2.5 shadow-md">
+                <div class="flex items-center gap-2.5">
+                    <div id="bottomPlayerAvatar" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-900 flex items-center justify-center font-bold shadow">
+                        ♔
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span id="bottomPlayerName" class="font-semibold text-sm text-white">Brancas (Você)</span>
+                            <span id="bottomTurnBadge" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Sua vez</span>
+                        </div>
+                        <div id="bottomCapturedPieces" class="flex items-center gap-0.5 h-5 text-sm text-slate-400 overflow-hidden"></div>
+                    </div>
+                </div>
+                <div id="bottomMaterialDiff" class="text-xs font-bold text-emerald-400"></div>
+            </div>
+
+            <!-- Controles Rápidos Abaixo do Tabuleiro -->
+            <div class="w-full max-w-[600px] grid grid-cols-3 gap-2.5 mt-3">
+                <button onclick="resetGame()" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-sm font-medium transition cursor-pointer">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    <span>Nova Partida</span>
+                </button>
+                <button id="undoBtn" onclick="undoMove()" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-sm font-medium transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+                    <i data-lucide="undo-2" class="w-4 h-4"></i>
+                    <span>Desfazer</span>
+                </button>
+                <button onclick="flipBoard()" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-sm font-medium transition cursor-pointer">
+                    <i data-lucide="arrow-up-down" class="w-4 h-4"></i>
+                    <span>Girar Tabuleiro</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Coluna Direita: Histórico de Jogadas e Legenda Visual (3 colunas no desktop) -->
+        <aside class="lg:col-span-3 flex flex-col gap-4 order-3">
+            
+            <!-- Histórico de Jogadas -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-col h-[340px]">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                        <i data-lucide="scroll-text" class="w-4 h-4 text-sky-400"></i>
+                        Histórico de Jogadas
+                    </h2>
+                    <span id="totalMovesCount" class="text-xs text-slate-500">0 lances</span>
+                </div>
+
+                <div class="grid grid-cols-12 text-[11px] font-semibold text-slate-500 border-b border-slate-800 pb-1.5 px-2">
+                    <div class="col-span-2">#</div>
+                    <div class="col-span-5">Brancas</div>
+                    <div class="col-span-5">Pretas</div>
+                </div>
+
+                <div id="moveHistoryList" class="flex-1 overflow-y-auto divide-y divide-slate-800/60 text-sm font-mono mt-1 pr-1">
+                    <div class="text-center text-slate-500 text-xs py-10 font-sans">
+                        Nenhuma jogada realizada ainda.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Legenda Rápida de Indicadores -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Legenda Visual</h2>
+                <div class="space-y-2.5 text-xs text-slate-300">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-5 h-5 rounded bg-yellow-400/75 border border-yellow-300 flex-shrink-0"></span>
+                        <span>Peça selecionada atualmente</span>
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-5 h-5 rounded bg-emerald-700/40 flex items-center justify-center flex-shrink-0">
+                            <span class="w-2.5 h-2.5 rounded-full bg-slate-900/60"></span>
+                        </div>
+                        <span>Casa livre disponível para mover</span>
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-5 h-5 rounded bg-emerald-700/40 flex items-center justify-center flex-shrink-0 relative">
+                            <span class="w-4 h-4 rounded-full border-2 border-red-500"></span>
+                        </div>
+                        <span>Peça adversária que pode ser capturada</span>
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-5 h-5 rounded bg-amber-400/40 border-2 border-amber-300 shadow-[0_0_8px_rgba(251,191,36,0.7)] flex-shrink-0"></span>
+                        <span>Brilho da casa anterior até o destino</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- MODAL 1: REGRAS BÁSICAS PARA INICIANTES -->
+    <div id="rulesModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <!-- Cabeçalho do Modal -->
+            <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-900">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
+                        <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-lg text-white">Regras Básicas & Sistema de XP</h3>
+                        <p class="text-xs text-slate-400">Guia rápido e ilustrado para iniciantes</p>
+                    </div>
+                </div>
+                <button onclick="closeRulesModal()" class="p-2 rounded-xl hover:bg-slate-800 text-slate-400 hover:text-white transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Abas de Navegação -->
+            <div class="flex border-b border-slate-800 bg-slate-950/40 px-4 pt-2 gap-2 overflow-x-auto">
+                <button onclick="switchRuleTab('objetivo')" id="tab-objetivo" class="rule-tab px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-amber-400 text-amber-400 whitespace-nowrap cursor-pointer">
+                    1. Objetivo & Xeque
+                </button>
+                <button onclick="switchRuleTab('pecas')" id="tab-pecas" class="rule-tab px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap cursor-pointer">
+                    2. Movimento das Peças
+                </button>
+                <button onclick="switchRuleTab('especiais')" id="tab-especiais" class="rule-tab px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap cursor-pointer">
+                    3. Jogadas Especiais
+                </button>
+            </div>
+
+            <!-- Conteúdo das Abas -->
+            <div class="p-6 overflow-y-auto space-y-5 text-sm text-slate-300 leading-relaxed">
+                
+                <!-- Aba 1: Objetivo & Xeque -->
+                <div id="rule-content-objetivo" class="rule-content space-y-4">
+                    <div class="p-4 rounded-xl bg-emerald-950/40 border border-emerald-500/30">
+                        <h4 class="font-bold text-emerald-300 text-base mb-1 flex items-center gap-2">
+                            <i data-lucide="trophy" class="w-4 h-4"></i> Qual é o objetivo do jogo?
+                        </h4>
+                        <p>
+                            O objetivo do xadrez é dar <strong>Xeque-Mate</strong> no Rei adversário. As peças <strong>Brancas</strong> sempre fazem o primeiro movimento, seguidas pelas <strong>Pretas</strong>, alternando um lance por turno.
+                        </p>
+                    </div>
+
+                    <div class="p-4 rounded-xl bg-amber-950/40 border border-amber-500/30">
+                        <h4 class="font-bold text-amber-300 text-base mb-1 flex items-center gap-2">
+                            <i data-lucide="star" class="w-4 h-4"></i> Como ganhar XP no Portal do Aluno?
+                        </h4>
+                        <p class="text-xs text-slate-300 leading-relaxed">
+                            • <strong>Vs Computador (Fácil e Média):</strong> Você ganha <strong>+20 XP</strong> na primeira vez que vencer cada nível de dificuldade.<br>
+                            • <strong>Sala Online Multiplayer:</strong> Você ganha <strong>+20 XP</strong> a cada vitória em partidas online contra colegas!<br>
+                            • <strong>2 Jogadores (Local):</strong> Modo livre para treino presencial (não concede XP).
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="p-4 rounded-xl bg-slate-800/70 border border-slate-700">
+                            <h5 class="font-bold text-amber-300 mb-1">⚠️ O que é Xeque?</h5>
+                            <p class="text-xs text-slate-300">
+                                Acontece quando o Rei está sob ameaça direta de captura por uma peça inimiga. Quando em Xeque, você é <strong>obrigado</strong> a tirar o Rei do perigo imediatamente (movendo o Rei, bloqueando o ataque ou capturando a peça atacante).
+                            </p>
+                        </div>
+                        <div class="p-4 rounded-xl bg-slate-800/70 border border-slate-700">
+                            <h5 class="font-bold text-red-400 mb-1">👑 O que é Xeque-Mate?</h5>
+                            <p class="text-xs text-slate-300">
+                                Acontece quando o Rei está em Xeque e <strong>não existe nenhum movimento legal</strong> para salvá-lo. A partida termina imediatamente com a vitória de quem aplicou o mate!
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="p-4 rounded-xl bg-slate-800/70 border border-slate-700">
+                        <h5 class="font-bold text-sky-300 mb-1">🤝 Empate (Rei Afogado)</h5>
+                        <p class="text-xs text-slate-300">
+                            Se um jogador não estiver em Xeque, mas não tiver nenhum movimento legal disponível com nenhuma de suas peças, ocorre o <strong>Afogamento</strong> e a partida termina empatada.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Aba 2: Movimento das Peças -->
+                <div id="rule-content-pecas" class="rule-content hidden grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div class="p-3.5 rounded-xl bg-slate-800/70 border border-slate-700 flex items-start gap-3">
+                        <div class="text-3xl bg-slate-900 w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0">♙</div>
+                        <div>
+                            <h5 class="font-bold text-white">Peão (1 ponto)</h5>
+                            <p class="text-xs text-slate-300 mt-1">Move-se <strong>1 casa para frente</strong> (ou 2 casas no seu primeiro lance). Captura apenas na <strong>diagonal</strong> (1 casa à frente). Nunca anda para trás.</p>
+                        </div>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-slate-800/70 border border-slate-700 flex items-start gap-3">
+                        <div class="text-3xl bg-slate-900 w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0">♖</div>
+                        <div>
+                            <h5 class="font-bold text-white">Torre (5 pontos)</h5>
+                            <p class="text-xs text-slate-300 mt-1">Move-se em linhas retas (<strong>horizontal e vertical</strong>) quantas casas quiser, desde que não haja peças bloqueando o caminho.</p>
+                        </div>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-slate-800/70 border border-slate-700 flex items-start gap-3">
+                        <div class="text-3xl bg-slate-900 w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0">♘</div>
+                        <div>
+                            <h5 class="font-bold text-white">Cavalo (3 pontos)</h5>
+                            <p class="text-xs text-slate-300 mt-1">Move-se em formato de <strong>"L"</strong> (2 casas em uma direção e 1 para o lado). É a <strong>única peça que pode pular</strong> sobre outras peças.</p>
+                        </div>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-slate-800/70 border border-slate-700 flex items-start gap-3">
+                        <div class="text-3xl bg-slate-900 w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0">♗</div>
+                        <div>
+                            <h5 class="font-bold text-white">Bispo (3 pontos)</h5>
+                            <p class="text-xs text-slate-300 mt-1">Move-se pelas <strong>diagonais</strong> quantas casas quiser. Cada bispo permanece sempre na mesma cor de casa durante todo o jogo.</p>
+                        </div>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-slate-800/70 border border-slate-700 flex items-start gap-3">
+                        <div class="text-3xl bg-slate-900 w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0">♕</div>
+                        <div>
+                            <h5 class="font-bold text-white">Dama / Rainha (9 pontos)</h5>
+                            <p class="text-xs text-slate-300 mt-1">A peça mais poderosa! Combina os movimentos da Torre e do Bispo: anda em <strong>qualquer direção</strong> (reta ou diagonal) quantas casas quiser.</p>
+                        </div>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-slate-800/70 border border-slate-700 flex items-start gap-3">
+                        <div class="text-3xl bg-slate-900 w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0">♔</div>
+                        <div>
+                            <h5 class="font-bold text-white">Rei (Vital)</h5>
+                            <p class="text-xs text-slate-300 mt-1">Move-se apenas <strong>1 casa em qualquer direção</strong>. Nunca pode se mover para uma casa atacada por uma peça inimiga.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Aba 3: Jogadas Especiais -->
+                <div id="rule-content-especiais" class="rule-content hidden space-y-3.5">
+                    <div class="p-4 rounded-xl bg-slate-800/70 border border-slate-700">
+                        <h5 class="font-bold text-emerald-300 mb-1">✨ Promoção do Peão</h5>
+                        <p class="text-xs text-slate-300">
+                            Quando um Peão alcança a última fileira do lado oposto do tabuleiro, ele é imediatamente promovido à sua escolha para <strong>Dama, Torre, Bispo ou Cavalo</strong>.
+                        </p>
+                    </div>
+
+                    <div class="p-4 rounded-xl bg-slate-800/70 border border-slate-700">
+                        <h5 class="font-bold text-sky-300 mb-1">🏰 Roque (Proteção do Rei)</h5>
+                        <p class="text-xs text-slate-300">
+                            Um movimento especial conjunto do <strong>Rei e da Torre</strong>: o Rei anda 2 casas em direção à Torre, e a Torre pula para o lado oposto do Rei. Só pode ser feito se nenhum dos dois tiver se movido antes, o caminho estiver livre e o Rei não estiver passando por Xeque.
+                        </p>
+                    </div>
+
+                    <div class="p-4 rounded-xl bg-slate-800/70 border border-slate-700">
+                        <h5 class="font-bold text-amber-300 mb-1">⚡ En Passant (Captura de Passagem)</h5>
+                        <p class="text-xs text-slate-300">
+                            Se um peão inimigo avançar 2 casas de uma vez e parar exatamente ao lado do seu peão, você pode capturá-lo na diagonal como se ele tivesse andado apenas 1 casa — mas apenas na jogada imediatamente seguinte!
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Rodapé do Modal -->
+            <div class="px-6 py-3.5 border-t border-slate-800 bg-slate-900 flex justify-end">
+                <button onclick="closeRulesModal()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition cursor-pointer">
+                    Entendi, vamos jogar!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: SALA ONLINE MULTIPLAYER -->
+    <div id="onlineModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center">
+                        <i data-lucide="globe" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-lg text-white">Xadrez Online</h3>
+                        <p class="text-xs text-slate-400">Jogue com um amigo usando um código de sala</p>
+                    </div>
+                </div>
+                <button onclick="closeOnlineModal()" class="p-2 rounded-xl hover:bg-slate-800 text-slate-400 hover:text-white transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-5">
+                <!-- Criar Nova Sala -->
+                <div class="p-4 rounded-xl bg-slate-800/60 border border-slate-700 space-y-3">
+                    <h4 class="font-semibold text-sm text-white flex items-center gap-2">
+                        <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-400"></i>
+                        Criar Nova Sala (Jogar de Brancas)
+                    </h4>
+                    <p class="text-xs text-slate-400">Gere um código exclusivo e envie para seu amigo entrar na partida.</p>
+                    <button onclick="createOnlineRoom()" id="createRoomBtn" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition shadow-lg shadow-emerald-600/20 cursor-pointer">
+                        Criar Sala e Gerar Código
+                    </button>
+                </div>
+
+                <div class="relative flex items-center justify-center">
+                    <div class="border-t border-slate-800 w-full"></div>
+                    <span class="bg-slate-900 px-3 text-xs text-slate-500 uppercase font-bold">ou</span>
+                    <div class="border-t border-slate-800 w-full"></div>
+                </div>
+
+                <!-- Entrar em Sala Existente -->
+                <div class="p-4 rounded-xl bg-slate-800/60 border border-slate-700 space-y-3">
+                    <h4 class="font-semibold text-sm text-white flex items-center gap-2">
+                        <i data-lucide="log-in" class="w-4 h-4 text-sky-400"></i>
+                        Entrar em uma Sala (Jogar de Pretas)
+                    </h4>
+                    <div class="flex gap-2">
+                        <input type="text" id="joinRoomInput" maxlength="6" placeholder="Ex: XAD842" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-mono uppercase tracking-widest text-white focus:outline-none focus:border-sky-500">
+                        <button onclick="joinOnlineRoom()" id="joinRoomBtn" class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-sm transition cursor-pointer">
+                            Entrar
+                        </button>
+                    </div>
+                </div>
+
+                <p id="onlineModalFeedback" class="text-xs text-center text-amber-400 hidden"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: PROMOÇÃO DE PEÃO -->
+    <div id="promotionModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-sm w-full text-center shadow-2xl">
+            <h3 class="font-bold text-lg text-white mb-1">Promoção de Peão!</h3>
+            <p class="text-xs text-slate-400 mb-5">Escolha para qual peça seu peão deve evoluir:</p>
+            <div id="promotionChoices" class="grid grid-cols-4 gap-3">
+                <!-- Preenchido via JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 4: FIM DE PARTIDA -->
+    <div id="gameOverModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-sm w-full text-center shadow-2xl space-y-4">
+            <div id="gameOverIcon" class="w-16 h-16 rounded-2xl bg-amber-500/20 text-amber-400 mx-auto flex items-center justify-center text-3xl">
+                🏆
+            </div>
+            <div>
+                <h3 id="gameOverTitle" class="font-extrabold text-xl text-white">Xeque-Mate!</h3>
+                <p id="gameOverSubtitle" class="text-sm text-slate-300 mt-1">As Brancas venceram a partida.</p>
+            </div>
+            <div class="pt-2 flex gap-2.5">
+                <button onclick="closeGameOverModal()" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm transition cursor-pointer">
+                    Ver Tabuleiro
+                </button>
+                <button onclick="closeGameOverModal(); resetGame();" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition cursor-pointer">
+                    Jogar Novamente
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast de Notificação -->
+    <div id="toastNotification" class="fixed bottom-5 right-5 z-50 hidden bg-slate-800 border border-slate-700 text-white px-4 py-3 rounded-xl shadow-2xl text-sm flex items-center gap-2.5 transition-all">
+        <i data-lucide="info" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toastMessage">Mensagem</span>
+    </div>
+
+    <!-- Lógica Principal do Jogo de Xadrez + Ponte Supabase Portal do Aluno -->
+    <script>
+        // ==========================================
+        // 0. CONEXÃO SUPABASE & PONTE DE XP DO PORTAL
+        // ==========================================
+        const SUPABASE_URL = 'https://iivgusjzerzqrdgctcvo.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_QgFJOBIf2zlBdKMLUZDr-w_yCQ0VXWI';
+        const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        const PortalBridge = (() => {
+            const params = new URLSearchParams(window.location.search);
+            const alunoId = (params.get('id') || '').trim();
+            const alunoNome = (params.get('nome') || 'Aluno').trim();
+            const localKey = `portal_conquistas_${alunoId || 'guest'}`;
+
+            function getCache() {
+                try { return JSON.parse(localStorage.getItem(localKey) || '{}'); } catch { return {}; }
+            }
+            function setCache(d) {
+                try { localStorage.setItem(localKey, JSON.stringify(d)); } catch {}
+            }
+
+            async function getRegistro(jogoId, chaveModo) {
+                const cache = getCache();
+                const k = `${jogoId}:${chaveModo}`;
+                if (sb && alunoId) {
+                    const { data } = await sb.from('jogo_conquistas').select('*')
+                        .eq('aluno_id', alunoId).eq('jogo_id', jogoId).eq('chave_modo', chaveModo).maybeSingle();
+                    if (data) { cache[k] = data; setCache(cache); return data; }
+                }
+                return cache[k] || null;
+            }
+
+            async function salvarRegistro(jogoId, chaveModo, payload) {
+                const cache = getCache();
+                const k = `${jogoId}:${chaveModo}`;
+                const reg = {
+                    aluno_id: alunoId || 'guest',
+                    jogo_id: jogoId,
+                    chave_modo: chaveModo,
+                    ...payload,
+                    atualizado_em: new Date().toISOString()
+                };
+                cache[k] = reg;
+                setCache(cache);
+                if (sb && alunoId) {
+                    await sb.from('jogo_conquistas').upsert(reg, { onConflict: 'aluno_id,jogo_id,chave_modo' });
+                }
+            }
+
+            function enviarXP(jogoId, xp, detalhe) {
+                window.parent?.postMessage({ tipo: 'JOGO_XP', jogoId, xp, detalhe }, '*');
+            }
+
+            return {
+                alunoId,
+                alunoNome,
+                getRegistro,
+                async avaliarVitoriaIA({ nivelIa, labelNivel }) {
+                    const chaveModo = `ia_${nivelIa}`;
+                    const anterior = await getRegistro('xadrez', chaveModo);
+                    if (anterior && anterior.concluido) {
+                        return `Vitória! Você já recebeu o XP da IA (${labelNivel}). Desafie outro nível ou jogue online contra colegas!`;
+                    }
+                    await salvarRegistro('xadrez', chaveModo, { concluido: true });
+                    enviarXP('xadrez', 20, `Xadrez: venceu IA (${labelNivel}) pela 1ª vez`);
+                    return `🏆 1ª vitória contra IA (${labelNivel})! +20 XP conquistados!`;
+                },
+                avaliarVitoriaOnline() {
+                    enviarXP('xadrez', 20, 'Xadrez Online: venceu partida contra colega');
+                    return `⚔️ Xeque-mate contra colega na sala online! +20 XP conquistados!`;
+                }
+            };
+        })();
+
+        // ==========================================
+        // 1. DEFINIÇÕES DE PEÇAS, SVGs E DICAS
+        // ==========================================
+        const PIECE_INFO = {
+            'P': { name: 'Peão', value: 1, desc: 'Avança 1 casa para frente (ou 2 no primeiro lance) e captura na diagonal.' },
+            'R': { name: 'Torre', value: 5, desc: 'Move-se em linhas retas (horizontal e vertical) quantas casas estiverem livres.' },
+            'N': { name: 'Cavalo', value: 3, desc: 'Move-se em formato de "L" e é a única peça capaz de pular sobre outras peças.' },
+            'B': { name: 'Bispo', value: 3, desc: 'Move-se pelas diagonais quantas casas estiverem livres, sempre na mesma cor.' },
+            'Q': { name: 'Dama (Rainha)', value: 9, desc: 'A peça mais versátil: move-se em linhas retas e diagonais em qualquer direção.' },
+            'K': { name: 'Rei', value: 0, desc: 'Move-se 1 casa em qualquer direção. Deve ser protegido do Xeque a todo custo!' }
+        };
+
+        const UNICODE_PIECES = {
+            'wK': '♔', 'wQ': '♕', 'wR': '♖', 'wB': '♗', 'wN': '♘', 'wP': '♙',
+            'bK': '♚', 'bQ': '♛', 'bR': '♜', 'bB': '♝', 'bN': '♞', 'bP': '♟'
+        };
+
+        // SVGs nítidos e elegantes para as peças (com alto contraste em casas pretas e madeira)
+        function getPieceSVG(code) {
+            const isWhite = code[0] === 'w';
+            const type = code[1];
+            const fill = isWhite ? '#fffbeb' : '#1e293b';
+            const stroke = isWhite ? '#1c1917' : '#e2e8f0';
+            const detail = isWhite ? '#78350f' : '#94a3b8';
+            const strokeW = isWhite ? '2' : '2.2';
+
+            const svgs = {
+                'P': `<svg viewBox="0 0 45 45" class="piece-svg"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}" stroke-linecap="round"/></svg>`,
+                'R': `<svg viewBox="0 0 45 45" class="piece-svg"><g fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}" stroke-linecap="round" stroke-linejoin="round"><path d="M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5"/><path d="M34 14l-3 3H14l-3-3"/><path d="M31 17v12.5H14V17"/><path d="M31 29.5l1.5 2.5h-20l1.5-2.5"/><path d="M11 14h23" fill="none" stroke="${detail}" stroke-width="1.5"/></g></svg>`,
+                'N': `<svg viewBox="0 0 45 45" class="piece-svg"><g fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}" stroke-linecap="round" stroke-linejoin="round"><path d="M 22,10 C 32.5,11 38.5,18 38,39 L 15,39 C 15,30 25,32.5 23,18"/><path d="M 24,18 C 24.38,20.91 18.45,25.37 16,27 C 13,29 13.18,31.34 11,31 C 9.958,30.06 12.41,27.96 11,28 C 10,28 11.19,29.23 10,30 C 9,30 5.997,31 6,26 C 6,24 12,14 12,14 C 12,14 13.89,12.1 14,10.5 C 13.27,9.506 13.5,8.5 13.5,7.5 C 14.5,6.5 16.5,10 16.5,10 L 18.5,10 C 18.5,10 19.28,8.008 21,7 C 22,7 22,10 22,10"/><circle cx="14.5" cy="15.5" r="1.3" fill="${stroke}"/></g></svg>`,
+                'B': `<svg viewBox="0 0 45 45" class="piece-svg"><g fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}" stroke-linecap="round" stroke-linejoin="round"><path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.354.49-2.323.47-3-.5 1.354-1.94 3-2 3-2z"/><path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/><circle cx="22.5" cy="8" r="2.5"/><path d="M17.5 26h10M15 30h15M22.5 15.5v5M20 18h5" fill="none" stroke="${detail}" stroke-width="1.5"/></g></svg>`,
+                'Q': `<svg viewBox="0 0 45 45" class="piece-svg"><g fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.2"/><circle cx="14" cy="9" r="2.2"/><circle cx="22.5" cy="8" r="2.2"/><circle cx="31" cy="9" r="2.2"/><circle cx="39" cy="12" r="2.2"/><path d="M9 26c8.5-1.5 21-1.5 27 0l2.5-12.5L31 25l-.3-14.1-5.2 13.6-3-14.5-3 14.5-5.2-13.6L14 25 6.5 13.5 9 26z"/><path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z"/><path d="M11.5 30c3.5-1 18.5-1 22 0M12 33.5c6-1 15-1 21 0" fill="none" stroke="${detail}" stroke-width="1.5"/></g></svg>`,
+                'K': `<svg viewBox="0 0 45 45" class="piece-svg"><g fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}" stroke-linecap="round" stroke-linejoin="round"><path d="M22.5 11.63V6M20 8h5" fill="none"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5"/><path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z"/><path d="M11.5 30c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0" fill="none" stroke="${detail}" stroke-width="1.5"/></g></svg>`
+            };
+            return svgs[type] || '';
+        }
+
+        // ==========================================
+        // 2. ESTADO GLOBAL DO JOGO
+        // ==========================================
+        let board = [];
+        let turn = 'w'; // 'w' = Brancas, 'b' = Pretas
+        let selectedSq = null; // { r, c }
+        let legalMovesForSelected = [];
+        let lastMove = null; // { from: {r, c}, to: {r, c} }
+        let castlingRights = { wK: true, wQ: true, bK: true, bQ: true };
+        let enPassantTarget = null; // { r, c } ou null
+        let moveHistory = []; // Array de objetos para desfazer e notação
+        let algebraicHistory = []; // Strings das jogadas
+        let capturedByWhite = [];
+        let capturedByBlack = [];
+        let gameMode = 'ai-easy'; // 'ai-easy', 'ai-medium', 'local', 'online'
+        let boardFlipped = false;
+        let isGameOver = false;
+        let soundEnabled = true;
+        let beginnerHintsEnabled = true;
+        let pendingPromotion = null;
+        let aiMoveTimeout = null;
+
+        // Estado Online (Supabase)
+        let onlineRoomId = null;
+        let onlinePlayerColor = null; // 'w' ou 'b'
+        let onlineChannel = null;
+        let onlinePollTimer = null;
+
+        async function refreshIABadges() {
+            const f = await PortalBridge.getRegistro('xadrez', 'ia_facil');
+            const m = await PortalBridge.getRegistro('xadrez', 'ia_medio');
+            const bf = document.getElementById('badge-ia-facil');
+            const bm = document.getElementById('badge-ia-medio');
+            if (bf) {
+                bf.textContent = f?.concluido ? '✔ Concluído' : 'Valendo XP';
+                bf.className = f?.concluido ? 'text-[10px] font-bold text-emerald-400' : 'text-[10px] font-bold text-amber-300';
+            }
+            if (bm) {
+                bm.textContent = m?.concluido ? '✔ Concluído' : 'Valendo XP';
+                bm.className = m?.concluido ? 'text-[10px] font-bold text-emerald-400' : 'text-[10px] font-bold text-amber-300';
+            }
+        }
+
+        // ==========================================
+        // 3. ÁUDIO COM TONE.JS
+        // ==========================================
+        let synth = null;
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                if (!synth) {
+                    synth = new Tone.Synth({
+                        oscillator: { type: 'triangle' },
+                        envelope: { attack: 0.005, decay: 0.08, sustain: 0, release: 0.05 }
+                    }).toDestination();
+                }
+                if (Tone.context.state !== 'running') Tone.start();
+
+                if (type === 'move') synth.triggerAttackRelease('C4', '32n');
+                else if (type === 'capture') synth.triggerAttackRelease('E3', '16n');
+                else if (type === 'check') synth.triggerAttackRelease('A4', '16n');
+                else if (type === 'win') {
+                    synth.triggerAttackRelease('C5', '16n');
+                    setTimeout(() => synth.triggerAttackRelease('E5', '16n'), 120);
+                    setTimeout(() => synth.triggerAttackRelease('G5', '8n'), 240);
+                }
+            } catch (e) {}
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('soundIcon');
+            icon.setAttribute('data-lucide', soundEnabled ? 'volume-2' : 'volume-x');
+            lucide.createIcons();
+            showToast(soundEnabled ? 'Som ativado' : 'Som silenciado');
+        }
+
+        // ==========================================
+        // 4. INICIALIZAÇÃO E REGRAS DO MOTOR DE XADREZ
+        // ==========================================
+        function createInitialBoard() {
+            return [
+                ['bR', 'bN', 'bB', 'bQ', 'bK', 'bB', 'bN', 'bR'],
+                ['bP', 'bP', 'bP', 'bP', 'bP', 'bP', 'bP', 'bP'],
+                [null, null, null, null, null, null, null, null],
+                [null, null, null, null, null, null, null, null],
+                [null, null, null, null, null, null, null, null],
+                [null, null, null, null, null, null, null, null],
+                ['wP', 'wP', 'wP', 'wP', 'wP', 'wP', 'wP', 'wP'],
+                ['wR', 'wN', 'wB', 'wQ', 'wK', 'wB', 'wN', 'wR']
+            ];
+        }
+
+        function resetGame(skipOnlineSync = false) {
+            if (aiMoveTimeout) {
+                clearTimeout(aiMoveTimeout);
+                aiMoveTimeout = null;
+            }
+
+            board = createInitialBoard();
+            turn = 'w';
+            selectedSq = null;
+            legalMovesForSelected = [];
+            lastMove = null;
+            castlingRights = { wK: true, wQ: true, bK: true, bQ: true };
+            enPassantTarget = null;
+            moveHistory = [];
+            algebraicHistory = [];
+            capturedByWhite = [];
+            capturedByBlack = [];
+            isGameOver = false;
+            pendingPromotion = null;
+
+            refreshIABadges();
+            updatePieceHelper(null);
+            renderBoard();
+            updateUIStatus();
+            renderHistory();
+            renderCaptured();
+
+            if (gameMode === 'online' && onlineRoomId && !skipOnlineSync) {
+                syncOnlineState();
+            }
+        }
+
+        function inBounds(r, c) {
+            return r >= 0 && r < 8 && c >= 0 && c < 8;
+        }
+
+        // Gera movimentos pseudo-legais (sem verificar se deixa o próprio Rei em xeque)
+        function getPseudoLegalMoves(b, r, c, rights, epTarget) {
+            const piece = b[r][c];
+            if (!piece) return [];
+            const color = piece[0];
+            const type = piece[1];
+            const enemy = color === 'w' ? 'b' : 'w';
+            const moves = [];
+
+            const addMove = (tr, tc, extra = {}) => {
+                moves.push({ from: { r, c }, to: { r: tr, c: tc }, ...extra });
+            };
+
+            if (type === 'P') {
+                const dir = color === 'w' ? -1 : 1;
+                const startRow = color === 'w' ? 6 : 1;
+                const promoRow = color === 'w' ? 0 : 7;
+
+                // 1 casa à frente
+                if (inBounds(r + dir, c) && !b[r + dir][c]) {
+                    addMove(r + dir, c, { isPromotion: (r + dir === promoRow) });
+                    // 2 casas no lance inicial
+                    if (r === startRow && !b[r + 2 * dir][c]) {
+                        addMove(r + 2 * dir, c, { isDoublePawn: true });
+                    }
+                }
+
+                // Capturas diagonais e En Passant
+                for (const dc of [-1, 1]) {
+                    const tr = r + dir;
+                    const tc = c + dc;
+                    if (inBounds(tr, tc)) {
+                        const targetPiece = b[tr][tc];
+                        if (targetPiece && targetPiece[0] === enemy) {
+                            addMove(tr, tc, { isCapture: true, isPromotion: (tr === promoRow) });
+                        } else if (epTarget && epTarget.r === tr && epTarget.c === tc) {
+                            addMove(tr, tc, { isCapture: true, isEnPassant: true });
+                        }
+                    }
+                }
+            } else if (type === 'N') {
+                const jumps = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+                for (const [dr, dc] of jumps) {
+                    const tr = r + dr, tc = c + dc;
+                    if (inBounds(tr, tc)) {
+                        const t = b[tr][tc];
+                        if (!t) addMove(tr, tc);
+                        else if (t[0] === enemy) addMove(tr, tc, { isCapture: true });
+                    }
+                }
+            } else if (type === 'B' || type === 'R' || type === 'Q') {
+                const dirs = [];
+                if (type === 'R' || type === 'Q') dirs.push([-1,0],[1,0],[0,-1],[0,1]);
+                if (type === 'B' || type === 'Q') dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
+
+                for (const [dr, dc] of dirs) {
+                    let tr = r + dr, tc = c + dc;
+                    while (inBounds(tr, tc)) {
+                        const t = b[tr][tc];
+                        if (!t) {
+                            addMove(tr, tc);
+                        } else {
+                            if (t[0] === enemy) addMove(tr, tc, { isCapture: true });
+                            break;
+                        }
+                        tr += dr;
+                        tc += dc;
+                    }
+                }
+            } else if (type === 'K') {
+                for (let dr = -1; dr <= 1; dr++) {
+                    for (let dc = -1; dc <= 1; dc++) {
+                        if (dr === 0 && dc === 0) continue;
+                        const tr = r + dr, tc = c + dc;
+                        if (inBounds(tr, tc)) {
+                            const t = b[tr][tc];
+                            if (!t) addMove(tr, tc);
+                            else if (t[0] === enemy) addMove(tr, tc, { isCapture: true });
+                        }
+                    }
+                }
+
+                // Roque (Castling)
+                const homeRow = color === 'w' ? 7 : 0;
+                if (r === homeRow && c === 4 && rights) {
+                    // Roque Pequeno (Ala do Rei)
+                    if (rights[color + 'K'] && !b[homeRow][5] && !b[homeRow][6] && b[homeRow][7] === color + 'R') {
+                        addMove(homeRow, 6, { isCastling: 'K' });
+                    }
+                    // Roque Grande (Ala da Dama)
+                    if (rights[color + 'Q'] && !b[homeRow][3] && !b[homeRow][2] && !b[homeRow][1] && b[homeRow][0] === color + 'R') {
+                        addMove(homeRow, 2, { isCastling: 'Q' });
+                    }
+                }
+            }
+
+            return moves;
+        }
+
+        // Verifica se uma casa (r, c) está sendo atacada pelo jogador `attackerColor`
+        function isSquareAttacked(b, r, c, attackerColor) {
+            for (let ir = 0; ir < 8; ir++) {
+                for (let ic = 0; ic < 8; ic++) {
+                    const p = b[ir][ic];
+                    if (p && p[0] === attackerColor) {
+                        if (p[1] === 'P') {
+                            const dir = attackerColor === 'w' ? -1 : 1;
+                            if (ir + dir === r && (ic - 1 === c || ic + 1 === c)) return true;
+                        } else {
+                            const dummyRights = { wK: false, wQ: false, bK: false, bQ: false };
+                            const moves = getPseudoLegalMoves(b, ir, ic, dummyRights, null);
+                            if (moves.some(m => m.to.r === r && m.to.c === c)) return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        function findKing(b, color) {
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    if (b[r][c] === color + 'K') return { r, c };
+                }
+            }
+            return null;
+        }
+
+        function isInCheck(b, color) {
+            const kingPos = findKing(b, color);
+            if (!kingPos) return false;
+            const enemy = color === 'w' ? 'b' : 'w';
+            return isSquareAttacked(b, kingPos.r, kingPos.c, enemy);
+        }
+
+        // Simula um movimento em uma cópia do tabuleiro
+        function applyMoveToBoard(b, move, promoPiece = 'Q') {
+            const copy = b.map(row => [...row]);
+            const piece = copy[move.from.r][move.from.c];
+            const color = piece[0];
+
+            copy[move.from.r][move.from.c] = null;
+
+            if (move.isEnPassant) {
+                const capRow = color === 'w' ? move.to.r + 1 : move.to.r - 1;
+                copy[capRow][move.to.c] = null;
+            }
+
+            if (move.isCastling) {
+                const row = move.from.r;
+                if (move.isCastling === 'K') {
+                    copy[row][5] = copy[row][7];
+                    copy[row][7] = null;
+                } else {
+                    copy[row][3] = copy[row][0];
+                    copy[row][0] = null;
+                }
+            }
+
+            if (move.isPromotion) {
+                copy[move.to.r][move.to.c] = color + promoPiece;
+            } else {
+                copy[move.to.r][move.to.c] = piece;
+            }
+
+            return copy;
+        }
+
+        // Retorna apenas movimentos 100% legais para a peça em (r, c)
+        function getLegalMoves(b, r, c, rights, epTarget) {
+            const piece = b[r][c];
+            if (!piece) return [];
+            const color = piece[0];
+            const enemy = color === 'w' ? 'b' : 'w';
+            const pseudo = getPseudoLegalMoves(b, r, c, rights, epTarget);
+            const legal = [];
+
+            for (const m of pseudo) {
+                if (m.isCastling) {
+                    if (isInCheck(b, color)) continue;
+                    const passCol = m.isCastling === 'K' ? 5 : 3;
+                    if (isSquareAttacked(b, r, passCol, enemy)) continue;
+                }
+
+                const nextBoard = applyMoveToBoard(b, m);
+                if (!isInCheck(nextBoard, color)) {
+                    legal.push(m);
+                }
+            }
+
+            return legal;
+        }
+
+        function getAllLegalMovesForColor(b, color, rights, epTarget) {
+            let all = [];
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    if (b[r][c] && b[r][c][0] === color) {
+                        all = all.concat(getLegalMoves(b, r, c, rights, epTarget));
+                    }
+                }
+            }
+            return all;
+        }
+
+        // ==========================================
+        // 5. EXECUÇÃO DE JOGADAS E NOTAÇÃO
+        // ==========================================
+        function toAlgebraic(move, piece, captured, isCheckAfter, isMateAfter, promoType) {
+            if (move.isCastling === 'K') return 'O-O' + (isMateAfter ? '#' : isCheckAfter ? '+' : '');
+            if (move.isCastling === 'Q') return 'O-O-O' + (isMateAfter ? '#' : isCheckAfter ? '+' : '');
+
+            const files = 'abcdefgh';
+            const fromFile = files[move.from.c];
+            const toFile = files[move.to.c];
+            const toRank = 8 - move.to.r;
+            const pType = piece[1];
+
+            let str = '';
+            if (pType !== 'P') {
+                str += pType;
+            } else if (captured || move.isEnPassant) {
+                str += fromFile;
+            }
+
+            if (captured || move.isEnPassant) str += 'x';
+            str += toFile + toRank;
+
+            if (move.isPromotion && promoType) {
+                str += '=' + promoType;
+            }
+
+            if (isMateAfter) str += '#';
+            else if (isCheckAfter) str += '+';
+
+            return str;
+        }
+
+        function handleSquareClick(r, c) {
+            if (isGameOver || pendingPromotion) return;
+
+            if (gameMode.startsWith('ai') && turn === 'b') return;
+            if (gameMode === 'online' && turn !== onlinePlayerColor) {
+                showToast('Aguarde a jogada do seu oponente!');
+                return;
+            }
+
+            const clickedPiece = board[r][c];
+
+            if (selectedSq) {
+                const chosenMove = legalMovesForSelected.find(m => m.to.r === r && m.to.c === c);
+                if (chosenMove) {
+                    if (chosenMove.isPromotion) {
+                        pendingPromotion = chosenMove;
+                        openPromotionModal(turn);
+                    } else {
+                        executeMove(chosenMove);
+                    }
+                    return;
+                }
+            }
+
+            if (clickedPiece && clickedPiece[0] === turn) {
+                selectedSq = { r, c };
+                legalMovesForSelected = getLegalMoves(board, r, c, castlingRights, enPassantTarget);
+                updatePieceHelper(clickedPiece);
+                renderBoard();
+            } else {
+                selectedSq = null;
+                legalMovesForSelected = [];
+                updatePieceHelper(null);
+                renderBoard();
+            }
+        }
+
+        async function executeMove(move, promoType = 'Q', isFromRemote = false) {
+            const movingPiece = board[move.from.r][move.from.c];
+            const color = movingPiece[0];
+            const enemy = color === 'w' ? 'b' : 'w';
+
+            let capturedPiece = board[move.to.r][move.to.c];
+            if (move.isEnPassant) {
+                const capRow = color === 'w' ? move.to.r + 1 : move.to.r - 1;
+                capturedPiece = board[capRow][move.to.c];
+            }
+
+            // Salvar snapshot para desfazer
+            moveHistory.push({
+                board: board.map(row => [...row]),
+                turn,
+                castlingRights: { ...castlingRights },
+                enPassantTarget: enPassantTarget ? { ...enPassantTarget } : null,
+                lastMove: lastMove ? JSON.parse(JSON.stringify(lastMove)) : null,
+                capturedByWhite: [...capturedByWhite],
+                capturedByBlack: [...capturedByBlack],
+                algebraicHistory: [...algebraicHistory]
+            });
+
+            if (capturedPiece) {
+                if (color === 'w') capturedByWhite.push(capturedPiece);
+                else capturedByBlack.push(capturedPiece);
+            }
+
+            board = applyMoveToBoard(board, move, promoType);
+
+            // Atualizar direitos de Roque
+            if (movingPiece === 'wK') { castlingRights.wK = false; castlingRights.wQ = false; }
+            if (movingPiece === 'bK') { castlingRights.bK = false; castlingRights.bQ = false; }
+            if (movingPiece === 'wR' && move.from.r === 7 && move.from.c === 0) castlingRights.wQ = false;
+            if (movingPiece === 'wR' && move.from.r === 7 && move.from.c === 7) castlingRights.wK = false;
+            if (movingPiece === 'bR' && move.from.r === 0 && move.from.c === 0) castlingRights.bQ = false;
+            if (movingPiece === 'bR' && move.from.r === 0 && move.from.c === 7) castlingRights.bK = false;
+            if (move.to.r === 0 && move.to.c === 0) castlingRights.bQ = false;
+            if (move.to.r === 0 && move.to.c === 7) castlingRights.bK = false;
+            if (move.to.r === 7 && move.to.c === 0) castlingRights.wQ = false;
+            if (move.to.r === 7 && move.to.c === 7) castlingRights.wK = false;
+
+            if (move.isDoublePawn) {
+                enPassantTarget = { r: (move.from.r + move.to.r) / 2, c: move.from.c };
+            } else {
+                enPassantTarget = null;
+            }
+
+            lastMove = { from: move.from, to: move.to };
+            selectedSq = null;
+            legalMovesForSelected = [];
+            turn = enemy;
+
+            const inCheckNow = isInCheck(board, turn);
+            const nextMoves = getAllLegalMovesForColor(board, turn, castlingRights, enPassantTarget);
+            const isMate = inCheckNow && nextMoves.length === 0;
+            const isStalemate = !inCheckNow && nextMoves.length === 0;
+
+            const notation = toAlgebraic(move, movingPiece, capturedPiece, inCheckNow, isMate, promoType);
+            algebraicHistory.push(notation);
+
+            if (isMate) playSound('win');
+            else if (inCheckNow) playSound('check');
+            else if (capturedPiece) playSound('capture');
+            else playSound('move');
+
+            updatePieceHelper(null);
+            renderBoard();
+            renderHistory();
+            renderCaptured();
+            updateUIStatus(inCheckNow, isMate, isStalemate);
+
+            if (gameMode === 'online' && onlineRoomId && !isFromRemote) {
+                await syncOnlineState();
+            }
+
+            if (isMate) {
+                isGameOver = true;
+                const winnerName = color === 'w' ? 'Brancas' : 'Pretas';
+                let subtitleMsg = `Vitória das ${winnerName}! O Rei adversário não tem escapatória.`;
+
+                if (gameMode.startsWith('ai') && color === 'w') {
+                    const isMed = gameMode === 'ai-medium';
+                    subtitleMsg = await PortalBridge.avaliarVitoriaIA({
+                        nivelIa: isMed ? 'medio' : 'facil',
+                        labelNivel: isMed ? 'Média' : 'Fácil'
+                    });
+                    refreshIABadges();
+                } else if (gameMode === 'online' && color === onlinePlayerColor) {
+                    subtitleMsg = PortalBridge.avaliarVitoriaOnline();
+                } else if (gameMode === 'local') {
+                    subtitleMsg += ' (Modo 2 Jogadores Local não concede XP).';
+                }
+
+                openGameOverModal('Xeque-Mate! 👑', subtitleMsg, '🏆');
+                return;
+            } else if (isStalemate) {
+                isGameOver = true;
+                openGameOverModal('Empate por Afogamento 🤝', 'O jogador da vez não está em xeque, mas não possui nenhum movimento legal.', '⚖️');
+                return;
+            }
+
+            if (gameMode.startsWith('ai') && turn === 'b' && !isGameOver) {
+                if (aiMoveTimeout) clearTimeout(aiMoveTimeout);
+                aiMoveTimeout = setTimeout(() => {
+                    aiMoveTimeout = null;
+                    makeAIMove();
+                }, 450);
+            }
+        }
+
+        function undoMove() {
+            if (aiMoveTimeout) {
+                clearTimeout(aiMoveTimeout);
+                aiMoveTimeout = null;
+            }
+            if (gameMode === 'online') {
+                showToast('Não é possível desfazer lances em partidas online.');
+                return;
+            }
+            if (moveHistory.length === 0 || isGameOver) return;
+
+            const steps = (gameMode.startsWith('ai') && turn === 'w' && moveHistory.length >= 2) ? 2 : 1;
+            let prev = null;
+            for (let i = 0; i < steps; i++) {
+                prev = moveHistory.pop();
+            }
+
+            if (prev) {
+                board = prev.board;
+                turn = prev.turn;
+                castlingRights = prev.castlingRights;
+                enPassantTarget = prev.enPassantTarget;
+                lastMove = prev.lastMove;
+                capturedByWhite = prev.capturedByWhite;
+                capturedByBlack = prev.capturedByBlack;
+                algebraicHistory = prev.algebraicHistory;
+                selectedSq = null;
+                legalMovesForSelected = [];
+                isGameOver = false;
+
+                renderBoard();
+                renderHistory();
+                renderCaptured();
+                updateUIStatus();
+                showToast('Jogada desfeita');
+            }
+        }
+
+        // ==========================================
+        // 6. INTELIGÊNCIA ARTIFICIAL (COMPUTADOR)
+        // ==========================================
+        function evaluateBoard(b) {
+            const weights = { P: 10, N: 32, B: 33, R: 50, Q: 90, K: 900 };
+            let score = 0;
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const p = b[r][c];
+                    if (p) {
+                        const val = weights[p[1]] || 0;
+                        const centerBonus = (r >= 2 && r <= 5 && c >= 2 && c <= 5) ? 1.5 : 0;
+                        score += (p[0] === 'b' ? (val + centerBonus) : -(val + centerBonus));
+                    }
+                }
+            }
+            return score;
+        }
+
+        function makeAIMove() {
+            if (isGameOver || turn !== 'b') return;
+            const allMoves = getAllLegalMovesForColor(board, 'b', castlingRights, enPassantTarget);
+            if (allMoves.length === 0) return;
+
+            let chosenMove = null;
+
+            if (gameMode === 'ai-easy') {
+                const captures = allMoves.filter(m => m.isCapture);
+                if (captures.length > 0 && Math.random() < 0.45) {
+                    chosenMove = captures[Math.floor(Math.random() * captures.length)];
+                } else {
+                    chosenMove = allMoves[Math.floor(Math.random() * allMoves.length)];
+                }
+            } else {
+                let bestScore = -Infinity;
+                let bestMoves = [];
+
+                for (const m of allMoves) {
+                    const nextB = applyMoveToBoard(board, m, 'Q');
+                    const simEp = m.isDoublePawn ? { r: (m.from.r + m.to.r) / 2, c: m.from.c } : null;
+                    const whiteResponses = getAllLegalMovesForColor(nextB, 'w', castlingRights, simEp);
+                    let worstReplyScore = Infinity;
+
+                    if (whiteResponses.length === 0) {
+                        worstReplyScore = isInCheck(nextB, 'w') ? 9999 : 0;
+                    } else {
+                        for (const wm of whiteResponses) {
+                            const afterWhiteB = applyMoveToBoard(nextB, wm, 'Q');
+                            const sc = evaluateBoard(afterWhiteB);
+                            if (sc < worstReplyScore) worstReplyScore = sc;
+                        }
+                    }
+
+                    if (worstReplyScore > bestScore) {
+                        bestScore = worstReplyScore;
+                        bestMoves = [m];
+                    } else if (worstReplyScore === bestScore) {
+                        bestMoves.push(m);
+                    }
+                }
+                chosenMove = bestMoves[Math.floor(Math.random() * bestMoves.length)];
+            }
+
+            if (chosenMove) {
+                executeMove(chosenMove, 'Q');
+            }
+        }
+
+        // ==========================================
+        // 7. RENDERIZAÇÃO DA INTERFACE E DO TABULEIRO
+        // ==========================================
+        function renderBoard() {
+            const boardEl = document.getElementById('chessBoard');
+            boardEl.innerHTML = '';
+
+            const whiteInCheck = isInCheck(board, 'w');
+            const blackInCheck = isInCheck(board, 'b');
+            const wKingPos = whiteInCheck ? findKing(board, 'w') : null;
+            const bKingPos = blackInCheck ? findKing(board, 'b') : null;
+
+            const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+
+            for (let i = 0; i < 8; i++) {
+                for (let j = 0; j < 8; j++) {
+                    const r = boardFlipped ? 7 - i : i;
+                    const c = boardFlipped ? 7 - j : j;
+
+                    const sq = document.createElement('div');
+                    const isLight = (r + c) % 2 === 0;
+                    sq.className = `square ${isLight ? 'sq-light' : 'sq-dark'}`;
+
+                    if (selectedSq && selectedSq.r === r && selectedSq.c === c) {
+                        sq.classList.add('sq-selected');
+                    }
+
+                    if (lastMove) {
+                        if (lastMove.from.r === r && lastMove.from.c === c) {
+                            sq.classList.add('sq-last-from');
+                        }
+                        if (lastMove.to.r === r && lastMove.to.c === c) {
+                            sq.classList.add('sq-last-to');
+                        }
+                    }
+
+                    if ((wKingPos && wKingPos.r === r && wKingPos.c === c) || (bKingPos && bKingPos.r === r && bKingPos.c === c)) {
+                        sq.classList.add('sq-check');
+                    }
+
+                    if (j === 0) {
+                        const rankSpan = document.createElement('span');
+                        rankSpan.className = 'coord-rank';
+                        rankSpan.textContent = 8 - r;
+                        sq.appendChild(rankSpan);
+                    }
+                    if (i === 7) {
+                        const fileSpan = document.createElement('span');
+                        fileSpan.className = 'coord-file';
+                        fileSpan.textContent = files[c];
+                        sq.appendChild(fileSpan);
+                    }
+
+                    const piece = board[r][c];
+                    if (piece) {
+                        sq.innerHTML += getPieceSVG(piece);
+                    }
+
+                    const validMove = legalMovesForSelected.find(m => m.to.r === r && m.to.c === c);
+                    if (validMove) {
+                        if (validMove.isCapture) {
+                            const ring = document.createElement('div');
+                            ring.className = 'capture-ring';
+                            sq.appendChild(ring);
+                        } else {
+                            const dot = document.createElement('div');
+                            dot.className = 'move-dot';
+                            sq.appendChild(dot);
+                        }
+                    }
+
+                    sq.addEventListener('click', () => handleSquareClick(r, c));
+                    boardEl.appendChild(sq);
+                }
+            }
+
+            renderMoveTrail();
+        }
+
+        function renderMoveTrail() {
+            const svg = document.getElementById('moveTrailSvg');
+            if (!svg) return;
+
+            if (!lastMove) {
+                svg.innerHTML = '';
+                return;
+            }
+
+            const getVisualCenter = (r, c) => {
+                const visCol = boardFlipped ? (7 - c) : c;
+                const visRow = boardFlipped ? (7 - r) : r;
+                return {
+                    x: (visCol + 0.5) * 100,
+                    y: (visRow + 0.5) * 100
+                };
+            };
+
+            const start = getVisualCenter(lastMove.from.r, lastMove.from.c);
+            const end = getVisualCenter(lastMove.to.r, lastMove.to.c);
+
+            const dx = end.x - start.x;
+            const dy = end.y - start.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 1) {
+                svg.innerHTML = '';
+                return;
+            }
+
+            const ux = dx / dist;
+            const uy = dy / dist;
+            const p1x = start.x + ux * 14;
+            const p1y = start.y + uy * 14;
+            const p2x = end.x - ux * 18;
+            const p2y = end.y - uy * 18;
+
+            svg.innerHTML = `
+                <defs>
+                    <linearGradient id="goldenBeamGrad" gradientUnits="userSpaceOnUse" x1="${start.x}" y1="${start.y}" x2="${end.x}" y2="${end.y}">
+                        <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.2" />
+                        <stop offset="45%" stop-color="#fbbf24" stop-opacity="0.85" />
+                        <stop offset="100%" stop-color="#fef08a" stop-opacity="1" />
+                    </linearGradient>
+
+                    <radialGradient id="originHaloGrad">
+                        <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.7" />
+                        <stop offset="60%" stop-color="#f59e0b" stop-opacity="0.25" />
+                        <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+                    </radialGradient>
+
+                    <radialGradient id="destHaloGrad">
+                        <stop offset="0%" stop-color="#fef08a" stop-opacity="0.9" />
+                        <stop offset="55%" stop-color="#fbbf24" stop-opacity="0.4" />
+                        <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+                    </radialGradient>
+
+                    <filter id="beamGlowFilter" x="-30%" y="-30%" width="160%" height="160%">
+                        <feGaussianBlur stdDeviation="8" result="blur" />
+                        <feMerge>
+                            <feMergeNode in="blur" />
+                            <feMergeNode in="SourceGraphic" />
+                        </feMerge>
+                    </filter>
+
+                    <marker id="glowArrowHead" markerWidth="6" markerHeight="6" refX="3.5" refY="3" orient="auto">
+                        <path d="M 0.5 0.8 L 5.2 3 L 0.5 5.2 L 1.6 3 Z" fill="#fef08a" />
+                    </marker>
+                </defs>
+
+                <circle cx="${start.x}" cy="${start.y}" r="36" fill="url(#originHaloGrad)" />
+                <circle cx="${start.x}" cy="${start.y}" r="11" fill="none" stroke="#fbbf24" stroke-width="2.5" stroke-opacity="0.75" />
+
+                <line x1="${p1x}" y1="${p1y}" x2="${p2x}" y2="${p2y}"
+                      stroke="url(#goldenBeamGrad)"
+                      stroke-width="18"
+                      stroke-linecap="round"
+                      opacity="0.45"
+                      filter="url(#beamGlowFilter)" />
+
+                <line x1="${p1x}" y1="${p1y}" x2="${p2x}" y2="${p2y}"
+                      stroke="url(#goldenBeamGrad)"
+                      stroke-width="7"
+                      stroke-linecap="round"
+                      marker-end="url(#glowArrowHead)"
+                      filter="url(#beamGlowFilter)" />
+
+                <line x1="${p1x}" y1="${p1y}" x2="${p2x}" y2="${p2y}"
+                      stroke="#ffffff"
+                      stroke-width="3.5"
+                      stroke-linecap="round"
+                      stroke-dasharray="10 14"
+                      class="trail-beam-flow" />
+
+                <circle cx="${end.x}" cy="${end.y}" r="42" fill="url(#destHaloGrad)" />
+            `;
+        }
+
+        function updateUIStatus(inCheckNow = false, isMate = false, isStalemate = false) {
+            const statusText = document.getElementById('statusText');
+            const statusDot = document.getElementById('statusDot');
+            const moveCounterBadge = document.getElementById('moveCounterBadge');
+            const topTurnBadge = document.getElementById('topTurnBadge');
+            const bottomTurnBadge = document.getElementById('bottomTurnBadge');
+            const undoBtn = document.getElementById('undoBtn');
+
+            const turnNumber = Math.floor(algebraicHistory.length / 2) + 1;
+            moveCounterBadge.textContent = `Turno ${turnNumber}`;
+
+            undoBtn.disabled = (moveHistory.length === 0 || gameMode === 'online' || isGameOver);
+
+            const topColor = boardFlipped ? 'w' : 'b';
+            const bottomColor = boardFlipped ? 'b' : 'w';
+
+            if (turn === topColor && !isGameOver) {
+                topTurnBadge.classList.remove('hidden');
+                bottomTurnBadge.classList.add('hidden');
+            } else if (turn === bottomColor && !isGameOver) {
+                bottomTurnBadge.classList.remove('hidden');
+                topTurnBadge.classList.add('hidden');
+            } else {
+                topTurnBadge.classList.add('hidden');
+                bottomTurnBadge.classList.add('hidden');
+            }
+
+            if (isMate) {
+                const winner = turn === 'w' ? 'Pretas' : 'Brancas';
+                statusText.textContent = `Xeque-Mate! Vitória das ${winner}`;
+                statusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+            } else if (isStalemate) {
+                statusText.textContent = 'Empate por Rei Afogado';
+                statusDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
+            } else if (inCheckNow) {
+                const checkedSide = turn === 'w' ? 'Brancas' : 'Pretas';
+                statusText.textContent = `⚠️ XEQUE nas ${checkedSide}! Proteja o Rei.`;
+                statusDot.className = 'w-2.5 h-2.5 rounded-full bg-red-500 animate-ping';
+            } else {
+                const sideName = turn === 'w' ? 'Brancas' : 'Pretas';
+                statusText.textContent = `Vez das ${sideName} jogarem`;
+                statusDot.className = `w-2.5 h-2.5 rounded-full ${turn === 'w' ? 'bg-emerald-400' : 'bg-sky-400'}`;
+            }
+        }
+
+        function renderHistory() {
+            const list = document.getElementById('moveHistoryList');
+            const countEl = document.getElementById('totalMovesCount');
+            countEl.textContent = `${algebraicHistory.length} lances`;
+
+            if (algebraicHistory.length === 0) {
+                list.innerHTML = `<div class="text-center text-slate-500 text-xs py-10 font-sans">Nenhuma jogada realizada ainda.</div>`;
+                return;
+            }
+
+            let html = '';
+            for (let i = 0; i < algebraicHistory.length; i += 2) {
+                const moveNum = (i / 2) + 1;
+                const wMove = algebraicHistory[i] || '';
+                const bMove = algebraicHistory[i + 1] || '';
+                html += `
+                    <div class="grid grid-cols-12 py-1.5 px-2 hover:bg-slate-800/50 rounded text-xs">
+                        <div class="col-span-2 text-slate-500">${moveNum}.</div>
+                        <div class="col-span-5 text-slate-200 font-semibold">${wMove}</div>
+                        <div class="col-span-5 text-slate-300">${bMove}</div>
+                    </div>
+                `;
+            }
+            list.innerHTML = html;
+            list.scrollTop = list.scrollHeight;
+        }
+
+        function renderCaptured() {
+            const topCapEl = document.getElementById('topCapturedPieces');
+            const bottomCapEl = document.getElementById('bottomCapturedPieces');
+            const topDiffEl = document.getElementById('topMaterialDiff');
+            const bottomDiffEl = document.getElementById('bottomMaterialDiff');
+
+            const calcPoints = (arr) => arr.reduce((acc, p) => acc + (PIECE_INFO[p[1]]?.value || 0), 0);
+            const wPts = calcPoints(capturedByWhite);
+            const bPts = calcPoints(capturedByBlack);
+            const diff = wPts - bPts;
+
+            const wIcons = capturedByWhite.map(p => UNICODE_PIECES[p]).join('');
+            const bIcons = capturedByBlack.map(p => UNICODE_PIECES[p]).join('');
+
+            if (!boardFlipped) {
+                bottomCapEl.textContent = wIcons;
+                topCapEl.textContent = bIcons;
+                bottomDiffEl.textContent = diff > 0 ? `+${diff}` : '';
+                topDiffEl.textContent = diff < 0 ? `+${Math.abs(diff)}` : '';
+            } else {
+                bottomCapEl.textContent = bIcons;
+                topCapEl.textContent = wIcons;
+                bottomDiffEl.textContent = diff < 0 ? `+${Math.abs(diff)}` : '';
+                topDiffEl.textContent = diff > 0 ? `+${diff}` : '';
+            }
+        }
+
+        // ==========================================
+        // 8. ASSISTENTE DE INICIANTES E CONTROLES
+        // ==========================================
+        function updatePieceHelper(pieceCode) {
+            const nameEl = document.getElementById('helperPieceName');
+            const descEl = document.getElementById('helperPieceDesc');
+
+            if (!beginnerHintsEnabled) {
+                nameEl.textContent = 'Dicas ocultas';
+                descEl.textContent = 'Ative a chave acima para exibir explicações automáticas ao clicar nas peças.';
+                return;
+            }
+
+            if (!pieceCode) {
+                nameEl.textContent = 'Selecione uma peça';
+                descEl.textContent = 'Clique em qualquer peça sua no tabuleiro para destacar as casas disponíveis para movimento.';
+                return;
+            }
+
+            const colorName = pieceCode[0] === 'w' ? 'Branco' : 'Preto';
+            const info = PIECE_INFO[pieceCode[1]];
+            nameEl.textContent = `${info.name} (${colorName}) — ${legalMovesForSelected.length} opções`;
+            descEl.textContent = info.desc;
+        }
+
+        function toggleBeginnerHints() {
+            beginnerHintsEnabled = document.getElementById('beginnerHintsToggle').checked;
+            if (selectedSq && board[selectedSq.r][selectedSq.c]) {
+                updatePieceHelper(board[selectedSq.r][selectedSq.c]);
+            } else {
+                updatePieceHelper(null);
+            }
+        }
+
+        function flipBoard() {
+            boardFlipped = !boardFlipped;
+            updatePlayerLabels();
+            renderBoard();
+            renderCaptured();
+            updateUIStatus();
+        }
+
+        function setBoardTheme(theme) {
+            const boardEl = document.getElementById('chessBoard');
+            boardEl.classList.remove('theme-wood-black', 'theme-emerald', 'theme-slate');
+            boardEl.classList.add(`theme-${theme}`);
+
+            document.querySelectorAll('.theme-btn').forEach(b => {
+                b.classList.remove('border-amber-500/60', 'bg-slate-800/80');
+                b.classList.add('border-slate-700', 'bg-slate-800/50');
+            });
+            const active = document.getElementById(`theme-btn-${theme}`);
+            if (active) {
+                active.classList.remove('border-slate-700', 'bg-slate-800/50');
+                active.classList.add('border-amber-500/60', 'bg-slate-800/80');
+            }
+        }
+
+        function disconnectOnlineRoom() {
+            if (onlineChannel) {
+                sb.removeChannel(onlineChannel);
+                onlineChannel = null;
+            }
+            if (onlinePollTimer) {
+                clearInterval(onlinePollTimer);
+                onlinePollTimer = null;
+            }
+            onlineRoomId = null;
+            onlinePlayerColor = null;
+            document.getElementById('onlineRoomCard').classList.add('hidden');
+            document.getElementById('onlineBadge').textContent = '+20 XP';
+        }
+
+        function setGameMode(mode) {
+            disconnectOnlineRoom();
+            gameMode = mode;
+            boardFlipped = false;
+
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.className = 'mode-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium border border-slate-800 bg-slate-800/50 hover:bg-slate-800 text-slate-300 transition text-left cursor-pointer';
+            });
+            const activeBtn = document.getElementById(`btn-mode-${mode}`);
+            if (activeBtn) {
+                activeBtn.className = 'mode-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium border transition text-left bg-emerald-600/20 border-emerald-500/50 text-emerald-300 cursor-pointer';
+            }
+
+            updatePlayerLabels();
+            resetGame();
+        }
+
+        function updatePlayerLabels() {
+            const topName = document.getElementById('topPlayerName');
+            const bottomName = document.getElementById('bottomPlayerName');
+            const topAvatar = document.getElementById('topPlayerAvatar');
+            const bottomAvatar = document.getElementById('bottomPlayerAvatar');
+
+            let whiteLabel = `Brancas (${PortalBridge.alunoNome})`;
+            let blackLabel = 'Pretas';
+
+            if (gameMode === 'ai-easy') blackLabel = 'Pretas (IA Fácil)';
+            else if (gameMode === 'ai-medium') blackLabel = 'Pretas (IA Média)';
+            else if (gameMode === 'local') {
+                whiteLabel = 'Brancas (Jogador 1)';
+                blackLabel = 'Pretas (Jogador 2)';
+            } else if (gameMode === 'online') {
+                whiteLabel = onlinePlayerColor === 'w' ? `Brancas (${PortalBridge.alunoNome})` : 'Brancas (Oponente)';
+                blackLabel = onlinePlayerColor === 'b' ? `Pretas (${PortalBridge.alunoNome})` : 'Pretas (Oponente)';
+            }
+
+            if (!boardFlipped) {
+                bottomName.textContent = whiteLabel;
+                topName.textContent = blackLabel;
+                bottomAvatar.textContent = '♔';
+                bottomAvatar.className = 'w-8 h-8 rounded-lg bg-slate-100 text-slate-900 flex items-center justify-center font-bold shadow';
+                topAvatar.textContent = '♚';
+                topAvatar.className = 'w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center font-bold text-slate-300';
+            } else {
+                bottomName.textContent = blackLabel;
+                topName.textContent = whiteLabel;
+                bottomAvatar.textContent = '♚';
+                bottomAvatar.className = 'w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center font-bold text-slate-300';
+                topAvatar.textContent = '♔';
+                topAvatar.className = 'w-8 h-8 rounded-lg bg-slate-100 text-slate-900 flex items-center justify-center font-bold shadow';
+            }
+        }
+
+        // ==========================================
+        // 9. MODO MULTIPLAYER ONLINE (SUPABASE REALTIME + POLLING)
+        // ==========================================
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+            return code;
+        }
+
+        async function createOnlineRoom() {
+            const code = generateRoomCode();
+            const feedback = document.getElementById('onlineModalFeedback');
+            feedback.classList.remove('hidden');
+            feedback.textContent = 'Criando sala online...';
+
+            disconnectOnlineRoom();
+            gameMode = 'online';
+            onlineRoomId = code;
+            onlinePlayerColor = 'w';
+            boardFlipped = false;
+
+            resetGame(true);
+
+            const initialState = {
+                board,
+                turn: 'w',
+                castlingRights,
+                enPassantTarget,
+                lastMove,
+                algebraicHistory,
+                capturedByWhite,
+                capturedByBlack,
+                guestJoined: false,
+                updatedAt: Date.now()
+            };
+
+            const { error } = await sb.from('jogo_salas').upsert({
+                codigo: code,
+                jogo_id: 'xadrez',
+                estado: initialState,
+                atualizado_em: new Date().toISOString()
+            });
+
+            if (error) {
+                feedback.textContent = 'Erro ao criar sala: ' + error.message;
+                return;
+            }
+
+            subscribeToOnlineRoom(code);
+            activateOnlineUI(code, 'w', false);
+            closeOnlineModal();
+            showToast(`Sala ${code} criada! Compartilhe o código com seu colega.`);
+        }
+
+        async function joinOnlineRoom() {
+            const input = document.getElementById('joinRoomInput');
+            const code = input.value.trim().toUpperCase();
+            const feedback = document.getElementById('onlineModalFeedback');
+
+            if (code.length < 4) {
+                feedback.classList.remove('hidden');
+                feedback.textContent = 'Digite um código de sala válido.';
+                return;
+            }
+
+            feedback.classList.remove('hidden');
+            feedback.textContent = 'Conectando à sala...';
+
+            const { data, error } = await sb.from('jogo_salas')
+                .select('*')
+                .eq('codigo', code)
+                .eq('jogo_id', 'xadrez')
+                .maybeSingle();
+
+            if (error || !data) {
+                feedback.textContent = 'Sala não encontrada. Verifique o código.';
+                return;
+            }
+
+            disconnectOnlineRoom();
+            gameMode = 'online';
+            onlineRoomId = code;
+            onlinePlayerColor = 'b';
+            boardFlipped = true;
+
+            const st = data.estado || {};
+            st.guestJoined = true;
+            await sb.from('jogo_salas').update({
+                estado: st,
+                atualizado_em: new Date().toISOString()
+            }).eq('codigo', code);
+
+            handleRemoteRoomUpdate(st);
+            subscribeToOnlineRoom(code);
+            activateOnlineUI(code, 'b', true);
+            closeOnlineModal();
+            showToast(`Conectado à sala ${code} como Pretas!`);
+        }
+
+        function subscribeToOnlineRoom(code) {
+            onlineChannel = sb.channel(`xadrez_sala_${code}`)
+                .on('postgres_changes', {
+                    event: 'UPDATE',
+                    schema: 'public',
+                    table: 'jogo_salas',
+                    filter: `codigo=eq.${code}`
+                }, payload => {
+                    if (payload.new?.estado) handleRemoteRoomUpdate(payload.new.estado);
+                })
+                .subscribe();
+
+            onlinePollTimer = setInterval(async () => {
+                if (!onlineRoomId) return;
+                const { data } = await sb.from('jogo_salas').select('estado').eq('codigo', code).maybeSingle();
+                if (data?.estado) handleRemoteRoomUpdate(data.estado);
+            }, 2500);
+        }
+
+        function handleRemoteRoomUpdate(data) {
+            if (!data) return;
+            const oppStatus = document.getElementById('onlineOpponentStatus');
+            if (data.guestJoined) {
+                oppStatus.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Oponente conectado!`;
+            }
+
+            const remoteBoard = data.board;
+            const remoteHistLen = (data.algebraicHistory || []).length;
+
+            if (remoteBoard && (remoteHistLen !== algebraicHistory.length || JSON.stringify(remoteBoard) !== JSON.stringify(board))) {
+                board = remoteBoard;
+                turn = data.turn;
+                castlingRights = data.castlingRights || { wK: true, wQ: true, bK: true, bQ: true };
+                enPassantTarget = data.enPassantTarget || null;
+                lastMove = data.lastMove || null;
+                algebraicHistory = data.algebraicHistory || [];
+                capturedByWhite = data.capturedByWhite || [];
+                capturedByBlack = data.capturedByBlack || [];
+                selectedSq = null;
+                legalMovesForSelected = [];
+
+                const inCheckNow = isInCheck(board, turn);
+                const nextMoves = getAllLegalMovesForColor(board, turn, castlingRights, enPassantTarget);
+                const isMate = inCheckNow && nextMoves.length === 0;
+                const isStalemate = !inCheckNow && nextMoves.length === 0;
+
+                if (isMate) {
+                    isGameOver = true;
+                    playSound('win');
+                    const winner = turn === 'w' ? 'Pretas' : 'Brancas';
+                    openGameOverModal('Xeque-Mate! 👑', `Vitória das ${winner}!`, '🏆');
+                } else if (isStalemate) {
+                    isGameOver = true;
+                    openGameOverModal('Empate! 🤝', 'Partida empatada por afogamento.', '⚖️');
+                } else {
+                    isGameOver = false;
+                    playSound(inCheckNow ? 'check' : 'move');
+                }
+
+                renderBoard();
+                renderHistory();
+                renderCaptured();
+                updateUIStatus(inCheckNow, isMate, isStalemate);
+            }
+        }
+
+        async function syncOnlineState() {
+            if (!onlineRoomId) return;
+            try {
+                await sb.from('jogo_salas').update({
+                    estado: {
+                        board,
+                        turn,
+                        castlingRights,
+                        enPassantTarget,
+                        lastMove,
+                        algebraicHistory,
+                        capturedByWhite,
+                        capturedByBlack,
+                        guestJoined: true,
+                        updatedAt: Date.now()
+                    },
+                    atualizado_em: new Date().toISOString()
+                }).eq('codigo', onlineRoomId);
+            } catch (e) {
+                console.error('Erro ao sincronizar jogada online:', e);
+            }
+        }
+
+        function activateOnlineUI(code, color, connected) {
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.className = 'mode-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium border border-slate-800 bg-slate-800/50 hover:bg-slate-800 text-slate-300 transition text-left cursor-pointer';
+            });
+            const onlineBtn = document.getElementById('btn-mode-online');
+            onlineBtn.className = 'mode-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium border transition text-left bg-sky-600/20 border-sky-500/50 text-sky-300 cursor-pointer';
+
+            document.getElementById('onlineBadge').textContent = 'ATIVO';
+            document.getElementById('onlineRoomCard').classList.remove('hidden');
+            document.getElementById('activeRoomCodeDisplay').value = code;
+            document.getElementById('playerColorBadge').textContent = color === 'w' ? 'Brancas' : 'Pretas';
+
+            const oppStatus = document.getElementById('onlineOpponentStatus');
+            if (connected) {
+                oppStatus.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Oponente conectado!`;
+            } else {
+                oppStatus.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> Aguardando oponente entrar...`;
+            }
+
+            updatePlayerLabels();
+        }
+
+        function copyRoomCode() {
+            const input = document.getElementById('activeRoomCodeDisplay');
+            input.select();
+            document.execCommand('copy');
+            showToast('Código da sala copiado!');
+        }
+
+        // ==========================================
+        // 10. MODAIS E NOTIFICAÇÕES
+        // ==========================================
+        function openRulesModal() {
+            document.getElementById('rulesModal').classList.remove('hidden');
+        }
+        function closeRulesModal() {
+            document.getElementById('rulesModal').classList.add('hidden');
+        }
+        function switchRuleTab(tabName) {
+            document.querySelectorAll('.rule-tab').forEach(t => {
+                t.classList.remove('border-amber-400', 'text-amber-400');
+                t.classList.add('border-transparent', 'text-slate-400');
+            });
+            const activeTab = document.getElementById(`tab-${tabName}`);
+            activeTab.classList.remove('border-transparent', 'text-slate-400');
+            activeTab.classList.add('border-amber-400', 'text-amber-400');
+
+            document.querySelectorAll('.rule-content').forEach(c => c.classList.add('hidden'));
+            document.getElementById(`rule-content-${tabName}`).classList.remove('hidden');
+        }
+
+        function openOnlineModal() {
+            document.getElementById('onlineModalFeedback').classList.add('hidden');
+            document.getElementById('onlineModal').classList.remove('hidden');
+        }
+        function closeOnlineModal() {
+            document.getElementById('onlineModal').classList.add('hidden');
+        }
+
+        function openPromotionModal(color) {
+            const container = document.getElementById('promotionChoices');
+            const options = [
+                { type: 'Q', label: 'Dama' },
+                { type: 'R', label: 'Torre' },
+                { type: 'B', label: 'Bispo' },
+                { type: 'N', label: 'Cavalo' }
+            ];
+
+            container.innerHTML = options.map(opt => `
+                <button onclick="confirmPromotion('${opt.type}')" class="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-slate-800 hover:bg-emerald-600/30 border border-slate-700 hover:border-emerald-500 transition cursor-pointer">
+                    <div class="w-12 h-12 flex items-center justify-center">${getPieceSVG(color + opt.type)}</div>
+                    <span class="text-xs font-semibold text-slate-200">${opt.label}</span>
+                </button>
+            `).join('');
+
+            document.getElementById('promotionModal').classList.remove('hidden');
+        }
+
+        function confirmPromotion(pieceType) {
+            document.getElementById('promotionModal').classList.add('hidden');
+            if (pendingPromotion) {
+                const move = pendingPromotion;
+                pendingPromotion = null;
+                executeMove(move, pieceType);
+            }
+        }
+
+        function openGameOverModal(title, subtitle, icon) {
+            document.getElementById('gameOverTitle').textContent = title;
+            document.getElementById('gameOverSubtitle').textContent = subtitle;
+            document.getElementById('gameOverIcon').textContent = icon;
+            document.getElementById('gameOverModal').classList.remove('hidden');
+        }
+        function closeGameOverModal() {
+            document.getElementById('gameOverModal').classList.add('hidden');
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toastNotification');
+            document.getElementById('toastMessage').textContent = msg;
+            toast.classList.remove('hidden');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.add('hidden'), 3000);
+        }
+
+        // Inicializar ícones e partida ao carregar
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            updatePlayerLabels();
+            resetGame();
+        });
+    </script>
+</body>
+</html>
