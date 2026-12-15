@@ -3477,79 +3477,67 @@ const SUPABASE_KEY = 'sb_publishable_QgFJOBIf2zlBdKMLUZDr-w_yCQ0VXWI';
     }
 
     async function abrirRadarAoVivoAtividade(ativId) {
-    radarAtivIdAtual = ativId;
-    const modal = document.getElementById('modalRadarAtividade');
-    const lista = document.getElementById('listaRadarAlunos');
-    const tituloEl = document.getElementById('radarAtivTitulo');
+      const ativ = cacheAtividadesFocoProf.find(a => String(a.id) === String(ativId));
+      const sub = document.getElementById('radar-atividade-subtitulo');
+      const lista = document.getElementById('radar-alunos-lista');
 
-    if (modal) modal.classList.remove('hidden');
-    if (lista) lista.innerHTML = '<p style="text-align:center; padding: 20px; color: var(--text-muted);"><i class="fa-solid fa-spinner fa-spin"></i> Carregando monitoramento...</p>';
+      if (sub && ativ) {
+        sub.innerHTML = `Monitorando: <strong class="text-white">${ativ.titulo}</strong>`;
+      }
+      if (lista) {
+        lista.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">Carregando monitoramento ao vivo...</p>`;
+      }
 
-    try {
-        const { data: ativ } = await sb.from('atividades_monitoradas').select('titulo').eq('id', ativId).single();
-        if (tituloEl && ativ) tituloEl.textContent = ativ.titulo;
+      const { data: entregas, error } = await _supabase
+        .from('atividade_foco_entregas')
+        .select('*, profiles(nome_completo, turma_id)')
+        .eq('atividade_id', ativId)
+        .order('iniciado_em', { ascending: false });
 
-        const { data: registros, error } = await sb
-            .from('atividade_monitoramento')
-            .select('*')
-            .eq('atividade_id', ativId)
-            .order('entrou_em', { ascending: false });
+      if (error) {
+        if (lista) lista.innerHTML = `<p class="text-xs text-rose-400 text-center py-6">Erro ao carregar radar: ${error.message}</p>`;
+        return;
+      }
 
-        if (error) throw error;
+      cacheEntregasRadar = entregas || [];
 
-        if (!registros || registros.length === 0) {
-            if (lista) {
-                lista.innerHTML = '<p style="text-align:center; padding: 30px; color: var(--text-muted); font-style: italic;">Nenhum aluno iniciou esta atividade ainda.</p>';
-            }
-            return;
-        }
+      if (cacheEntregasRadar.length === 0) {
+        if (lista) lista.innerHTML = `<p class="text-xs text-slate-500 text-center py-8">Nenhum aluno iniciou esta atividade ainda.</p>`;
+        return;
+      }
 
-        if (lista) {
-            lista.innerHTML = registros.map(r => {
-                const saidas = r.total_saidas || 0;
-                const logs = Array.isArray(r.log_saidas) ? r.log_saidas : [];
-                const isConcluido = r.status === 'concluido';
+      if (lista) {
+        lista.innerHTML = cacheEntregasRadar.map(ent => {
+          const nomeAluno = ent.profiles?.nome_completo || ent.aluno_nome || 'Aluno';
+          const nomeEscapado = nomeAluno.replace(/'/g, "\\'");
+          const saidas = Number(ent.saidas_tela || 0);
+          const concluido = ent.status === 'concluido';
 
-                const badgeStatus = isConcluido
-                    ? `<span style="background: rgba(16,185,129,0.15); color: #34d399; padding: 3px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 700;"><i class="fa-solid fa-check"></i> Concluído</span>`
-                    : `<span style="background: rgba(59,130,246,0.15); color: #60a5fa; padding: 3px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 700;"><i class="fa-solid fa-spinner fa-spin"></i> Em andamento</span>`;
-
-                const badgeSaidas = saidas === 0
-                    ? `<span style="background: rgba(16,185,129,0.12); color: #34d399; padding: 3px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 700;">0 saídas</span>`
-                    : `<span style="background: rgba(239,68,68,0.15); color: #f87171; padding: 3px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 700;"><i class="fa-solid fa-triangle-exclamation"></i> ${saidas} saída(s)</span>`;
-
-                const horaInicio = r.entrou_em
-                    ? new Date(r.entrou_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-                    : '--:--';
-
-                const logsHtml = logs.length > 0
-                    ? `<div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.1); font-size: 0.74rem; color: #fca5a5;">
-                        <strong>Histórico de saídas:</strong> ${logs.map(l => `${l.horario || ''} (${l.motivo || 'saiu da aba'})`).join(' • ')}
-                       </div>`
-                    : '';
-
-                return `
-                    <div style="background: rgba(15,23,42,0.5); border: 1px solid ${saidas > 0 ? 'rgba(239,68,68,0.35)' : 'var(--border)'}; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
-                            <div>
-                                <div style="font-weight: 700; color: var(--text-main); font-size: 0.92rem;">${escapeHtml(r.aluno_nome || 'Aluno')}</div>
-                                <div style="font-size: 0.75rem; color: var(--text-muted);">Matrícula: ${escapeHtml(r.aluno_matricula || '-')} • Início: ${horaInicio}</div>
-                            </div>
-                            <div style="display: flex; gap: 6px; align-items: center;">
-                                ${badgeSaidas}
-                                ${badgeStatus}
-                            </div>
-                        </div>
-                        ${logsHtml}
-                    </div>
-                `;
-            }).join('');
-        }
-    } catch (err) {
-        console.error('Erro no radar:', err);
-        if (lista) lista.innerHTML = `<p style="color:#f87171; text-align:center; padding:16px;">Erro ao carregar radar: ${escapeHtml(err.message)}</p>`;
+          return `
+            <div class="bg-slate-950 border ${saidas > 0 ? 'border-rose-500/40' : 'border-slate-800'} p-3.5 rounded-xl flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div class="space-y-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-bold text-white text-sm">${nomeAluno}</span>
+                  <span class="px-2 py-0.5 rounded text-[10px] font-bold ${concluido ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-indigo-950 text-indigo-300 border border-indigo-800'}">
+                    ${concluido ? '✓ Entregue' : '⏳ Em andamento'}
+                  </span>
+                  <span class="px-2 py-0.5 rounded text-[10px] font-bold ${saidas > 0 ? 'bg-rose-950 text-rose-300 border border-rose-800' : 'bg-slate-900 text-slate-400'}">
+                    ${saidas > 0 ? `⚠️ ${saidas} saída(s) (${ent.tempo_fora_segundos || 0}s)` : '0 saídas'}
+                  </span>
+                </div>
+                <div class="text-[11px] text-slate-400">
+                  Palavras: <strong class="text-slate-200">${ent.palavras_count || 0}</strong>
+                  ${ent.nota !== null && ent.nota !== undefined ? ` • Nota: <strong class="text-emerald-400">${Number(ent.nota).toFixed(1)}</strong>` : ''}
+                </div>
+              </div>
+              <button type="button" onclick="inspecionarEntregaAtividade('${ent.id}', '${nomeEscapado}')" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3 py-1.5 rounded-lg text-xs cursor-pointer">
+                📖 Ler / Avaliar
+              </button>
+            </div>
+          `;
+        }).join('');
+      }
     }
-}
 
     function inspecionarEntregaAtividade(entregaId, nomeAluno) {
       const ent = cacheEntregasRadar.find(e => String(e.id) === String(entregaId));
@@ -3596,27 +3584,28 @@ const SUPABASE_KEY = 'sb_publishable_QgFJOBIf2zlBdKMLUZDr-w_yCQ0VXWI';
       const ativId = cacheEntregasRadar.find(e => String(e.id) === String(entregaAbertaNoLeitorId))?.atividade_id;
       if (ativId) abrirRadarAoVivoAtividade(ativId);
     }
-    window.addEventListener('message', (event) => {
-    if (!event.data || event.data.tipo !== 'EXPANDIR_VISAO_ALUNO') return;
-    const iframe = document.getElementById('iframeVisaoAluno');
-    if (!iframe) return;
 
-    if (event.data.expandir) {
+    window.addEventListener('message', (event) => {
+      if (!event.data || event.data.tipo !== 'EXPANDIR_VISAO_ALUNO') return;
+      const iframe = document.getElementById('iframe-visao-aluno');
+      if (!iframe) return;
+
+      if (event.data.expandir) {
         iframe.style.position = 'fixed';
         iframe.style.inset = '0';
         iframe.style.width = '100vw';
         iframe.style.height = '100vh';
         iframe.style.zIndex = '99999';
         iframe.style.borderRadius = '0';
-    } else {
+      } else {
         iframe.style.position = '';
         iframe.style.inset = '';
-        iframe.style.width = '100%';
-        iframe.style.height = 'calc(100vh - 150px)';
+        iframe.style.width = '';
+        iframe.style.height = '';
         iframe.style.zIndex = '';
-        iframe.style.borderRadius = '12px';
-    }
-});
+        iframe.style.borderRadius = '';
+      }
+    });
   </script>
 </body>
 </html>
