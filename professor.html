@@ -186,7 +186,7 @@
             </div>
           </div>
 
-          <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4">
+<div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4">
             <h2 class="text-lg font-bold text-emerald-400">Adicionar Material / Link Externo na Disciplina</h2>
             <form onsubmit="adicionarMaterialDisciplina(event)" class="space-y-3">
               <div>
@@ -230,6 +230,17 @@
 
               <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg text-xs transition cursor-pointer">+ Publicar / Atribuir na Disciplina</button>
             </form>
+
+            <!-- BLOCO: MATERIAIS E LINKS PUBLICADOS (LIBERADOS NO ADGUARD) -->
+            <div class="pt-4 border-t border-slate-800 space-y-2">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-bold text-slate-300">Materiais & Links Publicados (Ativos no AdGuard):</h3>
+                <button type="button" onclick="carregarMateriaisPublicadosDisciplina()" class="text-[11px] text-emerald-400 hover:text-emerald-300 cursor-pointer">🔄 Atualizar</button>
+              </div>
+              <div id="lista-materiais-publicados" class="space-y-2 text-xs max-h-64 overflow-y-auto pr-1">
+                <p class="text-slate-500">Carregando materiais...</p>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -2159,6 +2170,70 @@ const SUPABASE_KEY = 'sb_publishable_QgFJOBIf2zlBdKMLUZDr-w_yCQ0VXWI';
           : `<option value="todas">Todas as Turmas vinculadas à Disciplina</option>` +
             cacheTurmas.map(t => `<option value="${t.id}">${t.nome}</option>`).join('');
       }
+
+      await carregarMateriaisPublicadosDisciplina();
+    }
+
+    function extrairDominioLimpo(url) {
+      try {
+        return new URL(url.trim()).hostname.toLowerCase();
+      } catch (e) {
+        return (url || '').replace(/^https?:\/\//i, '').split('/')[0].split(':')[0].toLowerCase();
+      }
+    }
+
+    async function carregarMateriaisPublicadosDisciplina() {
+      const box = document.getElementById('lista-materiais-publicados');
+      const discId = document.getElementById('mat-disc-id')?.value;
+      if (!box) return;
+
+      if (!discId) {
+        box.innerHTML = `<p class="text-slate-500">Selecione uma disciplina acima.</p>`;
+        return;
+      }
+
+      const [{ data: materiais }, { data: provasExt }] = await Promise.all([
+        _supabase.from('disciplina_materiais').select('*').eq('disciplina_id', discId).order('created_at', { ascending: false }),
+        _supabase.from('disciplina_provas').select('*').eq('disciplina_id', discId).neq('link_prova', 'INTERNA').order('created_at', { ascending: false })
+      ]);
+
+      const itens = [
+        ...(materiais || []).map(m => ({ id: m.id, tabela: 'disciplina_materiais', tipo: 'Material', titulo: m.titulo, url: m.link_url })),
+        ...(provasExt || []).filter(p => p.link_prova).map(p => ({ id: p.id, tabela: 'disciplina_provas', tipo: 'Prova Externa', titulo: p.titulo, url: p.link_prova }))
+      ];
+
+      if (itens.length === 0) {
+        box.innerHTML = `<p class="text-slate-500">Nenhum material ou link externo publicado nesta disciplina.</p>`;
+        return;
+      }
+
+      box.innerHTML = itens.map(item => {
+        const dominio = extrairDominioLimpo(item.url);
+        return `
+          <div class="bg-slate-950 border border-slate-800 p-2.5 rounded-lg flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${item.tipo === 'Material' ? 'bg-indigo-500/20 text-indigo-300' : 'bg-amber-500/20 text-amber-300'}">${item.tipo}</span>
+                <span class="font-bold text-white truncate">${item.titulo}</span>
+              </div>
+              <div class="flex items-center gap-2 mt-1 text-[11px]">
+                <span class="text-emerald-400 font-mono">🛡️ ${dominio}</span>
+                <a href="${item.url}" target="_blank" rel="noopener" class="text-slate-400 hover:text-white underline truncate max-w-[180px]">Abrir link</a>
+              </div>
+            </div>
+            <button type="button" onclick="excluirMaterialOuProvaExterna('${item.tabela}', '${item.id}', '${dominio}')" class="shrink-0 bg-rose-950 hover:bg-rose-800 text-rose-300 border border-rose-800 px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition">
+              Excluir
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function excluirMaterialOuProvaExterna(tabela, id, dominio) {
+      if (!confirm(`Excluir este item e revogar a liberação do domínio "${dominio}" no AdGuard?`)) return;
+      const { error } = await _supabase.from(tabela).delete().eq('id', id);
+      if (error) return alert('Erro ao excluir: ' + error.message);
+      await carregarMateriaisPublicadosDisciplina();
     }
 
     async function adicionarMaterialDisciplina(e) {
@@ -2200,9 +2275,10 @@ const SUPABASE_KEY = 'sb_publishable_QgFJOBIf2zlBdKMLUZDr-w_yCQ0VXWI';
         await _supabase.from('disciplina_provas').insert([{ disciplina_id, titulo, link_prova: url }]);
       }
 
-      alert('Conteúdo publicado e atribuído à turma com sucesso!');
+      alert(`Conteúdo publicado! O domínio "${extrairDominioLimpo(url)}" entrou na lista de liberação do AdGuard.`);
       document.getElementById('mat-titulo').value = '';
       document.getElementById('mat-url').value = '';
+      await carregarMateriaisPublicadosDisciplina();
     }
 
     function alternarSubAbaProvas(sub) {
